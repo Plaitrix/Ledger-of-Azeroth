@@ -61,7 +61,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     else
       local names = {}
       for _, n in pairs(s.bankAlts) do names[#names + 1] = n end
-      ns.Print("Bank alts:", #names > 0 and table.concat(names, ", ") or "none", "  (/loa bankalt add|remove <name>)")
+      ns.Print("Bank alts:", #names > 0 and table.concat(names, ", ") or "none", "  (/loa bankalt add | remove <name>)")
     end
   elseif cmd == "mail" then
     ns.MailPanel.Toggle()
@@ -96,18 +96,18 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa options  - open the options panel")
     print("  /loa minimap  - show or hide the minimap button")
     print("  /loa hud  - show or hide the gold-per-hour bar")
-    print("  /loa pins world|minimap|auto|known|mining|herbs|fishing|chests  - turn node pins on or off")
+    print("  /loa pins world | minimap | auto | known | mining | herbs | fishing | chests  - turn node pins on or off")
     print("  /loa pins size <4-32> | alpha <10-100>  - pin size and opacity")
     print("  /loa pause | reset  - pause or restart the session")
-    print("  /loa price auto|tsm|auctionator|vendor  - where auction prices come from (now: " .. s.priceSource .. ")")
+    print("  /loa price auto | tsm | auctionator | vendor  - where auction prices come from (now: " .. s.priceSource .. ")")
     print("  /loa tsmprice <custom string>  - TSM price, e.g. dbmarket or dbminbuyout (now: " .. s.tsmPriceString .. ")")
     print("  /loa craftgph <gold>  - gold per hour crafting must beat (instead of your best farm)")
     print("  /loa char <name> | me  - show another character's data, or yours again")
     print("  /loa debug  - copyable debug report for bug reports")
-    print("  /loa welcome  - show the welcome page again")
+    print("  /loa welcome  - start the guided tour again")
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
-    print("  /loa bankalt add|remove <name>  - mark a bank alt (also one on another account)")
+    print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
   end
 end

@@ -26,7 +26,7 @@ Everything in the addon is subject to change based on testing and feedback.
 **Alts**
 - Separate data for every character, with a character picker in the window.
 - Send to alts at the mailbox: materials by kind or by item, recipes to the right profession, optional gold and automatic sending, never-send list.
-- Item search across characters, alt counts on item tooltips, wanted list and mail expiry warning.
+- Item search across characters, alt counts on item tooltips, wanted list (mails the exact amount) and mail expiry warning.
 - Wealth tab with gold and item worth per character.
 
 **Gathering**

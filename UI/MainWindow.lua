@@ -339,7 +339,7 @@ end
 local itemSearch, itemOpen = "", {}
 MW.itemSearch = function(t) itemSearch = t end
 StaticPopupDialogs["LEDGEROFAZEROTH_WANT"] = {
-  text = "How many %s do you want on this character? Your other characters will mail them from the Send to alts panel. 0 removes it.",
+  text = "How many %s do you want on this character? Your other characters will mail exactly that many from the Send to alts panel. 0 removes it.",
   button1 = OKAY or "Okay", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 6,
   OnAccept = function(self, id)
     local box = self.editBox or self.EditBox

@@ -22,7 +22,7 @@
 
 - **Send to alts:** a panel at the mailbox sends materials to the characters you choose. Ore to your miner, cloth to your tailor, recipes to the character with that profession (skipping ones they already know). Optional: send spare gold to a bank character, send automatically, and a never-send list per character.
 - **Item search:** find an item across every character's bags and bank, and see alt counts on item tooltips.
-- **Wanted list:** ask for an item on one character, and your other characters offer to mail it.
+- **Wanted list:** ask for an amount of an item on one character, and your other characters mail exactly that many, splitting stacks when needed.
 - **Mail watch:** see mail waiting on each character and get a warning before it expires.
 - **Professions:** see which character has which profession and who can craft what.
 
