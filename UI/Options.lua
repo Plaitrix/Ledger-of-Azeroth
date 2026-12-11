@@ -272,15 +272,31 @@ local function buildPages(parent)
   p = newPage(parent, "mail", "Mail", "Send materials to the right character from the mailbox.")
   local Mailer = ns.Mailer
   Mailer.Settings()
+  local recips, recipsGold = { { "", "Nobody (keep it)" } }, { { "", "Nobody" } }
+  for _, r in ipairs(Mailer.Recipients(true)) do recips[#recips + 1] = r recipsGold[#recipsGold + 1] = r end
   p:Section("Mail panel")
   p:Row({ "Show \"Send to alts\" at the mailbox", W.Toggle(p.c, function() return S().mailPanel ~= false end, function(v) S().mailPanel = v end),
           "A panel beside the mailbox shows what goes to which character. Open the Send Mail tab, then press Send all." },
         { "Keep mats my recipes use", W.Toggle(p.c, function() return S().mailKeepOwn end, function(v) S().mailKeepOwn = v end),
           "Materials that this character's own recipes need stay in the bags, unless you gave that item its own target." })
+  p:Row({ "Send automatically", W.Toggle(p.c, function() return S().mailAuto end, function(v) S().mailAuto = v end),
+          "Off by default. When on, everything (and gold, if turned on) is sent once per mailbox visit as soon as you open the Send Mail tab." })
+  p:Section("Gold")
+  local function goldBox(field)
+    return W.EditBox(p.c, 120, function() return tostring(S()[field] or 0) end, function(v)
+      local n = tonumber((v or ""):match("%d+"))
+      if n then S()[field] = n if ns.MailPanel then ns.MailPanel.Refresh() end end
+    end)
+  end
+  p:Row({ "Send extra gold", W.Toggle(p.c, function() return S().goldSend end, function(v) S().goldSend = v if ns.MailPanel then ns.MailPanel.Refresh() end end),
+          "Off by default. Gold above the amount you keep goes to the gold character with Send all." },
+        { "Gold goes to", W.Dropdown(p.c, 200, recipsGold, function() return S().goldTo or "" end,
+          function(v) S().goldTo = (v ~= "") and v or nil if ns.MailPanel then ns.MailPanel.Refresh() end end) })
+  p:Row({ "Keep on each character (gold)", goldBox("goldKeep"), "Each character keeps this much. Type a number and press Enter." },
+        { "Stop when they have (gold)", goldBox("goldCap"),
+          "No gold is sent once the gold character has this much (0 = no limit). Their gold is what they had when you last logged in on them, plus what was sent since." })
   p:Section("Who gets what")
   p:Text("Pick a character for each kind of material. Characters show up after you log in on them once. Mail only goes to characters on the same faction.")
-  local recips = { { "", "Nobody (keep it)" } }
-  for _, r in ipairs(Mailer.Recipients(true)) do recips[#recips + 1] = r end
   for _, k in ipairs(Mailer.KINDS) do
     p:Row({ k.label, W.Dropdown(p.c, 260, recips, function() return S().mailRules[k.key] or "" end,
       function(v) S().mailRules[k.key] = (v ~= "") and v or nil if ns.MailPanel then ns.MailPanel.Refresh() end end) })

@@ -213,7 +213,7 @@ function MP.Refresh()
     sb:SetPoint("TOPRIGHT", panel.content, "TOPRIGHT", -PAD, y + 3)
     y = grid(p.items, y - 20, false, function(id, it) return whyText(id, it, r) end) - 8
   end
-  if #order == 0 then
+  if #order == 0 and not amount then
     local t = text(11, 0.6, 0.6, 0.6)
     t:SetPoint("TOPLEFT", PAD, y)
     t:SetPoint("RIGHT", panel.content, "RIGHT", -PAD, 0)
@@ -222,6 +222,15 @@ function MP.Refresh()
     t:SetText(anyRule and "Nothing in your bags to send right now." or
       "Pick who gets ore, herbs, cloth and more in Options > Mail (the gear above), or click an item below.")
     y = y - (t:GetStringHeight() or 14) - 10
+  end
+  local amount, goldLine = M.GoldPlan()
+  if goldLine then
+    local g = text(11, amount and 1 or 0.6, amount and 0.82 or 0.6, amount and 0 or 0.6)
+    g:SetPoint("TOPLEFT", PAD, y)
+    g:SetPoint("RIGHT", panel.content, "RIGHT", -PAD, 0)
+    g:SetWordWrap(true)
+    g:SetText(goldLine)
+    y = y - (g:GetStringHeight() or 14) - 10
   end
   if plan.__none then
     local h = text(11, 0.7, 0.7, 0.7)
@@ -259,6 +268,7 @@ ns:On("MAIL_SHOW", function()
 end)
 ns:On("MAIL_CLOSED", function() closeMenu() if panel then panel:Hide() end end)
 ns:On("BAG_UPDATE_DELAYED", refreshSoon)
+ns:On("PLAYER_MONEY", refreshSoon)
 ns:Listen("MAILER_UPDATE", refreshSoon)
 function MP.Toggle()
   if not panel then build() end

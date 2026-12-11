@@ -65,6 +65,12 @@ function M.Settings()
   s.mailRules = s.mailRules or {}  -- [kind] = recipient
   s.mailItems = s.mailItems or {}  -- [itemID] = recipient, or false = never send
   if s.mailKeepOwn == nil then s.mailKeepOwn = true end
+  -- Off by default: send automatically when the Send Mail tab opens, and
+  -- send gold above goldKeep (gold) to goldTo unless it holds goldCap.
+  if s.mailAuto == nil then s.mailAuto = false end
+  if s.goldSend == nil then s.goldSend = false end
+  s.goldKeep = s.goldKeep or 100
+  s.goldCap = s.goldCap or 0
   return s
 end
 
@@ -200,9 +206,44 @@ function M.Plan()
   return plan, kept
 end
 
+---------------------------------------------------------------------------
+-- Gold: everything above "keep" goes to the gold character, but never past
+-- their limit (what they had when last seen plus what was sent since).
+---------------------------------------------------------------------------
+local POSTAGE = 30
+-- Returns amount (copper) or nil, and a line that says why.
+function M.GoldPlan()
+  local s = M.Settings()
+  if not s.goldSend then return nil end
+  local to = s.goldTo
+  if not to then return nil, "Gold: pick who gets it in Options > Mail." end
+  if to == ns.charKey then return nil, "Gold: this is the gold character." end
+  if not reachable(to) then return nil, "Gold: can't mail " .. M.Label(to) .. " from here." end
+  local keep = (s.goldKeep or 0) * 10000
+  local excess = GetMoney() - keep - POSTAGE
+  if excess < 10000 then
+    return nil, "Gold: you have less than " .. ns.FormatMoney(keep + 10000, true) .. ", nothing to send."
+  end
+  local c = ns.db.chars[to]
+  local cap = (s.goldCap or 0) * 10000
+  if cap > 0 and c and c.gold then
+    local has = c.gold + (c.goldIncoming or 0)
+    if has >= cap then
+      return nil, "Gold: " .. M.Label(to) .. " already has " .. ns.FormatMoney(has, true) .. " (limit " .. ns.FormatMoney(cap, true) .. "), not sending."
+    end
+    excess = math.min(excess, cap - has)
+  end
+  excess = excess - excess % 10000 -- whole gold
+  if excess < 10000 then return nil end
+  return excess, "Gold: send " .. ns.FormatMoney(excess, true) .. " to " .. M.Label(to) .. ", keep " .. ns.FormatMoney(keep, true) .. "."
+end
+-- The character logged in: its real gold is known again.
+ns:Listen("READY", function() if ns.char then ns.char.goldIncoming = nil end end)
+
 function M.MailCount(plan)
   local n = 0
   for r, p in pairs(plan) do if r ~= "__none" then n = n + math.ceil(#p.stacks / PER_MAIL) end end
+  if M.GoldPlan() then n = n + 1 end
   return n
 end
 
@@ -239,6 +280,22 @@ local function sendNext()
   for _, r in ipairs(sending.order) do
     if plan[r] and #plan[r].stacks > 0 and not sending.skip[r] then to = r break end
   end
+  if SendMailFrame and SendMailFrame.IsShown and not SendMailFrame:IsShown() then
+    return finish("Open the Send Mail tab first, then press Send again.")
+  end
+  -- Items done: the gold last (postage is paid by then).
+  if not to and sending.gold and not sending.goldDone then
+    sending.goldDone = true
+    local amount = M.GoldPlan()
+    local s = M.Settings()
+    local name = amount and M.MailName(s.goldTo)
+    if not (amount and name) then return finish() end
+    if attachedCount() > 0 then return finish("The mail already has items on it. Send or clear it first.") end
+    SetSendMailMoney(amount)
+    sending.pending, sending.goldTo, sending.goldAmount = 0, s.goldTo, amount
+    SendMail(name, SUBJECT .. ": gold", "")
+    return
+  end
   if not to then return finish() end
   if SendMailFrame and SendMailFrame.IsShown and not SendMailFrame:IsShown() then
     return finish("Open the Send Mail tab first, then press Send again.")
@@ -266,15 +323,17 @@ local function sendNext()
   SendMail(name, SUBJECT, "")
 end
 
--- Send everything in the plan (or only to one recipient).
-function M.Send(only)
+-- Send everything in the plan (or only to one recipient), gold included
+-- when it is turned on (not with "only").
+function M.Send(only, quiet)
   if sending then return end
   local plan = M.Plan()
   local order = {}
   for r in pairs(plan) do if r ~= "__none" and (not only or r == only) then order[#order + 1] = r end end
   table.sort(order)
-  if #order == 0 then return ns.Print("Nothing to send.") end
-  sending = { order = order, mails = 0, stacks = 0, skip = {} }
+  local gold = not only and M.GoldPlan()
+  if #order == 0 and not gold then if not quiet then ns.Print("Nothing to send.") end return end
+  sending = { order = order, mails = 0, stacks = 0, skip = {}, gold = gold and true }
   sendNext()
 end
 
@@ -283,6 +342,12 @@ ns:On("MAIL_SEND_SUCCESS", function()
   sending.mails = sending.mails + 1
   sending.stacks = sending.stacks + (sending.pending or 0)
   sending.pending = nil
+  if sending.goldAmount then
+    local c = ns.db.chars[sending.goldTo]
+    if c then c.goldIncoming = (c.goldIncoming or 0) + sending.goldAmount end
+    ns.Print("Sent " .. ns.FormatMoney(sending.goldAmount) .. " to " .. M.Label(sending.goldTo) .. ".")
+    sending.goldAmount = nil
+  end
   C_Timer.After(0.5, sendNext) -- the bags catch up first
 end)
 ns:On("MAIL_FAILED", function()
@@ -290,4 +355,22 @@ ns:On("MAIL_FAILED", function()
   if ClearSendMail then pcall(ClearSendMail) end
   finish("A mail did not go, so sending stopped.")
 end)
-ns:On("MAIL_CLOSED", function() if sending then finish("The mailbox was closed, so sending stopped.") end end)
+-- Automatic: once per mailbox visit, as soon as the Send Mail tab shows.
+local autoTicker
+local function stopAuto() if autoTicker then autoTicker:Cancel() autoTicker = nil end end
+ns:On("MAIL_SHOW", function()
+  stopAuto()
+  if not M.Settings().mailAuto or not C_Timer.NewTicker then return end
+  local tries = 0
+  autoTicker = C_Timer.NewTicker(0.5, function()
+    tries = tries + 1
+    if tries > 600 then return stopAuto() end
+    if sending or not (SendMailFrame and SendMailFrame:IsShown()) then return end
+    stopAuto()
+    M.Send(nil, true)
+  end)
+end)
+ns:On("MAIL_CLOSED", function()
+  stopAuto()
+  if sending then finish("The mailbox was closed, so sending stopped.") end
+end)
