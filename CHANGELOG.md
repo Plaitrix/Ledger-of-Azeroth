@@ -1,0 +1,40 @@
+# Changelog
+
+## 1.0.0
+
+First public release, for WoW Forever.
+
+**Ledger**
+- Gold income and spending by source, with profit per day, week, month and lifetime.
+- Auction house sales read from mail, with the right stack sizes and fees.
+- Vendor sales, repairs, flights, quests, trades and mail.
+- Gold moved between your own characters and bank alts is not counted as profit.
+
+**Sessions and farming**
+- Gold per hour, loot value, XP per hour and time to level.
+- Session summary when a session ends, and a history of past sessions.
+- The session pauses while you are AFK, in a capital city or on a flight path.
+- Best farms by zone, per character and for the account.
+
+**Crafting**
+- Craft or sell raw, weighed against your farming gold per hour.
+- Professions per character and who can craft what.
+- Profession cooldowns across characters.
+
+**Alts**
+- Separate data for every character, with a character picker in the window.
+- Send to alts at the mailbox: materials by kind or by item, recipes to the right profession, optional gold and automatic sending, never-send list.
+- Item search across characters, wanted list and mail expiry warning.
+- Wealth tab with gold and item worth per character.
+
+**Gathering**
+- Node pins on the world map and minimap, with about 40,000 known spawns.
+- Show only chosen node types.
+- Farming routes: draw them or make them from nodes, and share them as text.
+- Skinning results by creature and zone.
+
+**Other**
+- Runs tab for dungeons and raids, Combat tab for PvP and PvE, Stats tab.
+- Sell hint on item tooltips: auction house or vendor.
+- HUD bar, minimap button, key bindings, guided tour.
+- Prices from TradeSkillMaster or Auctionator, or the vendor price.
