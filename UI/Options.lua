@@ -174,10 +174,12 @@ local function buildPages(parent)
           "Any TSM custom price, e.g. dbmarket, dbminbuyout or dbregionmarketavg. Press Enter to save." })
   p:Section("Sell hint on item tooltips")
   p:Row({ "Show \"sell at: auction house or vendor\"", W.Toggle(p.c, function() return S().sellHint ~= false end, function(v) S().sellHint = v end),
-          "Compares the auction price after the 5% cut with the vendor price. \"Auction house\" means you are still ahead after losing the deposit once; \"small gain\" means one failed listing eats the difference." },
-        { "Auction length for the deposit", W.Dropdown(p.c, 120, { { 12, "12 hours" }, { 24, "24 hours" }, { 48, "48 hours" } },
-          function() return S().ahHours or 24 end, function(v) S().ahHours = v end),
-          "The deposit is estimated at 15% of the vendor price per 12 hours. You get it back when the item sells." })
+          "Compares the auction price after the auction house cut with the vendor price. \"Auction house\" means you are still ahead after losing the deposit once; \"small gain\" means one failed listing eats the difference." },
+        { "Auction length for the deposit", W.Dropdown(p.c, 120, { { 2, "2 hours" }, { 8, "8 hours" }, { 24, "24 hours" } },
+          function() return ns.SellHint.Hours() end, function(v) S().ahHours = v end),
+          "The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or 24 hours. You only get it back when the item sells." })
+  p:Row({ "I sell at a neutral auction house", W.Toggle(p.c, function() return S().ahNeutral == true end, function(v) S().ahNeutral = v end),
+          "Neutral auction houses take a 15% cut instead of 5%." })
   local found = {}
   if ns.Prices.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
   if ns.Prices.HasAuctionator() then found[#found + 1] = "Auctionator" end

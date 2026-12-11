@@ -2,7 +2,7 @@
 ## Title: Ledger of Azeroth
 ## Notes: Tracks gold, loot, XP, farms, runs and gathering, with TSM / Auctionator prices.
 ## Author: Juns
-## Version: 0.10.0
+## Version: 0.10.1
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
