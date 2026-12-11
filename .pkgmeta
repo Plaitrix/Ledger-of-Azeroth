@@ -5,4 +5,5 @@ manual-changelog:
 ignore:
   - CURSEFORGE.md
   - README.md
+  - CONTRIBUTING.md
   - .gitignore

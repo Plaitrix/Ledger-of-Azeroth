@@ -68,4 +68,4 @@ License texts are in [Libs/THIRD_PARTY.md](Libs/THIRD_PARTY.md).
 
 ## License
 
-All rights reserved. See [LICENSE](LICENSE). Bundled third-party code keeps its own license.
+All rights reserved, with contributions welcome: see [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). Bundled third-party code keeps its own license.
