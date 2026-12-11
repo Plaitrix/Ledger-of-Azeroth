@@ -278,6 +278,7 @@ builders.Combat = function()
 end
 
 -- Wealth: gold and net worth per character, account totals, and the chart.
+local wealthOpen = {}
 builders.Wealth = function()
   local out, Wl = {}, ns.Wealth
   if MW.DrawChart then MW.DrawChart() end
@@ -297,12 +298,29 @@ builders.Wealth = function()
   change("Today", ns.DayKey())
   change("This week", ns.WeekDayKeys()[1])
   change("This month", ns.MonthKey() .. "-01")
-  out[#out + 1] = { header = true, left = "Characters", cols = { false, "Gold", "Bags + bank", "Total" } }
+  out[#out + 1] = { header = true, left = "Characters |cff777777(click one for its most valuable items)|r", cols = { "Gold", "Bags", "Bank", "Total" } }
   for _, c in ipairs(chars) do
+    local open = wealthOpen[c.key]
+    local rec = ns.db.chars[c.key]
     local tag = (c.key == ns.charKey and " |cff777777(you)|r" or "") .. (ns.IsBankAlt(c.key) and " |cff6fa8dc(bank alt)|r" or "")
-    local d = row(ns.CharLabel(c.key) .. tag, nil)
-    d.cols = { false, ns.FormatMoney(c.gold, true), ns.FormatMoney(c.bags + c.bank, true), ns.FormatMoney(c.total, true) }
+    local d = row((open and minus() or plus()) .. ns.CharLabel(c.key) .. tag, nil)
+    d.cols = { ns.FormatMoney(c.gold, true), ns.FormatMoney(c.bags, true),
+      c.bankScanned and ns.FormatMoney(c.bank, true) or "|cff777777?|r", ns.FormatMoney(c.total, true) }
+    d.onToggle = function() wealthOpen[c.key] = not open end
     out[#out + 1] = d
+    if open then
+      local function list(label, top, empty)
+        out[#out + 1] = row("      |cffaaaaaa" .. label .. "|r", "")
+        if not top or #top == 0 then out[#out + 1] = row("          |cff777777" .. empty .. "|r", "") return end
+        for _, it in ipairs(top) do
+          local ir = row("          " .. (it.link or "?") .. "  |cffaaaaaax" .. it.qty .. "|r", ns.FormatMoney(it.value),
+            it.link and select(10, ns.GetItemInfo(it.link)), it.link)
+          out[#out + 1] = ir
+        end
+      end
+      list("In bags", rec.bagTop, "Log in on this character to list its items.")
+      list("In the bank", rec.bankTop, c.bankScanned and "Nothing of value." or "Open the bank on this character once.")
+    end
   end
   out[#out + 1] = row("|cff777777Characters show up here after you log in on them once.|r", "")
   return out

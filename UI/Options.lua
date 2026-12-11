@@ -250,10 +250,11 @@ local function buildPages(parent)
     end)
   end
   local mine = {}
-  for key, c in pairs(ns.db.chars) do if key ~= ns.charKey and not c.legacy then mine[#mine + 1] = key end end
+  for key, c in pairs(ns.db.chars) do if not c.legacy then mine[#mine + 1] = key end end
   table.sort(mine)
+  local function who(key) return ns.CharLabel(key) .. (key == ns.charKey and " |cff777777(you)|r" or "") end
   for i = 1, #mine, 2 do
-    p:Row({ ns.CharLabel(mine[i]), bankToggle(mine[i]) }, mine[i + 1] and { ns.CharLabel(mine[i + 1]), bankToggle(mine[i + 1]) } or nil)
+    p:Row({ who(mine[i]), bankToggle(mine[i]) }, mine[i + 1] and { who(mine[i + 1]), bankToggle(mine[i + 1]) } or nil)
   end
   p:Row({ "Add a bank alt by name", W.EditBox(p.c, 220, function() return "" end, function(v)
           ns.SetBankAlt(v, true) ns.Print(v, "is now a bank alt.") end),

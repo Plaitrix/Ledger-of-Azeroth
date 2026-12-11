@@ -6,17 +6,28 @@ ns.Wealth = Wl
 
 local function itemsValue(bags)
   if not (C_Container and C_Container.GetContainerNumSlots) then return nil end
-  local total = 0
+  local total, byItem = 0, {}
   for _, bag in ipairs(bags) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, (ok and n or 0) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
       if info and info.hyperlink and not info.hasNoValue then
-        total = total + (ns.Prices.Value(info.hyperlink, info.stackCount or 1) or 0)
+        local qty = info.stackCount or 1
+        local v = ns.Prices.Value(info.hyperlink, qty) or 0
+        total = total + v
+        local id = info.itemID or info.hyperlink
+        local it = byItem[id]
+        if not it then it = { link = info.hyperlink, qty = 0, value = 0 } byItem[id] = it end
+        it.qty, it.value = it.qty + qty, it.value + v
       end
     end
   end
-  return total
+  -- The most valuable items, so each character's worth can be looked into.
+  local top = {}
+  for _, it in pairs(byItem) do if it.value > 0 then top[#top + 1] = it end end
+  table.sort(top, function(a, b) return a.value > b.value end)
+  for i = #top, 16, -1 do top[i] = nil end
+  return total, top
 end
 
 local BAGS = { 0, 1, 2, 3, 4 }
@@ -42,14 +53,14 @@ local function scanBags()
   bagPending = true
   C_Timer.After(3, function()
     bagPending = nil
-    local v = itemsValue(BAGS)
-    if v and ns.char then ns.char.bagValue = v snapshot() ns:Fire("WEALTH") end
+    local v, top = itemsValue(BAGS)
+    if v and ns.char then ns.char.bagValue = v ns.char.bagTop = top snapshot() ns:Fire("WEALTH") end
   end)
 end
 
 local function scanBank()
-  local v = itemsValue(BANK)
-  if v and ns.char then ns.char.bankValue = v ns.char.bankScanned = time() snapshot() ns:Fire("WEALTH") end
+  local v, top = itemsValue(BANK)
+  if v and ns.char then ns.char.bankValue = v ns.char.bankTop = top ns.char.bankScanned = time() snapshot() ns:Fire("WEALTH") end
 end
 
 ns:Listen("READY", function() snapshot() scanBags() end)
