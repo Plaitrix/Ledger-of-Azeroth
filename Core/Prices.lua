@@ -82,7 +82,7 @@ function P.SellValue(link, qty)
   local vendor = P.Vendor(link) or 0
   local ah, source
   if not P.IsBoP(link) then ah, source = P.Auction(link) end
-  if ah then ah = ah * (1 - P.AH_CUT) end
+  if ah then ah = ah * (1 - ((ns.db and ns.db.settings.ahNeutral) and 0.15 or P.AH_CUT)) end
   if ah and ah > vendor then return ah * qty, source end
   return vendor * qty, (vendor > 0 and "Vendor" or nil)
 end

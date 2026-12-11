@@ -179,7 +179,7 @@ local function buildPages(parent)
           function() return ns.SellHint.Hours() end, function(v) S().ahHours = v end),
           "The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or 24 hours. You only get it back when the item sells." })
   p:Row({ "I sell at a neutral auction house", W.Toggle(p.c, function() return S().ahNeutral == true end, function(v) S().ahNeutral = v end),
-          "Neutral auction houses take a 15% cut instead of 5%." })
+          "Off: the faction auction house, with a 5% cut. On: a neutral auction house, which takes 15%. Used for the sell hint and for crafting profit." })
   local found = {}
   if ns.Prices.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
   if ns.Prices.HasAuctionator() then found[#found + 1] = "Auctionator" end
