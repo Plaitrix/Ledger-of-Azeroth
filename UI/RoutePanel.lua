@@ -216,7 +216,7 @@ RP.MapClick = onMapClick
 ---------------------------------------------------------------------------
 local function box(self) return self.editBox or self.EditBox end
 
-StaticPopupDialogs = StaticPopupDialogs or {}
+-- (Never assign the StaticPopupDialogs global itself: that taints the Escape key.)
 StaticPopupDialogs["LEDGEROFAZEROTH_ROUTE_NAME"] = {
   text = "Name of the route:", button1 = OKAY or "Okay", button2 = CANCEL or "Cancel",
   hasEditBox = true, maxLetters = 40,
