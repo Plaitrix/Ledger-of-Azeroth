@@ -168,6 +168,15 @@ function Seg.IsCity(zone)
 end
 
 -- Farms ranked by total value per hour (looted gold + item value).
+-- Is the character in a capital city right now?
+function Seg.InCity()
+  local id = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  id = ns.Safe(id)
+  if id then for _, c in ipairs(CITY_MAPS) do if c == id then return true end end end
+  local zone = GetRealZoneText and GetRealZoneText()
+  return type(zone) == "string" and Seg.IsCity(zone) or false
+end
+
 -- Capital cities are left out. With charKey: only that character's time.
 function Seg.FarmList(charKey)
   local list = {}

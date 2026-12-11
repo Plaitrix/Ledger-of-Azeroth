@@ -69,33 +69,71 @@ function S.Elapsed()
   return now - S.start - (S.pausedTotal or 0)
 end
 
-function S.TogglePause()
-  S.autoPaused = nil
-  if S.paused then
+local function setPaused(on)
+  if on and not S.paused then
+    S.paused = GetTime()
+  elseif not on and S.paused then
     S.pausedTotal = S.pausedTotal + (GetTime() - S.paused)
     S.paused = nil
-  else
-    S.paused = GetTime()
   end
+end
+
+-- Why the session should pause by itself right now: "afk", "taxi" (on a
+-- flight path), "city" (in a capital city), or nil. Each has its own option.
+function S.AutoReason()
+  local st = ns.db and ns.db.settings
+  if not st then return nil end
+  if st.pauseOnAFK ~= false and UnitIsAFK then
+    local afk = UnitIsAFK("player")
+    if not ns.IsSecret(afk) and afk then return "afk" end
+  end
+  if st.pauseOnTaxi ~= false and UnitOnTaxi then
+    local taxi = UnitOnTaxi("player")
+    if not ns.IsSecret(taxi) and taxi then return "taxi" end
+  end
+  if st.pauseInCity ~= false and ns.Segments and ns.Segments.InCity and ns.Segments.InCity() then return "city" end
+  return nil
+end
+
+-- You pausing or resuming by hand always wins: a hand pause is never
+-- resumed for you, and resuming by hand in a city (or on a flight) keeps
+-- the session running until you have left it.
+function S.TogglePause()
+  S.autoPaused = nil
+  setPaused(not S.paused)
+  S.autoHold = (not S.paused and S.AutoReason()) and true or nil
   return S.paused ~= nil
 end
 
--- Going AFK pauses the session, coming back resumes it (only when the
--- pause was ours), so AFK time does not drag gold per hour down.
-ns:On("PLAYER_FLAGS_CHANGED", function(_, unit)
-  if unit ~= "player" or not S.start or not ns.db or ns.db.settings.pauseOnAFK == false then return end
-  local afk = UnitIsAFK and UnitIsAFK("player")
-  if ns.IsSecret(afk) then return end
-  if afk and not S.paused then
-    S.TogglePause()
-    S.autoPaused = true
+-- AFK, a flight path or a capital city pauses the session, and it resumes
+-- by itself afterwards, so that time does not drag gold per hour down.
+function S.CheckAuto()
+  if not S.start or not ns.db then return end
+  local why = S.AutoReason()
+  if not why then S.autoHold = nil end
+  if why and not S.paused and not S.autoHold then
+    setPaused(true)
+    S.autoPaused = why
     ns:Fire("SESSION_PAUSE")
-  elseif not afk and S.paused and S.autoPaused then
-    S.TogglePause()
+  elseif why and S.paused and S.autoPaused then
+    S.autoPaused = why
+  elseif not why and S.paused and S.autoPaused then
+    setPaused(false)
     S.autoPaused = nil
     ns:Fire("SESSION_PAUSE")
   end
-end)
+end
+ns:On("PLAYER_FLAGS_CHANGED", function(_, unit) if unit == "player" then S.CheckAuto() end end)
+local function soon() C_Timer.After(1.5, S.CheckAuto) end
+for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
+  ns:On(e, soon)
+end
+
+local WHY = { afk = "paused, AFK", taxi = "paused on the flight", city = "paused in the city" }
+function S.PauseText()
+  if not S.paused then return "" end
+  return WHY[S.autoPaused] or "paused"
+end
 
 function S.ItemValue() return ns.Prices.ValueOfItems(S.items) end
 

@@ -161,6 +161,10 @@ local function buildPages(parent)
           "Starting a new session shows what the last one earned. Sessions shorter than 5 minutes, or where nothing happened, are not saved." },
         { "Pause while AFK", W.Toggle(p.c, function() return S().pauseOnAFK ~= false end, function(v) S().pauseOnAFK = v end),
           "The session pauses when you go AFK and resumes when you are back, so AFK time does not lower your gold per hour." })
+  p:Row({ "Pause in capital cities", W.Toggle(p.c, function() return S().pauseInCity ~= false end, function(v) S().pauseInCity = v ns.Session.CheckAuto() end),
+          "The session pauses while you are in a capital city and resumes when you leave. Your day, week and month gold still count everything." },
+        { "Pause on flight paths", W.Toggle(p.c, function() return S().pauseOnTaxi ~= false end, function(v) S().pauseOnTaxi = v ns.Session.CheckAuto() end),
+          "The session pauses while you are on a flight path." })
   pages[#pages + 1] = p
 
   -- Prices

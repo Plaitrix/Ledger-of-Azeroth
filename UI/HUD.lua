@@ -66,7 +66,7 @@ local function update()
     parts[#parts + 1] = "|cff9d7cff" .. short(S.XPPerHour()) .. " XP/h|r" ..
       (ttl and ("  |cff888888" .. ns.FormatDuration(ttl) .. " to " .. (UnitLevel("player") + 1) .. "|r") or "")
   end
-  hud.text:SetText(table.concat(parts, DOT) .. (S.paused and " |cffff6060(paused)|r" or ""))
+  hud.text:SetText(table.concat(parts, DOT) .. (S.paused and (" |cffff6060(" .. S.PauseText() .. ")|r") or ""))
   local fs = hud.text
   local w = (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or fs:GetStringWidth() or 260
   hud:SetWidth(math.max(math.ceil(w) + 38, 120)) -- 8 + icon 16 + 6 on the left, 8 on the right
