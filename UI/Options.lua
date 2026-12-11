@@ -268,6 +268,29 @@ local function buildPages(parent)
   pages[#pages + 1] = p
 
   -- About
+  -- Mail
+  p = newPage(parent, "mail", "Mail", "Send materials to the right character from the mailbox.")
+  local Mailer = ns.Mailer
+  Mailer.Settings()
+  p:Section("Mail panel")
+  p:Row({ "Show \"Send to alts\" at the mailbox", W.Toggle(p.c, function() return S().mailPanel ~= false end, function(v) S().mailPanel = v end),
+          "A panel beside the mailbox shows what goes to which character. Open the Send Mail tab, then press Send all." },
+        { "Keep mats my recipes use", W.Toggle(p.c, function() return S().mailKeepOwn end, function(v) S().mailKeepOwn = v end),
+          "Materials that this character's own recipes need stay in the bags, unless you gave that item its own target." })
+  p:Section("Who gets what")
+  p:Text("Pick a character for each kind of material. Characters show up after you log in on them once. Mail only goes to characters on the same faction.")
+  local recips = { { "", "Nobody (keep it)" } }
+  for _, r in ipairs(Mailer.Recipients(true)) do recips[#recips + 1] = r end
+  for _, k in ipairs(Mailer.KINDS) do
+    p:Row({ k.label, W.Dropdown(p.c, 260, recips, function() return S().mailRules[k.key] or "" end,
+      function(v) S().mailRules[k.key] = (v ~= "") and v or nil if ns.MailPanel then ns.MailPanel.Refresh() end end) })
+  end
+  p:Section("Single items")
+  p:Row({ "Items with their own target", W.Button(p.c, 220, "Clear item rules", function()
+            wipe(S().mailItems) ns.Print("Item rules cleared.") if ns.MailPanel then ns.MailPanel.Refresh() end end),
+          "Click an item in the Send to alts panel to send that one item somewhere else, or never send it. /loa mail opens the panel anywhere." })
+  pages[#pages + 1] = p
+
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
@@ -290,6 +313,7 @@ local function buildPages(parent)
     { "/loa debug", "Open a copyable debug report for bug reports" },
     { "/loa bankalt add | remove <name>", "Mark a bank alt, also one on another account" },
     { "/loa welcome", "Show the welcome page again" },
+    { "/loa mail", "Show the Send to alts panel" },
     { "/loa help", "List every command in chat" },
   })
   pages[#pages + 1] = p
@@ -304,6 +328,7 @@ local NAV = {
   { "pins", "Map Pins", "Interface\\Icons\\INV_Misc_Map_01" },
   { "tracking", "Tracking", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "data", "Data", "Interface\\Icons\\INV_Misc_Note_01" },
+  { "mail", "Mail", "Interface\\Icons\\INV_Letter_15" },
   { "about", "About", "Interface\\Icons\\INV_Misc_Book_09" },
 }
 

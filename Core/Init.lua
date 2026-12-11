@@ -185,6 +185,7 @@ ns:On("PLAYER_LOGIN", function()
   ns.char.server = server or ns.char.server
   if realm ~= "?" then ns.char.realm = realm end
   ns.char.class = select(2, UnitClass("player"))
+  ns.char.faction = UnitFactionGroup and UnitFactionGroup("player") or ns.char.faction
   ns.char.fullName = full or first
   ns.char.level = UnitLevel("player")
   ns:Fire("READY")

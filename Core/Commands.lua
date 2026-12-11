@@ -63,6 +63,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
       for _, n in pairs(s.bankAlts) do names[#names + 1] = n end
       ns.Print("Bank alts:", #names > 0 and table.concat(names, ", ") or "none", "  (/loa bankalt add|remove <name>)")
     end
+  elseif cmd == "mail" then
+    ns.MailPanel.Toggle()
   elseif cmd == "welcome" then
     ns.ShowWelcome()
   elseif cmd == "debug" then
@@ -101,6 +103,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa char <name> | me  - show another character's data, or yours again")
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa welcome  - show the welcome page again")
+    print("  /loa mail  - show the Send to alts panel")
     print("  /loa bankalt add|remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
   end

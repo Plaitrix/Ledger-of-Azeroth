@@ -47,7 +47,9 @@ if TakeInboxMoney and GetInboxHeaderInfo then
 end
 if SendMail then
   hooksecurefunc("SendMail", function(recipient)
-    if ns.IsMyChar(ns.Safe(recipient)) then L.ExpectLoss("transfer", 5) end
+    -- Gold to your own character is a transfer; postage alone is not.
+    local ok, money = pcall(GetSendMailMoney or function() return 0 end)
+    if ok and (ns.Safe(money) or 0) > 0 and ns.IsMyChar(ns.Safe(recipient)) then L.ExpectLoss("transfer", 5) end
   end)
 end
 

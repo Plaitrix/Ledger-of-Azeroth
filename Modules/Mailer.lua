@@ -1,0 +1,293 @@
+-- Mailer: sends materials to the right character. Each kind of material
+-- (ore, herbs, cloth...) goes to the character you picked for it in
+-- Options > Mail, and single items can have their own target. At the
+-- mailbox the "Send to alts" panel shows what goes where; one press sends
+-- it all, 12 stacks per mail.
+--
+-- The item kinds and the mail-sending loop are adapted from AltGlance by
+-- bizzal70 (MIT, see Libs/THIRD_PARTY.md).
+local _, ns = ...
+local M = {}
+ns.Mailer = M
+
+local PER_MAIL = ATTACHMENTS_MAX_SEND or 12
+local SUBJECT = "Ledger of Azeroth"
+
+local CLASS = (Enum and Enum.ItemClass) or {}
+local SUB = (Enum and Enum.ItemTradeGoodsSubclass) or {}
+local TRADE_GOODS = CLASS.Tradegoods or 7
+local WEAPON, ARMOR, GEM, RECIPE = CLASS.Weapon or 2, CLASS.Armor or 4, CLASS.Gem or 3, CLASS.Recipe or 9
+local JEWELCRAFTING = SUB.Jewelcrafting or 4
+
+-- The original game's gems and pearls (Forever files most gems under
+-- trade goods, "Other").
+local GEM_IDS = {}
+for _, id in ipairs({ 774, 818, 1210, 1206, 1705, 1529, 3864, 7909, 7910, 12799, 12361, 12364, 12800,
+  11754, 5498, 5500, 7971, 13926, 12363 }) do GEM_IDS[id] = true end
+-- Fishing catches that are not named "Raw ...".
+local FISH = {}
+for _, n in ipairs({ "Oily Blackmouth", "Firefin Snapper", "Stonescale Eel", "Deviate Fish", "Darkclaw Lobster",
+  "Winter Squid", "Lightning Eel", "Large Raw Mightfish", "Spinefin Halibut", "Feltail", "Bloodfin Catfish",
+  "Small Barnacled Clam", "Thick-shelled Clam", "Big-mouth Clam", "Soft-shelled Clam" }) do FISH[n] = true end
+
+local function goods(sub) return function(c, s) return c == TRADE_GOODS and s == sub end end
+local OWN_SUB = {}
+for _, s in ipairs({ SUB.MetalAndStone or 7, SUB.Herb or 9, SUB.Leather or 6, SUB.Cloth or 5,
+  SUB.Enchanting or 12, SUB.Elemental or 10, JEWELCRAFTING }) do OWN_SUB[s] = true end
+local function isFish(c, name)
+  return type(name) == "string" and (FISH[name] or (name:sub(1, 4) == "Raw " and (c == TRADE_GOODS or c == 0)))
+end
+
+-- Order matters: the first kind that matches an item claims it.
+M.KINDS = {
+  { key = "fish", label = "Fishing catch", match = function(c, _, _, _, name) return isFish(c, name) end },
+  { key = "ore", label = "Ore, bars and stone", match = goods(SUB.MetalAndStone or 7) },
+  { key = "herb", label = "Herbs", match = goods(SUB.Herb or 9) },
+  { key = "leather", label = "Leather and hides", match = goods(SUB.Leather or 6) },
+  { key = "cloth", label = "Cloth", match = goods(SUB.Cloth or 5) },
+  { key = "enchanting", label = "Enchanting materials", match = goods(SUB.Enchanting or 12) },
+  { key = "elemental", label = "Elemental", match = goods(SUB.Elemental or 10) },
+  { key = "gems", label = "Gems", match = function(c, s, _, id)
+    return GEM_IDS[id] or c == GEM or (c == TRADE_GOODS and s == JEWELCRAFTING) end },
+  { key = "recipes", label = "Recipes and patterns", match = function(c) return c == RECIPE end },
+  { key = "disenchant", label = "Gear to disenchant (green to purple, not bound)", match = function(c, _, q)
+    return (c == WEAPON or c == ARMOR) and type(q) == "number" and q >= 2 and q <= 4 end },
+  { key = "other", label = "Other trade goods", match = function(c, s, _, id, name)
+    return c == TRADE_GOODS and not OWN_SUB[s] and not GEM_IDS[id] and not isFish(c, name) end },
+}
+local KIND = {}
+for _, k in ipairs(M.KINDS) do KIND[k.key] = k end
+function M.KindLabel(key) return KIND[key] and KIND[key].label or key end
+
+local function S() return ns.db.settings end
+function M.Settings()
+  local s = S()
+  s.mailRules = s.mailRules or {}  -- [kind] = recipient
+  s.mailItems = s.mailItems or {}  -- [itemID] = recipient, or false = never send
+  if s.mailKeepOwn == nil then s.mailKeepOwn = true end
+  return s
+end
+
+---------------------------------------------------------------------------
+-- Recipients: your characters (by key) and bank alts typed in by name
+-- ("alt:<name>").
+---------------------------------------------------------------------------
+-- The name mail goes to. Forever: the full "First Last" name (first names
+-- are not unique there). Elsewhere: Name, or Name-Realm on another realm.
+function M.MailName(r)
+  if type(r) ~= "string" then return end
+  if r:sub(1, 4) == "alt:" then return r:sub(5) end
+  local c = ns.db.chars[r]
+  if not c then return end
+  local name, realm = r:match("^([^%-]+)%-(.*)$")
+  if ns.isForever then return c.fullName or name end
+  if realm and realm ~= GetRealmName() then return name .. "-" .. realm:gsub("%s", "") end
+  return name
+end
+function M.Label(r)
+  if type(r) ~= "string" then return "-" end
+  if r:sub(1, 4) == "alt:" then return r:sub(5) .. " (bank alt)" end
+  return ns.db.chars[r] and ns.CharLabel(r) or r
+end
+
+-- Can this character mail that one: not yourself, same faction and same
+-- server when we know them.
+local function reachable(key)
+  if key == ns.charKey then return false end
+  if key:sub(1, 4) == "alt:" then return true end
+  local c, me = ns.db.chars[key], ns.char
+  if not c or c.legacy then return false end
+  if ns.isForever and not (c.fullName and c.fullName:find(" ")) then return false end
+  if c.faction and me.faction and c.faction ~= me.faction then return false end
+  if c.server and me.server and c.server ~= me.server then return false end
+  return true
+end
+M.Reachable = reachable
+
+-- Every recipient you can pick in options: { key, label }.
+function M.Recipients(includeSelf)
+  local list, seen = {}, {}
+  for key, c in pairs(ns.db.chars) do
+    if not c.legacy and (includeSelf or key ~= ns.charKey) then
+      list[#list + 1] = { key, ns.CharLabel(key) } seen[ns.CharID(key) or key] = true
+    end
+  end
+  for id, name in pairs(S().bankAlts or {}) do
+    if not seen[id] and not seen[ns.CharID(name) or ""] then
+      local mine = false
+      for key in pairs(ns.db.chars) do if ns.SameChar and ns.SameChar(key, id) then mine = true end end
+      if not mine then list[#list + 1] = { "alt:" .. name, name .. " (bank alt)" } end
+    end
+  end
+  table.sort(list, function(a, b) return a[2] < b[2] end)
+  return list
+end
+
+---------------------------------------------------------------------------
+-- What goes where
+---------------------------------------------------------------------------
+-- Items this character's own recipes use (kept unless an item rule says
+-- otherwise).
+local function ownReagents()
+  local used = {}
+  for _, r in pairs(ns.db.crafting or {}) do
+    if r.known and r.known[ns.charKey] then
+      for _, rg in ipairs(r.reagents or {}) do used[rg[1] or rg.itemID or 0] = true end
+    end
+  end
+  return used
+end
+
+local function bags()
+  local list = { 0, 1, 2, 3, 4 }
+  local idx = Enum and Enum.BagIndex
+  if idx and type(idx.ReagentBag) == "number" then list[#list + 1] = idx.ReagentBag end
+  return list
+end
+
+-- Who should get this item, and why: recipient, kind key (or "item").
+function M.TargetFor(id, classID, subID, quality, name)
+  local s = M.Settings()
+  local rule = s.mailItems[id]
+  if rule == false then return nil, "item" end
+  if rule then return rule, "item" end
+  for _, k in ipairs(M.KINDS) do
+    if k.match(classID, subID, quality, id, name) then return s.mailRules[k.key], k.key end
+  end
+end
+
+-- The plan: { [recipient] = { stacks = { {bag, slot, id, count, link} }, items = { [id] = {link, qty, kind} } } },
+-- plus kept = { [id] = { link, qty, why } } for items that stay. Items of a
+-- known kind with no one picked for it are in plan.__none (never sent).
+function M.Plan()
+  local s = M.Settings()
+  local plan, kept = {}, {}
+  if not (C_Container and C_Item and C_Item.GetItemInfoInstant) then return plan, kept end
+  local own = s.mailKeepOwn and ownReagents() or {}
+  for _, bag in ipairs(bags()) do
+    local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+    for slot = 1, (okN and ns.Safe(n)) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, slot)
+      local id = info and ns.Safe(info.itemID)
+      if id and not info.isBound and not info.isLocked then
+        local ok, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
+        local link = ns.Safe(info.hyperlink)
+        local name = type(link) == "string" and link:match("%[(.-)%]") or nil
+        if ok then
+          local to, why = M.TargetFor(id, classID, subID, info.quality, name)
+          local count = info.stackCount or 1
+          if not to and why and why ~= "item" then
+            local u = plan.__none or { stacks = {}, items = {} }
+            plan.__none = u
+            local it = u.items[id] or { link = link, qty = 0, kind = why }
+            it.qty = it.qty + count
+            u.items[id] = it
+          elseif to and why ~= "item" and own[id] then
+            kept[id] = kept[id] or { link = link, qty = 0, why = "your recipes use it" }
+            kept[id].qty = kept[id].qty + count
+          elseif to and reachable(to) then
+            local p = plan[to] or { stacks = {}, items = {} }
+            plan[to] = p
+            p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count }
+            local it = p.items[id] or { link = link, qty = 0, kind = why }
+            it.qty = it.qty + count
+            p.items[id] = it
+          end
+        end
+      end
+    end
+  end
+  return plan, kept
+end
+
+function M.MailCount(plan)
+  local n = 0
+  for r, p in pairs(plan) do if r ~= "__none" then n = n + math.ceil(#p.stacks / PER_MAIL) end end
+  return n
+end
+
+---------------------------------------------------------------------------
+-- Sending
+---------------------------------------------------------------------------
+local sending -- { order = {recipients}, mails, stacks, pending, skip = {} }
+
+local function attachedCount()
+  local n = 0
+  for i = 1, PER_MAIL do
+    local ok, name = pcall(GetSendMailItem, i)
+    if ok and name then n = n + 1 end
+  end
+  return n
+end
+
+local function finish(msg)
+  if sending and not msg then
+    msg = ("Sent %d stack%s in %d mail%s."):format(sending.stacks, sending.stacks == 1 and "" or "s",
+      sending.mails, sending.mails == 1 and "" or "s")
+  end
+  sending = nil
+  if msg then ns.Print(msg) end
+  ns:Fire("MAILER_UPDATE")
+end
+
+function M.IsSending() return sending ~= nil end
+
+local function sendNext()
+  if not sending then return end
+  local plan = M.Plan()
+  local to
+  for _, r in ipairs(sending.order) do
+    if plan[r] and #plan[r].stacks > 0 and not sending.skip[r] then to = r break end
+  end
+  if not to then return finish() end
+  if SendMailFrame and SendMailFrame.IsShown and not SendMailFrame:IsShown() then
+    return finish("Open the Send Mail tab first, then press Send again.")
+  end
+  if attachedCount() > 0 then
+    return finish("The mail already has items on it. Send or clear it first.")
+  end
+  local name = M.MailName(to)
+  if not name then sending.skip[to] = true return sendNext() end
+  local attached = 0
+  for _, st in ipairs(plan[to].stacks) do
+    if attached >= PER_MAIL then break end
+    ClearCursor()
+    C_Container.PickupContainerItem(st.bag, st.slot)
+    ClickSendMailItemButton(attached + 1)
+    if CursorHasItem() then ClearCursor() else attached = attached + 1 end
+  end
+  if attached == 0 then return finish("The game would not attach the items.") end
+  local okP, price = pcall(GetSendMailPrice)
+  if okP and ns.Safe(price) and price > GetMoney() then
+    if ClearSendMail then pcall(ClearSendMail) end
+    return finish("Not enough money for the postage (" .. ns.FormatMoney(price) .. ").")
+  end
+  sending.pending, sending.to = attached, name
+  SendMail(name, SUBJECT, "")
+end
+
+-- Send everything in the plan (or only to one recipient).
+function M.Send(only)
+  if sending then return end
+  local plan = M.Plan()
+  local order = {}
+  for r in pairs(plan) do if r ~= "__none" and (not only or r == only) then order[#order + 1] = r end end
+  table.sort(order)
+  if #order == 0 then return ns.Print("Nothing to send.") end
+  sending = { order = order, mails = 0, stacks = 0, skip = {} }
+  sendNext()
+end
+
+ns:On("MAIL_SEND_SUCCESS", function()
+  if not sending then return end
+  sending.mails = sending.mails + 1
+  sending.stacks = sending.stacks + (sending.pending or 0)
+  sending.pending = nil
+  C_Timer.After(0.5, sendNext) -- the bags catch up first
+end)
+ns:On("MAIL_FAILED", function()
+  if not sending then return end
+  if ClearSendMail then pcall(ClearSendMail) end
+  finish("A mail did not go, so sending stopped.")
+end)
+ns:On("MAIL_CLOSED", function() if sending then finish("The mailbox was closed, so sending stopped.") end end)
