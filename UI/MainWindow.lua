@@ -593,6 +593,9 @@ builders.Crafting = function()
     out[#out + 1] = { notice = true, icon = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",
       left = "|cffffc040No farming gold per hour to compare with yet.|r |cffffffffFarm for 10 minutes, or set a target in Options > Tracking.|r", right = "" }
   end
+  out[#out + 1] = { big = true, right = "",
+    left = "|cffffd040*|r cast time until measured    |cffff6060!|r a mat has no price    Values are after the " ..
+      ((ns.db.settings.ahNeutral and 15) or 5) .. "% auction house cut" }
   local s = C.session
   if s.crafts > 0 then
     out[#out + 1] = row(s.crafts .. " crafts this session |cff777777(" .. ns.FormatDuration(s.secs) .. ")|r",
@@ -684,7 +687,6 @@ builders.Crafting = function()
       end
     end
   end
-  out[#out + 1] = row("|cff777777* cast time until measured.  ! a mat has no price.  Values after the 5% AH cut.|r", "")
   return out
 end
 
@@ -770,7 +772,7 @@ local function render()
       r.line:Show()
       r.baseColor = { 0, 0, 0, 0 }
     else
-      r.left:SetFontObject(d.notice and "GameFontNormal" or "GameFontHighlightSmall")
+      r.left:SetFontObject(d.notice and "GameFontNormal" or d.big and "GameFontHighlight" or "GameFontHighlightSmall")
       r.line:Hide()
       if d.icon then
         r.icon:SetTexture(d.icon) r.icon:Show()
