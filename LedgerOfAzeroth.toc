@@ -1,10 +1,10 @@
-## Interface: 16001, 120107
+## Interface: 16001
 ## Title: Ledger of Azeroth
 ## Notes: All-in-one tracker and gold-making companion: gold, loot, sales, farms, crafting, alts, node pins and farming routes. /loa
 ## Category: Auction House & Vendors
 ## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 0.13.2
+## Version: 1.0.0
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
