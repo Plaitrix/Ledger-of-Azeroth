@@ -45,6 +45,7 @@
 
 - **Subject to change:** everything in the addon may change based on testing and player feedback.
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
+- **Using another addon alongside this one?** Tell us which addons you would like Ledger of Azeroth to work with. It is not a promise, but requests show what players use and what to support first.
 - Planned next: gold goals, flip tracking, CSV export and Retail support.
 
 ## Credits
