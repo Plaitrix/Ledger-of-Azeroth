@@ -1,4 +1,4 @@
-**Ledger of Azeroth** is a gold ledger for your whole account. It records what you earn, loot, craft, sell and gather on every character, and helps you decide what is worth your time. Built for WoW Forever. Retail support is planned.
+**Ledger of Azeroth** is an all-in-one tracker and gold-making companion for your whole account. It records what you earn, loot, craft, sell and gather on every character, moves materials between your alts, maps your farming routes, and helps you decide what is worth your time. Built for WoW Forever. Retail support is planned.
 
 ## What it tracks
 
