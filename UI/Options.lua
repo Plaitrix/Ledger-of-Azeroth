@@ -202,6 +202,13 @@ local function buildPages(parent)
     function(v) S().pinFilter[k] = v afterPinChange() end) end
   p:Row({ "Ore", kind("Mining") }, { "Herbs", kind("Herbalism") })
   p:Row({ "Fishing pools", kind("Fishing") }, { "Chests", kind("Container") })
+  p:Section("Nodes & routes")
+  p:Row({ "Button on the world map", W.Toggle(p.c, function() return S().mapButton ~= false end,
+          function(v) S().mapButton = v if ns.RoutePanel then ns.RoutePanel.UpdateButton() end end),
+          "The Ledger button in the bottom left of the map. It opens the panel where you pick which nodes to show and draw routes. /loa routes opens it too." },
+        { "Routes on the minimap", W.Toggle(p.c, function() return S().routesMinimap ~= false end,
+          function(v) S().routesMinimap = v if ns.RoutePanel then ns.RoutePanel.DrawMinimap() end end),
+          "Shows your routes as a dotted trail on the minimap." })
   p:Section("Look")
   p:Row({ "Pin size", W.Slider(p.c, 4, 20, 1, function() return S().pinSizeWorld end,
           function(v) S().pinSizeWorld, S().pinSizeMinimap = v, v afterPinChange() end) },

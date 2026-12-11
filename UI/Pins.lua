@@ -40,6 +40,16 @@ local function enabled(kind)
   return true
 end
 
+-- "Only these nodes": settings.nodeOnly = { [node name] = true }. Empty
+-- shows every node.
+function Pins.Shown(n)
+  if not enabled(n.kind) then return false end
+  local only = ns.db.settings.nodeOnly
+  if only and next(only) and not only[n.name] then return false end
+  return true
+end
+Pins.KindEnabled = enabled
+
 local function itemIcon(itemID)
   if not itemID then return end
   if C_Item and C_Item.GetItemIconByID then
@@ -145,7 +155,7 @@ local HBD = LibStub and LibStub("HereBeDragons-2.0", true)
 local function fill(which, mapID, add)
   local i = 0
   for _, n in ipairs(ns.Gathering.NodesForMap(mapID)) do
-    if enabled(n.kind) then
+    if Pins.Shown(n) then
       i = i + 1
       local f = getPin(which, i)
       f.node = n

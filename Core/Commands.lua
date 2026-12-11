@@ -65,6 +65,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     end
   elseif cmd == "mail" then
     ns.MailPanel.Toggle()
+  elseif cmd == "routes" or cmd == "route" or cmd == "nodes" then
+    ns.RoutePanel.Open()
   elseif cmd == "welcome" then
     ns.ShowWelcome()
   elseif cmd == "debug" then
@@ -104,6 +106,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa welcome  - show the welcome page again")
     print("  /loa mail  - show the Send to alts panel")
+    print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add|remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
   end
