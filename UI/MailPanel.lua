@@ -260,7 +260,7 @@ function MP.Refresh()
   end
   panel.content:SetHeight(-y)
   local n = M.MailCount(plan)
-  panel.send.text:SetText(M.IsSending() and "Sending..." or (n > 0 and ("Send all (" .. n .. " mail" .. (n == 1 and "" or "s") .. ")") or "Send all"))
+  panel.send.text:SetText(M.IsSending() and "Sending..." or M.IsReady() and "Send (press once more)" or (n > 0 and ("Send all (" .. n .. " mail" .. (n == 1 and "" or "s") .. ")") or "Send all"))
   panel:SetHeight(40 - y + 50)
 end
 

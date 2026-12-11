@@ -4,7 +4,7 @@
 ## Category: Auction House & Vendors
 ## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 0.13.0
+## Version: 0.13.1
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md

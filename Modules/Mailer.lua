@@ -384,6 +384,25 @@ local function finish(msg)
 end
 
 function M.IsSending() return sending ~= nil end
+function M.IsReady() return M.ready ~= nil end
+
+-- Send the mail that is set up, and watch that the game answers. When it
+-- does not (some steps only work straight from a click), the mail stays as
+-- it is and one more press on Send finishes it.
+local function post(name, subject)
+  sending.to, sending.subject = name, subject
+  local token = {}
+  sending.wait = token
+  SendMail(name, subject, "")
+  C_Timer.After(4, function()
+    if sending and sending.wait == token then
+      M.ready = sending
+      sending = nil
+      ns.Print("The mail is ready. Press Send once more to send it.")
+      ns:Fire("MAILER_UPDATE")
+    end
+  end)
+end
 
 local function splitFn() return (C_Container and C_Container.SplitContainerItem) or SplitContainerItem end
 function M.CanSplit() return splitFn() ~= nil and M.Settings().mailWholeStacks ~= true end
@@ -474,7 +493,7 @@ sendNext = function()
     if attachedCount() > 0 then return finish("The mail already has items on it. Send or clear it first.") end
     SetSendMailMoney(amount)
     sending.pending, sending.goldTo, sending.goldAmount = 0, s.goldTo, amount
-    SendMail(name, SUBJECT .. ": gold", "")
+    post(name, SUBJECT .. ": gold")
     return
   end
   if not to then return finish() end
@@ -505,14 +524,26 @@ sendNext = function()
     if ClearSendMail then pcall(ClearSendMail) end
     return finish("Not enough money for the postage (" .. ns.FormatMoney(price) .. ").")
   end
-  sending.pending, sending.to, sending.toKey, sending.wants = attached, name, to, wants
-  SendMail(name, SUBJECT, "")
+  sending.pending, sending.toKey, sending.wants = attached, to, wants
+  post(name, SUBJECT)
 end
 
 -- Send everything in the plan (or only to one recipient), gold included
 -- when it is turned on (not with "only").
 function M.Send(only, quiet)
   if sending then return end
+  -- A mail that was set up but did not go: this click sends it.
+  if M.ready then
+    local r = M.ready
+    M.ready = nil
+    if r.to and (attachedCount() > 0 or r.goldAmount) then
+      sending = r
+      if r.goldAmount then SetSendMailMoney(r.goldAmount) end
+      post(r.to, r.subject or SUBJECT)
+      ns:Fire("MAILER_UPDATE")
+      return
+    end
+  end
   local plan = M.Plan()
   local order = {}
   for r in pairs(plan) do if r ~= "__none" and (not only or r == only) then order[#order + 1] = r end end
@@ -525,6 +556,7 @@ end
 
 ns:On("MAIL_SEND_SUCCESS", function()
   if not sending then return end
+  sending.wait = nil
   sending.mails = sending.mails + 1
   sending.stacks = sending.stacks + (sending.pending or 0)
   sending.pending = nil
@@ -544,6 +576,7 @@ ns:On("MAIL_SEND_SUCCESS", function()
 end)
 ns:On("MAIL_FAILED", function()
   if not sending then return end
+  sending.wait = nil
   if ClearSendMail then pcall(ClearSendMail) end
   finish("A mail did not go, so sending stopped.")
 end)
@@ -564,5 +597,6 @@ ns:On("MAIL_SHOW", function()
 end)
 ns:On("MAIL_CLOSED", function()
   stopAuto()
+  M.ready = nil
   if sending then finish("The mailbox was closed, so sending stopped.") end
 end)
