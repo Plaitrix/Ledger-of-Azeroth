@@ -42,7 +42,7 @@ Everything in the addon is subject to change based on testing and feedback. It i
 
 ## Feedback
 
-Open an issue with what you did, what you expected and what happened. Paste the text from `/loa debug` if you can. Requests for working together with other addons are welcome. They are not a promise, but they show what to support first.
+Leave a comment on the CurseForge page, or open an issue here, with what you did, what you expected and what happened. Paste the text from `/loa debug` if you can. Requests for working together with other addons are welcome. They are not a promise, but they show what to support first.
 
 ## Roadmap
 
