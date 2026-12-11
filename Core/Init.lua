@@ -116,6 +116,7 @@ local DEFAULTS = {
   pvp = {},
   sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
   itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)
+  itemNamesById = {}, -- [itemID] = name, for searching every character's items
   skinning = {},  -- [zone] = { [creatureType] = { [creatureName] = { count, items = { [itemID] = {link, qty} } } } }
   hudPos = nil,
   winPos = nil,

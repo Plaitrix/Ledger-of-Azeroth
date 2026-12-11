@@ -145,6 +145,7 @@ end
 local function whyText(id, it, to)
   local s = S()
   if it.kind == "item" then return "Item rule: goes to " .. M.Label(to) .. "." end
+  if it.kind == "want" then return M.Label(to) .. " asked for this item (wanted list)." end
   if it.note then return it.note .. ": goes to " .. M.Label(to) .. "." end
   return M.KindLabel(it.kind) .. " go to " .. M.Label(to) .. " (Options > Mail)."
 end

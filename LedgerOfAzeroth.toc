@@ -2,7 +2,7 @@
 ## Title: Ledger of Azeroth
 ## Notes: Tracks gold, loot, XP, farms, runs and gathering, with TSM / Auctionator prices.
 ## Author: Juns
-## Version: 0.8.2
+## Version: 0.9.0
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
@@ -28,7 +28,10 @@ Modules\Crafting.lua
 Modules\Stats.lua
 Modules\Combat.lua
 Modules\Wealth.lua
+Modules\Inventory.lua
 Modules\Mailer.lua
+Modules\SellHint.lua
+Modules\Cooldowns.lua
 UI\Skin.lua
 UI\Widgets.lua
 UI\HUD.lua
@@ -36,6 +39,7 @@ UI\MainWindow.lua
 UI\Pins.lua
 UI\Options.lua
 UI\MinimapButton.lua
+UI\Summary.lua
 UI\MailPanel.lua
 UI\Welcome.lua
 Core\Debug.lua

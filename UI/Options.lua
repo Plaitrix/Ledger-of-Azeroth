@@ -157,6 +157,10 @@ local function buildPages(parent)
           "Clears loot, gold per hour and XP for the session. Your daily, weekly and monthly totals are kept." },
         { "Pause or resume", W.Button(p.c, 150, "Pause / resume", function()
           ns.Print(ns.Session.TogglePause() and "Session paused." or "Session resumed.") end) })
+  p:Row({ "Summary when a session ends", W.Toggle(p.c, function() return S().sessionSummary ~= false end, function(v) S().sessionSummary = v end),
+          "Starting a new session shows what the last one earned. Sessions shorter than 5 minutes, or where nothing happened, are not saved." },
+        { "Pause while AFK", W.Toggle(p.c, function() return S().pauseOnAFK ~= false end, function(v) S().pauseOnAFK = v end),
+          "The session pauses when you go AFK and resumes when you are back, so AFK time does not lower your gold per hour." })
   pages[#pages + 1] = p
 
   -- Prices
@@ -168,6 +172,12 @@ local function buildPages(parent)
         { "TSM price string", W.EditBox(p.c, 180, function() return S().tsmPriceString end,
           function(v) S().tsmPriceString = v end),
           "Any TSM custom price, e.g. dbmarket, dbminbuyout or dbregionmarketavg. Press Enter to save." })
+  p:Section("Sell hint on item tooltips")
+  p:Row({ "Show \"sell at: auction house or vendor\"", W.Toggle(p.c, function() return S().sellHint ~= false end, function(v) S().sellHint = v end),
+          "Compares the auction price after the 5% cut with the vendor price. \"Auction house\" means you are still ahead after losing the deposit once; \"small gain\" means one failed listing eats the difference." },
+        { "Auction length for the deposit", W.Dropdown(p.c, 120, { { 12, "12 hours" }, { 24, "24 hours" }, { 48, "48 hours" } },
+          function() return S().ahHours or 24 end, function(v) S().ahHours = v end),
+          "The deposit is estimated at 15% of the vendor price per 12 hours. You get it back when the item sells." })
   local found = {}
   if ns.Prices.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
   if ns.Prices.HasAuctionator() then found[#found + 1] = "Auctionator" end
@@ -242,6 +252,11 @@ local function buildPages(parent)
             end),
             "Before 0.7, characters with the same first name shared one entry. This moves its gold ledger, sales, runs and sessions into the character you are playing now. To throw it away instead, pick it under Character and use Delete character." })
   end
+  p:Section("Alts")
+  p:Row({ "Warn about expiring mail", W.Toggle(p.c, function() return S().mailWarn ~= false end, function(v) S().mailWarn = v end),
+          "At login, one chat line for each of your other characters whose mail expires within 3 days. The Wealth tab lists all waiting mail." },
+        { "Say which cooldowns are ready", W.Toggle(p.c, function() return S().cooldownChat ~= false end, function(v) S().cooldownChat = v end),
+          "At login, one chat line with the transmutes and other profession cooldowns that are ready on any character. The Crafting tab lists them all." })
   p:Section("Bank alts")
   p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
   local function bankToggle(key)

@@ -172,19 +172,33 @@ local function hasProfession(c, a, b)
     if p.name == a or p.name == b then return p.level or 0 end
   end
 end
--- Who should get a recipe for this profession: nil + "self" when the
--- character you are on has it, else your reachable character with the
--- highest skill in it.
-function M.CrafterFor(a, b)
-  if hasProfession(ns.char, a, b) then return nil, "self" end
-  local best, bestLevel
+-- Does this character already know the recipe an item teaches? Recipe
+-- items are named "Pattern: Red Linen Robe"; the recipe is "Red Linen Robe".
+-- nil when their recipe list for the profession was never read.
+function M.KnowsRecipe(c, a, b, itemName)
+  local lists = c and c.knownRecipes
+  local list = lists and (lists[a] or lists[b])
+  if not list or type(itemName) ~= "string" then return nil end
+  local recipe = itemName:match("^[^:]+:%s*(.+)$") or itemName
+  return list[recipe:lower()] == true
+end
+-- Who should get a recipe for this profession. Returns the character, or
+-- nil plus why: "self" (the character you are on has the profession and
+-- does not know it), "known" (everyone with it knows it), "none".
+function M.CrafterFor(a, b, itemName)
+  if hasProfession(ns.char, a, b) and not M.KnowsRecipe(ns.char, a, b, itemName) then return nil, "self" end
+  local best, bestLevel, anyone
   for key, c in pairs(ns.db.chars) do
-    local level = not c.legacy and hasProfession(c, a, b)
-    if level and M.Reachable(key) and (not best or level > bestLevel or (level == bestLevel and key < best)) then
-      best, bestLevel = key, level
+    local level = not c.legacy and key ~= ns.charKey and hasProfession(c, a, b)
+    if level and M.Reachable(key) then
+      anyone = true
+      if not M.KnowsRecipe(c, a, b, itemName) and (not best or level > bestLevel or (level == bestLevel and key < best)) then
+        best, bestLevel = key, level
+      end
     end
   end
-  return best
+  if best then return best end
+  return nil, (anyone or hasProfession(ns.char, a, b)) and "known" or "none"
 end
 
 function M.TargetFor(id, classID, subID, quality, name)
@@ -193,17 +207,29 @@ function M.TargetFor(id, classID, subID, quality, name)
   if never and never[id] then return nil, "never" end
   local rule = s.mailItems[id]
   if rule == false then return nil, "neverall" end
+  -- Another character asked for this item (the wanted list).
+  if ns.Inventory and not (s.wanted and s.wanted[ns.charKey] and s.wanted[ns.charKey][id]) then
+    for key, list in pairs(s.wanted or {}) do
+      if key ~= ns.charKey and list[id] and M.Reachable(key) then
+        local missing = ns.Inventory.Missing(key, id) - ((M.allocated and M.allocated[key .. ":" .. id]) or 0)
+        if missing > 0 then return key, "want", "Wanted by " .. M.Label(key) end
+      end
+    end
+  end
   if rule then return rule, "item" end
   for _, k in ipairs(M.KINDS) do
     if k.match(classID, subID, quality, id, name) then
       local to = s.mailRules[k.key]
+      local prof, english = M.RecipeProfession(classID, subID)
       if to == "@prof" then
-        local prof, english = M.RecipeProfession(classID, subID)
         if not prof then return nil, k.key, "Not for a profession, so no one to send it to." end
-        local who, why = M.CrafterFor(prof, english)
-        if why == "self" then return nil, "keepprof", "this character has " .. prof end
+        local who, why = M.CrafterFor(prof, english, name)
+        if why == "self" then return nil, "keepprof", "this character has " .. prof .. " and does not know it yet" end
+        if why == "known" then return nil, k.key, "All your characters with " .. prof .. " already know this one. Sell it?" end
         if not who then return nil, k.key, "None of your characters has " .. prof .. " (log in on them once)." end
         return who, k.key, prof .. " recipe"
+      elseif to and prof and M.KnowsRecipe(ns.db.chars[to], prof, english, name) then
+        return nil, k.key, M.Label(to) .. " already knows this one."
       end
       return to, k.key
     end
@@ -218,6 +244,7 @@ function M.Plan()
   local plan, kept = {}, {}
   if not (C_Container and C_Item and C_Item.GetItemInfoInstant) then return plan, kept end
   local own = s.mailKeepOwn and ownReagents() or {}
+  M.allocated = {} -- wanted items already put in this plan: [key:id] = count
   for _, bag in ipairs(bags()) do
     local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, (okN and ns.Safe(n)) or 0 do
@@ -243,13 +270,14 @@ function M.Plan()
             local it = u.items[id] or { link = link, qty = 0, kind = why, note = note }
             it.qty = it.qty + count
             u.items[id] = it
-          elseif to and why ~= "item" and own[id] then
+          elseif to and why ~= "item" and why ~= "want" and own[id] then
             kept[id] = kept[id] or { link = link, qty = 0, why = "your recipes use it" }
             kept[id].qty = kept[id].qty + count
           elseif to and reachable(to) then
             local p = plan[to] or { stacks = {}, items = {} }
             plan[to] = p
-            p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count }
+            p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count, want = why == "want" }
+            if why == "want" then M.allocated[to .. ":" .. id] = (M.allocated[to .. ":" .. id] or 0) + count end
             local it = p.items[id] or { link = link, qty = 0, kind = why, note = note }
             it.qty = it.qty + count
             p.items[id] = it
@@ -382,13 +410,16 @@ local function sendNext()
   end
   local name = M.MailName(to)
   if not name then sending.skip[to] = true return sendNext() end
-  local attached = 0
+  local attached, wants = 0, {}
   for _, st in ipairs(plan[to].stacks) do
     if attached >= PER_MAIL then break end
     ClearCursor()
     C_Container.PickupContainerItem(st.bag, st.slot)
     ClickSendMailItemButton(attached + 1)
-    if CursorHasItem() then ClearCursor() else attached = attached + 1 end
+    if CursorHasItem() then ClearCursor() else
+      attached = attached + 1
+      if st.want then wants[#wants + 1] = { id = st.id, count = st.count } end
+    end
   end
   if attached == 0 then return finish("The game would not attach the items.") end
   local okP, price = pcall(GetSendMailPrice)
@@ -396,7 +427,7 @@ local function sendNext()
     if ClearSendMail then pcall(ClearSendMail) end
     return finish("Not enough money for the postage (" .. ns.FormatMoney(price) .. ").")
   end
-  sending.pending, sending.to = attached, name
+  sending.pending, sending.to, sending.toKey, sending.wants = attached, name, to, wants
   SendMail(name, SUBJECT, "")
 end
 
@@ -419,6 +450,12 @@ ns:On("MAIL_SEND_SUCCESS", function()
   sending.mails = sending.mails + 1
   sending.stacks = sending.stacks + (sending.pending or 0)
   sending.pending = nil
+  if ns.Inventory then
+    local key = sending.goldAmount and sending.goldTo or sending.toKey
+    if key and ns.db.chars[key] then ns.Inventory.NoteMailTo(key) end
+    for _, w in ipairs(sending.wants or {}) do ns.Inventory.NoteSent(sending.toKey, w.id, w.count) end
+    sending.wants = nil
+  end
   if sending.goldAmount then
     local c = ns.db.chars[sending.goldTo]
     if c then c.goldIncoming = (c.goldIncoming or 0) + sending.goldAmount end

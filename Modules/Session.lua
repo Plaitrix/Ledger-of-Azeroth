@@ -3,23 +3,30 @@ local _, ns = ...
 local S = {}
 ns.Session = S
 
--- Past sessions (5 minutes or longer) are kept in a history.
+-- Past sessions (5 minutes or longer) are kept in a history. A session in
+-- which nothing happened (no loot, gold change, XP or crafts: standing
+-- around AFK) is not saved.
 local function archive(d)
   if not (ns.db and d and (d.elapsed or 0) >= 300) then return end
+  local crafts = d.crafting and d.crafting.crafts or 0
+  if (d.coinLooted or 0) == 0 and (d.moneyNet or 0) == 0 and (d.xp or 0) == 0 and crafts == 0 and not next(d.items or {}) then return end
   local best, bestT = nil, 0
   for z, t in pairs(d.zones or {}) do if t > bestT then best, bestT = z, t end end
   local items = {}
   for _, it in pairs(d.items or {}) do items[#items + 1] = { link = it.link, qty = it.qty, v = (ns.Prices.Value(it.link, it.qty)) or 0 } end
   table.sort(items, function(a, b) return a.v > b.v end)
   local top = {}
-  for i = 1, math.min(3, #items) do top[i] = { link = items[i].link, qty = items[i].qty } end
+  for i = 1, math.min(5, #items) do top[i] = { link = items[i].link, qty = items[i].qty, v = items[i].v } end
   local value = ns.Prices.ValueOfItems(d.items)
-  table.insert(ns.db.sessions, 1, {
+  local rec = {
     t = d.startTime or time(), char = ns.charKey, duration = d.elapsed, zone = best,
     coin = d.coinLooted or 0, value = value, xp = d.xp or 0, net = d.moneyNet or 0,
     gph = ns.PerHour((d.coinLooted or 0) + value, d.elapsed), top = top,
-  })
+    levels = d.levelsGained, crafts = crafts > 0 and crafts or nil, kinds = #items,
+  }
+  table.insert(ns.db.sessions, 1, rec)
   while #ns.db.sessions > 200 do table.remove(ns.db.sessions) end
+  return rec
 end
 
 local function current()
@@ -28,11 +35,17 @@ local function current()
   local seg = ns.Segments and ns.Segments.Current()
   if seg and not seg.run and seg.zone then zones[seg.zone] = (zones[seg.zone] or 0) + (GetTime() - seg.start) end
   return { startTime = S.startTime, elapsed = S.Elapsed(), coinLooted = S.coinLooted, moneyNet = S.moneyNet,
-    items = S.items, xp = S.xp, zones = zones }
+    items = S.items, xp = S.xp, zones = zones, levelsGained = S.levelsGained,
+    crafting = ns.Crafting and ns.Crafting.session }
 end
 
-function S.Reset()
-  if S.start then archive(current()) end
+-- quiet: no summary window (used at login).
+function S.Reset(quiet)
+  local rec = S.start and archive(current())
+  if rec and not quiet and ns.db.settings.sessionSummary ~= false and ns.ShowSessionSummary then
+    ns.ShowSessionSummary(rec)
+  end
+  S.autoPaused = nil
   S.zones = {}
   S.start = GetTime()
   S.startTime = time()
@@ -57,6 +70,7 @@ function S.Elapsed()
 end
 
 function S.TogglePause()
+  S.autoPaused = nil
   if S.paused then
     S.pausedTotal = S.pausedTotal + (GetTime() - S.paused)
     S.paused = nil
@@ -65,6 +79,23 @@ function S.TogglePause()
   end
   return S.paused ~= nil
 end
+
+-- Going AFK pauses the session, coming back resumes it (only when the
+-- pause was ours), so AFK time does not drag gold per hour down.
+ns:On("PLAYER_FLAGS_CHANGED", function(_, unit)
+  if unit ~= "player" or not S.start or not ns.db or ns.db.settings.pauseOnAFK == false then return end
+  local afk = UnitIsAFK and UnitIsAFK("player")
+  if ns.IsSecret(afk) then return end
+  if afk and not S.paused then
+    S.TogglePause()
+    S.autoPaused = true
+    ns:Fire("SESSION_PAUSE")
+  elseif not afk and S.paused and S.autoPaused then
+    S.TogglePause()
+    S.autoPaused = nil
+    ns:Fire("SESSION_PAUSE")
+  end
+end)
 
 function S.ItemValue() return ns.Prices.ValueOfItems(S.items) end
 
@@ -107,7 +138,7 @@ ns:Listen("READY", function()
   ns.char.session = nil
   if not (saved and saved.saved and time() - saved.saved < RESUME_WINDOW) then
     archive(saved)
-    return S.Reset()
+    return S.Reset(true)
   end
   S.zones = saved.zones or {}
   S.start = GetTime() - (saved.elapsed or 0)

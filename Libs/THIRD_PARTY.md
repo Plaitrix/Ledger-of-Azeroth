@@ -6,6 +6,7 @@
 | Data/SeedNodes.lua | GatherLite's pre-collected Forever node coordinates (`plugins/database/data/forever.lua`); the coordinates themselves come from Wowhead (wowhead.com) | Shipped as in GatherLite; data credit to Wowhead |
 | Modules/Gathering.lua | Cast tracking approach (match UNIT_SPELLCAST_SENT / SUCCEEDED by cast GUID) adapted from GatherLite | MIT (below) |
 | Modules/Mailer.lua | Item kinds for mailing (trade goods subclasses, gem and fishing lists) and the send-12-stacks-then-next mail loop, adapted from AltGlance by bizzal70 | MIT (below) |
+| Modules/Cooldowns.lua | Forever cooldown spell list and the way cooldowns are read, adapted from AltGlance by bizzal70 | MIT (below) |
 | Libs/LibStub | LibStub | Public domain |
 | Libs/CallbackHandler-1.0 | Ace3 Development Team | Ace3 BSD-style license, see Libs/Ace3-LICENSE.txt |
 | Libs/HereBeDragons | HereBeDragons 2.0 by Nevcairiel (Forever snapshot as shipped in GatherLite) | BSD |

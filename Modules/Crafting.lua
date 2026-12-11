@@ -57,11 +57,23 @@ local function professionName()
   end
 end
 
+-- Every recipe name a character knows, per profession (also enchants and
+-- other recipes without an item), so recipe items they already know are
+-- not mailed to them.
+local function remember(name, profession)
+  if not (ns.char and type(name) == "string" and type(profession) == "string") or ns.IsSecret(name) then return end
+  ns.char.knownRecipes = ns.char.knownRecipes or {}
+  local list = ns.char.knownRecipes[profession] or {}
+  ns.char.knownRecipes[profession] = list
+  list[name:lower()] = true
+end
+
 local function learnRecipe(id, profession)
   local T = C_TradeSkillUI
   if not (T and T.GetRecipeSchematic and T.GetRecipeInfo) or ns.IsSecret(id) then return end
   local ok, info = pcall(T.GetRecipeInfo, id)
   if not ok or type(info) ~= "table" or info.learned == false then return end
+  remember(info.name, profession or professionName())
   local ok2, sch = pcall(T.GetRecipeSchematic, id, false)
   if not ok2 or type(sch) ~= "table" or not sch.outputItemID then return end
   local reagents = {}
@@ -98,6 +110,7 @@ local function scanClassic()
   for i = 1, GetNumTradeSkills() or 0 do
     local name, kind = GetTradeSkillInfo(i)
     if kind ~= "header" and kind ~= "subheader" then
+      remember(name, profession)
       local id = tonumber((GetTradeSkillRecipeLink(i) or ""):match("enchant:(%d+)"))
       local output = ns.ItemIDFromLink(GetTradeSkillItemLink and GetTradeSkillItemLink(i))
       local qMin, qMax = 1, 1

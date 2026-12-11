@@ -7,7 +7,7 @@ ns.MainWindow = MW
 local WIDTH, HEIGHT, ROW_H = 740, 500, 20
 local win, list, tabs, cards
 local activeTab = "Session"
-local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Sales", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
+local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Items", "Sales", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
 
 ---------------------------------------------------------------------------
@@ -323,6 +323,80 @@ builders.Wealth = function()
     end
   end
   out[#out + 1] = row("|cff777777Characters show up here after you log in on them once.|r", "")
+  local mail = ns.Inventory and ns.Inventory.MailList() or {}
+  if #mail > 0 then
+    out[#out + 1] = { header = true, left = "Mail waiting |cff777777(seen when you last opened that mailbox)|r", cols = { false, "Mails", "Gold", "First expires" } }
+    for _, m in ipairs(mail) do
+      local d = row(ns.CharLabel(m.key) .. (m.incoming > 0 and (" |cff777777+" .. m.incoming .. " you sent|r") or ""), nil)
+      d.cols = { false, tostring(m.count), m.gold > 0 and ns.FormatMoney(m.gold, true) or "|cff777777-|r", ns.Inventory.DaysText(m.expires) }
+      out[#out + 1] = d
+    end
+  end
+  return out
+end
+
+-- Items: search every character's bags and bank, and the wanted list.
+local itemSearch, itemOpen = "", {}
+MW.itemSearch = function(t) itemSearch = t end
+StaticPopupDialogs["LEDGEROFAZEROTH_WANT"] = {
+  text = "How many %s do you want on this character? Your other characters will mail them from the Send to alts panel. 0 removes it.",
+  button1 = OKAY or "Okay", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 6,
+  OnAccept = function(self, id)
+    local box = self.editBox or self.EditBox
+    local n = tonumber(box and box:GetText() or "")
+    if n then ns.Inventory.Want(id, n) end
+  end,
+  EditBoxOnEnterPressed = function(self, id)
+    local n = tonumber(self:GetText() or "")
+    if n then ns.Inventory.Want(id, n) end
+    self:GetParent():Hide()
+  end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+builders.Items = function()
+  local out, Inv = {}, ns.Inventory
+  local wants = Inv.Wants()
+  if #wants > 0 then
+    out[#out + 1] = { header = true, left = "Wanted |cff777777(mailed from the Send to alts panel; click to remove)|r", cols = { false, false, "Missing", "Who has it" } }
+    for _, w in ipairs(wants) do
+      local link = ns.Prices.LinkFor(w.id)
+      local who = {}
+      for _, h in ipairs(Inv.WhoHas(w.id, w.key)) do who[#who + 1] = ns.CharLabel(h.key) .. " " .. h.n end
+      local d = row(Inv.Name(w.id) .. " |cffaaaaaax" .. w.qty .. "|r |cff777777on|r " .. ns.CharLabel(w.key), nil,
+        select(10, ns.GetItemInfo(w.id)), link)
+      d.cols = { false, false, w.missing > 0 and tostring(w.missing) or "|cff40ff40on its way|r", #who > 0 and table.concat(who, ", ") or "|cffff8040nobody|r" }
+      d.onToggle = function() Inv.Want(w.id, 0, w.key) end
+      out[#out + 1] = d
+    end
+  end
+  if #itemSearch < 2 then
+    out[#out + 1] = header("Search your characters' items")
+    out[#out + 1] = row("|cff888888Type at least 2 letters above. Every character's bags are searched, and the bank once you opened it on that character.|r", "")
+    out[#out + 1] = row("|cff888888Click a result to see who has it and to ask for it on this character.|r", "")
+    return out
+  end
+  local found = Inv.Search(itemSearch)
+  out[#out + 1] = { header = true, left = #found .. " items found", cols = { false, false, "Characters", "Total" } }
+  for i = 1, math.min(#found, 100) do
+    local r = found[i]
+    local open = itemOpen[r.id]
+    local link = ns.Prices.LinkFor(r.id)
+    local d = row((open and minus() or plus()) .. r.name, nil, select(10, ns.GetItemInfo(r.id)), link)
+    d.cols = { false, false, tostring(#r.by), tostring(r.total) }
+    d.onToggle = function() itemOpen[r.id] = not open end
+    out[#out + 1] = d
+    if open then
+      for _, e in ipairs(r.by) do
+        local parts = {}
+        if e.bags > 0 then parts[#parts + 1] = e.bags .. " in bags" end
+        if e.bank > 0 then parts[#parts + 1] = e.bank .. " in the bank" end
+        out[#out + 1] = row("      " .. ns.CharLabel(e.key) .. (e.key == ns.charKey and " |cff777777(you)|r" or ""), table.concat(parts, ", "))
+      end
+      local ask = row("      |cff6fa8dcWant this on " .. ns.CharLabel(ns.charKey) .. "... (click)|r", "")
+      ask.onToggle = function() StaticPopup_Show("LEDGEROFAZEROTH_WANT", r.name, nil, r.id) end
+      out[#out + 1] = ask
+    end
+  end
   return out
 end
 
@@ -523,6 +597,16 @@ builders.Crafting = function()
     out[#out + 1] = row(s.crafts .. " crafts this session |cff777777(" .. ns.FormatDuration(s.secs) .. ")|r",
       UI.SignedMoney(s.gain) .. " |cff777777vs raw" .. (showPerHour() and (", " .. ns.FormatMoney(s.secs > 0 and s.gain * 3600 / s.secs or 0, true) .. "/h") or "") .. "|r")
   end
+  -- Profession cooldowns of every character.
+  local cds = ns.Cooldowns and ns.Cooldowns.List() or {}
+  if #cds > 0 then
+    local open = not craft.collapsed.__cooldowns
+    out[#out + 1] = { header = true, toggle = "__cooldowns",
+      left = (open and minus() or plus()) .. "Cooldowns |cff777777(" .. #cds .. ", all characters)|r" }
+    if open then
+      for _, e in ipairs(cds) do out[#out + 1] = row(e.name .. " |cff6fa8dc" .. ns.CharLabel(e.key) .. "|r", ns.Cooldowns.LeftText(e.left)) end
+    end
+  end
   -- Who has which profession (every character the addon knows).
   if craft.allChars then
     out[#out + 1] = header("Your characters' professions")
@@ -673,6 +757,7 @@ end
 local function render()
   if not win or not win:IsShown() then return end
   local data = builders[activeTab]()
+  if win.pause then win.pause:SetText(ns.Session.paused and "Resume" or "Pause") end
   for i, d in ipairs(data) do
     local r = getRow(i)
     r.data = d
@@ -742,8 +827,10 @@ local function selectTab(name)
   if MW.toolbar then MW.toolbar:SetShown(isCraft) end
   local tbH = MW.toolbarH or 22
   local isWealth = name == "Wealth"
+  local isItems = name == "Items"
   if MW.chart then MW.chart:SetShown(isWealth) end
-  list:SetPoint("TOPLEFT", 10, isCraft and (-133 - tbH - 6) or isWealth and (-133 - 120 - 8) or -134)
+  if MW.itemBar then MW.itemBar:SetShown(isItems) end
+  list:SetPoint("TOPLEFT", 10, isCraft and (-133 - tbH - 6) or isWealth and (-133 - 120 - 8) or isItems and (-133 - 22 - 6) or -134)
   list:SetVerticalScroll(0)
   render()
 end
@@ -832,10 +919,10 @@ local function build()
     t.text = UI.Text(t, "GameFontDisableSmall", "CENTER")
     t.text:SetPoint("CENTER")
     t.text:SetText(name)
-    local w = 60
+    local w = math.max(40, math.ceil((t.text.GetStringWidth and t.text:GetStringWidth()) or 44) + 14)
     t:SetSize(w, 22)
     t:SetPoint("TOPLEFT", x, -104)
-    x = x + w + 4
+    x = x + w + 2
     t.underline = UI.Line(t, 2)
     t.underline:SetPoint("BOTTOMLEFT", 6, 0)
     t.underline:SetPoint("BOTTOMRIGHT", -6, 0)
@@ -911,6 +998,34 @@ local function build()
       b.items:ClearAllPoints() b.items:SetPoint("BOTTOMLEFT", b.gold, "TOPLEFT") b.items:SetPoint("BOTTOMRIGHT", b.gold, "TOPRIGHT") b.items:SetHeight(math.max(ih, 0.01))
       b.gold:SetShown(gh > 0) b.items:SetShown(ih > 0)
     end
+  end
+
+  -- Items tab: one search box.
+  do
+    local bar = CreateFrame("Frame", nil, win)
+    bar:SetPoint("TOPLEFT", 10, -133)
+    bar:SetPoint("TOPRIGHT", -10, -133)
+    bar:SetHeight(24)
+    bar:Hide()
+    MW.itemBar = bar
+    local box = CreateFrame("EditBox", nil, bar)
+    box:SetSize(260, 22)
+    box:SetPoint("LEFT", 0, 0)
+    UI.W.Box(box)
+    box:SetFontObject(GameFontHighlightSmall)
+    box:SetTextInsets(8, 8, 0, 0)
+    box:SetAutoFocus(false)
+    local hint = UI.Text(box, "GameFontDisableSmall")
+    hint:SetPoint("LEFT", 8, 0)
+    hint:SetText("Search items on all characters")
+    box:SetScript("OnTextChanged", function(self)
+      local t = self:GetText() or ""
+      hint:SetShown(t == "")
+      itemSearch = t:lower():gsub("^%s+", ""):gsub("%s+$", "")
+      render()
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   end
 
   -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
@@ -1039,6 +1154,7 @@ local function build()
   pause:SetSize(90, 20)
   pause:SetPoint("LEFT", reset, "RIGHT", 6, 0)
   pause:SetText("Pause")
+  win.pause = pause
   pause:SetScript("OnClick", function(self)
     self:SetText(ns.Session.TogglePause() and "Resume" or "Pause")
     render()
@@ -1114,7 +1230,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end
