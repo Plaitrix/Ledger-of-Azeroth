@@ -276,7 +276,14 @@ function M.Plan()
           elseif to and reachable(to) then
             local p = plan[to] or { stacks = {}, items = {} }
             plan[to] = p
-            p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count, want = why == "want" }
+            -- A want gets only what is still missing: a bigger stack is
+            -- split when it is sent (part = true).
+            local part
+            if why == "want" and M.CanSplit() then
+              local left = ns.Inventory.Missing(to, id) - (M.allocated[to .. ":" .. id] or 0)
+              if left > 0 and left < count then count, part = left, true end
+            end
+            p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count, want = why == "want", part = part }
             if why == "want" then M.allocated[to .. ":" .. id] = (M.allocated[to .. ":" .. id] or 0) + count end
             local it = p.items[id] or { link = link, qty = 0, kind = why, note = note }
             it.qty = it.qty + count
@@ -378,7 +385,76 @@ end
 
 function M.IsSending() return sending ~= nil end
 
-local function sendNext()
+local function splitFn() return (C_Container and C_Container.SplitContainerItem) or SplitContainerItem end
+function M.CanSplit() return splitFn() ~= nil and M.Settings().mailWholeStacks ~= true end
+
+-- An empty slot in a normal bag (not a profession or reagent bag).
+local function freeSlot()
+  for bag = 0, 4 do
+    local okF, free, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    if okF and (ns.Safe(free) or 0) > 0 and (family == nil or family == 0) then
+      local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+      for slot = 1, (okN and ns.Safe(n)) or 0 do
+        if not C_Container.GetContainerItemInfo(bag, slot) then return bag, slot end
+      end
+    end
+  end
+end
+
+local sendNext
+-- Stacks marked "part" are split into a free bag slot first, and the new
+-- small stack is what gets mailed. Returns true while a split is settling
+-- (sendNext runs again by itself).
+local function prepareSplits(plan, to)
+  local list = plan[to].stacks
+  for i = #list, 1, -1 do
+    local st = list[i]
+    if st.part then
+      local key = to .. ":" .. st.id
+      local sp = sending.split[key]
+      if not sp then
+        local bag, slot = freeSlot()
+        if not bag then
+          table.remove(list, i)
+          if not sending.noRoom then
+            sending.noRoom = true
+            ns.Print("Splitting a stack needs one free bag slot. Free one up to send only the wanted amount.")
+          end
+        else
+          ClearCursor()
+          splitFn()(st.bag, st.slot, st.count)
+          C_Container.PickupContainerItem(bag, slot)
+          if CursorHasItem() then ClearCursor() end
+          sending.split[key] = { bag = bag, slot = slot, count = st.count, tries = 0 }
+          C_Timer.After(0.7, sendNext)
+          return true
+        end
+      else
+        local info = C_Container.GetContainerItemInfo(sp.bag, sp.slot)
+        if info and ns.Safe(info.itemID) == st.id and (info.stackCount or 1) == sp.count and not info.isLocked then
+          -- Mail the split stack, and nothing else from that slot.
+          for _, p in pairs(plan) do
+            for j = #p.stacks, 1, -1 do
+              local o = p.stacks[j]
+              if o ~= st and o.bag == sp.bag and o.slot == sp.slot then table.remove(p.stacks, j) end
+            end
+          end
+          st.bag, st.slot, st.part = sp.bag, sp.slot, nil
+        elseif sp.tries < 6 then
+          sp.tries = sp.tries + 1
+          C_Timer.After(0.5, sendNext)
+          return true
+        else
+          for j = #list, 1, -1 do if list[j] == st then table.remove(list, j) end end
+          ns.Print("Could not split the stack, so that item was left out.")
+        end
+      end
+    end
+  end
+  return false
+end
+
+sendNext = function()
   if not sending then return end
   local plan = M.Plan()
   local to
@@ -410,6 +486,8 @@ local function sendNext()
   end
   local name = M.MailName(to)
   if not name then sending.skip[to] = true return sendNext() end
+  if prepareSplits(plan, to) then return end
+  if #plan[to].stacks == 0 then sending.skip[to] = true return sendNext() end
   local attached, wants = 0, {}
   for _, st in ipairs(plan[to].stacks) do
     if attached >= PER_MAIL then break end
@@ -441,7 +519,7 @@ function M.Send(only, quiet)
   table.sort(order)
   local gold = not only and M.GoldPlan()
   if #order == 0 and not gold then if not quiet then ns.Print("Nothing to send.") end return end
-  sending = { order = order, mails = 0, stacks = 0, skip = {}, gold = gold and true }
+  sending = { order = order, mails = 0, stacks = 0, skip = {}, split = {}, gold = gold and true }
   sendNext()
 end
 
