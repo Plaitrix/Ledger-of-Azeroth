@@ -230,12 +230,20 @@ local function buildPages(parent)
   p:Row({ "Character", W.Dropdown(p.c, 260, ns.Data.Characters(), function() return ns.ViewKey() end,
           function(v) S().viewChar = (v ~= ns.charKey) and v or nil if ns.MainWindow then ns.MainWindow.Refresh() end end),
           "The ledger window shows this character's data on every tab. You can also pick it in the window's title bar." })
-  p:Row({ "Old shared data (from before 0.7)", W.Button(p.c, 220, "Move into this character", function()
-            local c = ns.ViewChar()
-            if ns.IsViewingOther() and c and c.legacy then ns.Data.Reset("merge")
-            else ns.Print("Pick an entry marked \"old shared data\" under Character first, while logged in on the character that should get it.") end
-          end),
-          "Before 0.7, characters with the same first name shared one entry. Pick it above, then move its gold ledger, sales, runs and sessions into the character you are playing, or delete it with Delete character." })
+  -- Only when an entry from before 0.7 exists (two characters sharing a
+  -- first name were saved as one). New installs never see this.
+  local legacyKey
+  for key, c in pairs(ns.db.chars) do if c.legacy then legacyKey = key end end
+  if legacyKey then
+    p:Row({ "Old shared data (from before 0.7)", W.Button(p.c, 220, "Move into this character", function()
+              local key
+              for k, c in pairs(ns.db.chars) do if c.legacy then key = k end end
+              if not key then ns.Print("There is no old shared data left.") return end
+              S().viewChar = key
+              ns.Data.Reset("merge")
+            end),
+            "Before 0.7, characters with the same first name shared one entry. This moves its gold ledger, sales, runs and sessions into the character you are playing now. To throw it away instead, pick it under Character and use Delete character." })
+  end
   p:Section("Bank alts")
   p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
   local function bankToggle(key)

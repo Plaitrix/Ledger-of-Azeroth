@@ -177,8 +177,13 @@ ns:On("PLAYER_LOGIN", function()
   -- Before 0.7 the key was the first name only, so characters sharing a
   -- first name wrote into one entry. Keep it, marked as old shared data,
   -- so it can be viewed, moved into one character or deleted.
-  local old = first .. "-" .. realm
-  if old ~= ns.charKey and ns.db.chars[old] then ns.db.chars[old].legacy = true end
+  -- The realm part is not compared: Forever's realm name can be empty or
+  -- change, so the old key may be "Juns-" or "Juns-<something>".
+  if name ~= first then
+    for key, c in pairs(ns.db.chars) do
+      if key ~= ns.charKey and (key:match("^([^%-]*)") or "") == first then c.legacy = true end
+    end
+  end
   ns.db.chars[ns.charKey] = ns.db.chars[ns.charKey] or { days = {} }
   ns.char = ns.db.chars[ns.charKey]
   ns.char.legacy = nil
