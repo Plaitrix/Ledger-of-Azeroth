@@ -590,7 +590,8 @@ builders.Crafting = function()
   if bench then
     out[#out + 1] = row("Crafting must beat |cff777777(" .. from .. ")|r", ns.FormatMoney(bench, true) .. "/h")
   else
-    out[#out + 1] = row("|cffffb030No farming gold per hour to compare with yet.|r |cff888888Farm 10 min or set a target in options.|r", "")
+    out[#out + 1] = { notice = true, icon = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",
+      left = "|cffffc040No farming gold per hour to compare with yet.|r |cffffffffFarm for 10 minutes, or set a target in Options > Tracking.|r", right = "" }
   end
   local s = C.session
   if s.crafts > 0 then
@@ -769,7 +770,7 @@ local function render()
       r.line:Show()
       r.baseColor = { 0, 0, 0, 0 }
     else
-      r.left:SetFontObject("GameFontHighlightSmall")
+      r.left:SetFontObject(d.notice and "GameFontNormal" or "GameFontHighlightSmall")
       r.line:Hide()
       if d.icon then
         r.icon:SetTexture(d.icon) r.icon:Show()
@@ -778,7 +779,7 @@ local function render()
         r.icon:Hide()
         r.left:SetPoint("LEFT", 8, 0)
       end
-      r.baseColor = (i % 2 == 0) and UI.colors.bgRow or { 0, 0, 0, 0 }
+      r.baseColor = d.notice and { 1, 0.65, 0.1, 0.16 } or (i % 2 == 0) and UI.colors.bgRow or { 0, 0, 0, 0 }
     end
     r.bg:SetVertexColor(unpack(r.baseColor))
     r.left:SetText(d.left or "")
