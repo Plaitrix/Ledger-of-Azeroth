@@ -20,7 +20,7 @@ local DEPOSIT = { [2] = 0.05, [8] = 0.20, [24] = 0.60 }
 
 function H.Hours()
   local h = ns.db.settings.ahHours
-  return DEPOSIT[h] and h or 24
+  return DEPOSIT[h] and h or 8 -- 8 hours is the game's default
 end
 function H.Cut() return ns.db.settings.ahNeutral and CUT_NEUTRAL or CUT end
 -- Deposit for one item listed for the chosen time.
