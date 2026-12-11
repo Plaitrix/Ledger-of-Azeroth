@@ -183,11 +183,17 @@ local function build()
   panel:Hide()
 end
 
+-- Docked to the mailbox and parented to it, so it hides with it. Without
+-- a mailbox frame (or opened with /loa mail) it floats.
+local floating = false
 local function place()
   panel:ClearAllPoints()
-  if MailFrame and MailFrame:IsShown() then
+  if MailFrame and not floating then
+    panel:SetParent(MailFrame)
+    panel:SetFrameStrata("HIGH")
     panel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, 0)
   else
+    panel:SetParent(UIParent)
     panel:SetPoint("LEFT", UIParent, "CENTER", 200, 0)
   end
 end
@@ -258,19 +264,30 @@ local function refreshSoon()
   C_Timer.After(0.3, function() pending = nil MP.Refresh() end)
 end
 
+local function hide() closeMenu() if panel then panel:Hide() end floating = false end
+
 ns:On("MAIL_SHOW", function()
   if S().mailPanel == false then return end
   if not panel then build() end
+  floating = false
   place()
   panel:Show()
-  C_Timer.After(0.1, place)
   MP.Refresh()
 end)
-ns:On("MAIL_CLOSED", function() closeMenu() if panel then panel:Hide() end end)
+ns:On("MAIL_CLOSED", hide)
+-- Newer clients close the mailbox through the interaction manager.
+ns:On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+  local mail = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
+  if kind == nil or kind == mail then hide() end
+end)
 ns:On("BAG_UPDATE_DELAYED", refreshSoon)
 ns:On("PLAYER_MONEY", refreshSoon)
 ns:Listen("MAILER_UPDATE", refreshSoon)
 function MP.Toggle()
   if not panel then build() end
-  if panel:IsShown() then panel:Hide() closeMenu() else place() panel:Show() MP.Refresh() end
+  if panel:IsShown() then hide() return end
+  floating = not (MailFrame and MailFrame:IsShown())
+  place()
+  panel:Show()
+  MP.Refresh()
 end
