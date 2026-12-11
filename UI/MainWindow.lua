@@ -447,7 +447,7 @@ builders.Gathering = function()
 end
 
 -- Crafting tab state: search text, profession filter, collapsed groups.
-local craft = { search = "", profession = "All", onlyGood = false, collapsed = {} }
+local craft = { search = "", profession = "All", onlyGood = false, allChars = false, collapsed = {} }
 MW.craftFilter = craft
 
 local function showPerHour() return ns.db.settings.craftShowPerHour end
@@ -476,9 +476,15 @@ local function craftCols(e, secs, gain)
   return { timeText, perHour, UI.SignedMoney(gain or e.gain), ns.Crafting.VERDICT[e.verdict] }
 end
 
+local function names(keys, except)
+  local t = {}
+  for _, k in ipairs(keys or {}) do if k ~= except then t[#t + 1] = ns.CharLabel(k) end end
+  return table.concat(t, ", ")
+end
+
 builders.Crafting = function()
   local C, out = ns.Crafting, {}
-  local all = C.List()
+  local all = C.List(craft.allChars and "*" or nil)
   -- Professions for the filter chips.
   local profs, seen = {}, {}
   for _, e in ipairs(all) do
@@ -499,8 +505,25 @@ builders.Crafting = function()
     out[#out + 1] = row(s.crafts .. " crafts this session |cff777777(" .. ns.FormatDuration(s.secs) .. ")|r",
       UI.SignedMoney(s.gain) .. " |cff777777vs raw" .. (showPerHour() and (", " .. ns.FormatMoney(s.secs > 0 and s.gain * 3600 / s.secs or 0, true) .. "/h") or "") .. "|r")
   end
+  -- Who has which profession (every character the addon knows).
+  if craft.allChars then
+    out[#out + 1] = header("Your characters' professions")
+    local any = false
+    local keys = {}
+    for k, c in pairs(ns.db.chars) do if not c.legacy then keys[#keys + 1] = k end end
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+      local c, t = ns.db.chars[k], {}
+      for _, p in ipairs(c.professions or {}) do
+        t[#t + 1] = p.name .. ((p.level and p.max) and (" |cff777777" .. p.level .. "/" .. p.max .. "|r") or "")
+      end
+      if #t > 0 then any = true out[#out + 1] = row(ns.CharLabel(k), table.concat(t, ", ")) end
+    end
+    if not any then out[#out + 1] = row("|cff888888Log in on each character once to see its professions.|r", "") end
+  end
   if #all == 0 then
-    out[#out + 1] = row("|cff888888Open a profession window once to load your recipes.|r", "")
+    out[#out + 1] = row(craft.allChars and "|cff888888Open a profession window on a character to load its recipes.|r"
+      or "|cff888888Open a profession window on this character to load its recipes. Use \"All characters\" to see your alts' crafts.|r", "")
     return out
   end
 
@@ -542,11 +565,17 @@ builders.Crafting = function()
     local good = 0
     for _, e in ipairs(g) do if e.verdict == "craft" then good = good + 1 end end
     local open = not craft.collapsed[p] or craft.search ~= ""
+    -- Who can craft these: everyone with the profession; on a recipe line
+    -- only when not all of them know it.
+    local who = C.WhoHas(p)
+    local whoText = craft.allChars and names(who) or names(who, ns.ViewKey())
+    whoText = whoText ~= "" and ((craft.allChars and " |cff6fa8dc" or " |cff777777also: |cff6fa8dc") .. whoText .. "|r") or ""
     out[#out + 1] = { header = true, cols = craftHeaderCols(), toggle = p,
-      left = (open and minus() or plus()) .. p .. " |cff777777(" .. #g .. " recipes, " .. good .. " worth crafting)|r" }
+      left = (open and minus() or plus()) .. p .. " |cff777777(" .. #g .. " recipes, " .. good .. " worth crafting)|r" .. whoText }
     if open then
       for _, e in ipairs(g) do
-        local d = row(e.outLink .. (e.missingPrice and " |cffff6060!|r" or ""), nil, select(10, ns.GetItemInfo(e.outLink)), e.outLink)
+        local by = (craft.allChars and e.knownBy and #e.knownBy < #who) and ("  |cff6fa8dc" .. names(e.knownBy) .. "|r") or ""
+        local d = row(e.outLink .. (e.missingPrice and " |cffff6060!|r" or "") .. by, nil, select(10, ns.GetItemInfo(e.outLink)), e.outLink)
         d.cols = craftCols(e)
         out[#out + 1] = d
       end
@@ -929,6 +958,12 @@ local function build()
     render()
   end)
   styleChip(good, false)
+  local everyone = chip("All characters", function(self)
+    craft.allChars = not craft.allChars
+    styleChip(self, craft.allChars)
+    render()
+  end)
+  styleChip(everyone, false)
 
   -- Flow layout: search box, then chips; wrap to a new line when full.
   local function layoutToolbar()
@@ -936,6 +971,7 @@ local function build()
     local items = { search }
     for _, c in ipairs(chips) do items[#items + 1] = c end
     items[#items + 1] = good
+    items[#items + 1] = everyone
     local x, y = 0, 0
     for i, f in ipairs(items) do
       local w = f:GetWidth()

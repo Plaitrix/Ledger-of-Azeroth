@@ -260,13 +260,21 @@ function C.VerdictText(e)
 end
 
 -- Every recipe a character knows (default: the one the window shows),
--- with numbers, best first.
+-- with numbers, best first. charKey "*": every character's recipes, each
+-- with e.knownBy = { character keys }.
 function C.List(charKey)
   local out, who = {}, charKey or ns.ViewKey()
   for id, r in pairs(db()) do
-    if r.known and r.known[who] then
+    local by
+    if r.known then
+      for k in pairs(r.known) do
+        local c = ns.db.chars[k]
+        if c and not c.legacy and (who == "*" or k == who) then by = by or {} by[#by + 1] = k end
+      end
+    end
+    if by then
       local e = C.Evaluate(id)
-      if e then out[#out + 1] = e end
+      if e then table.sort(by) e.knownBy = by out[#out + 1] = e end
     end
   end
   local order = { craft = 1, farm = 2, raw = 3 }
@@ -277,13 +285,76 @@ function C.List(charKey)
   return out
 end
 
--- Recipes (any of yours) that make this item.
+-- Recipes (any of your characters') that make this item.
 function C.ForOutput(itemID)
   local found
   for id, r in pairs(db()) do
-    if r.output == itemID and r.known and r.known[ns.charKey] then found = found or {} found[#found + 1] = id end
+    if r.output == itemID and r.known then
+      for k in pairs(r.known) do
+        local c = ns.db.chars[k]
+        if c and not c.legacy then found = found or {} found[#found + 1] = id break end
+      end
+    end
   end
   return found
+end
+-- "Juns Bank, Juns Thewise" for the characters that know a recipe.
+function C.KnownByText(recipeID)
+  local r, t = db()[recipeID], {}
+  for k in pairs(r and r.known or {}) do
+    local c = ns.db.chars[k]
+    if c and not c.legacy then t[#t + 1] = ns.CharLabel(k) end
+  end
+  table.sort(t)
+  return table.concat(t, ", ")
+end
+
+---------------------------------------------------------------------------
+-- Professions per character (read at login and when skills change), so the
+-- addon can say which character has which profession.
+---------------------------------------------------------------------------
+local function readProfessions()
+  if not (ns.char and GetProfessions and GetProfessionInfo) then return end
+  local ok, a, b, c, d, e = pcall(GetProfessions)
+  if not ok then return end
+  local list, slots = {}, { a, b, c, d, e }
+  for i = 1, 5 do
+    local index = slots[i] -- slots can be empty (nil) in the middle
+    if index and not ns.IsSecret(index) then
+      local ok2, name, _, level, maxLevel = pcall(GetProfessionInfo, index)
+      if ok2 and type(name) == "string" and not ns.IsSecret(name) then
+        list[#list + 1] = { name = name, level = ns.Safe(level), max = ns.Safe(maxLevel) }
+      end
+    end
+  end
+  table.sort(list, function(x, y) return x.name < y.name end)
+  ns.char.professions = list
+end
+ns:Listen("READY", function() C_Timer.After(3, readProfessions) end)
+ns:On("SKILL_LINES_CHANGED", function() if ns.char then readProfessions() end end)
+C.ReadProfessions = readProfessions
+
+-- Characters that have this profession: from the professions read above,
+-- else from the recipes they know.
+function C.WhoHas(profession)
+  local out, seen = {}, {}
+  for key, c in pairs(ns.db.chars) do
+    if not c.legacy then
+      for _, p in ipairs(c.professions or {}) do
+        if p.name == profession and not seen[key] then seen[key] = true out[#out + 1] = key end
+      end
+    end
+  end
+  for _, r in pairs(db()) do
+    if r.profession == profession and r.known then
+      for k in pairs(r.known) do
+        local c = ns.db.chars[k]
+        if c and not c.legacy and not seen[k] then seen[k] = true out[#out + 1] = k end
+      end
+    end
+  end
+  table.sort(out)
+  return out
 end
 
 ---------------------------------------------------------------------------
@@ -306,6 +377,7 @@ local function addTooltip(tt, itemID)
         tt:AddDoubleLine("  Crafting time", string.format("%.1fs", e.secs), 0.8, 0.8, 0.8)
       end
       if e.bench then tt:AddDoubleLine("  Your farming", ns.FormatMoney(e.bench, true) .. "/h", 0.8, 0.8, 0.8) end
+      tt:AddDoubleLine("  Crafted by", C.KnownByText(id), 0.8, 0.8, 0.8, 0.44, 0.66, 0.86)
     end
   end
 end
