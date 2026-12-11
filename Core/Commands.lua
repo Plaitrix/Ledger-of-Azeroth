@@ -1,0 +1,107 @@
+local _, ns = ...
+
+SLASH_LEDGEROFAZEROTH1 = "/loa"
+SLASH_LEDGEROFAZEROTH2 = "/ledger"
+SlashCmdList.LEDGEROFAZEROTH = function(msg)
+  local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
+  cmd = cmd:lower()
+  local s = ns.db.settings
+  if cmd == "" then
+    ns.MainWindow.Toggle()
+  elseif cmd == "options" or cmd == "config" or cmd == "settings" then
+    ns.Options.Open()
+  elseif cmd == "minimap" then
+    s.minimapButton = not s.minimapButton
+    ns.MinimapButton.Update()
+  elseif cmd == "hud" then
+    ns.SetHUDShown(not s.hud)
+  elseif cmd == "pins" then
+    local kinds = { mining = "Mining", herbs = "Herbalism", herbalism = "Herbalism", fishing = "Fishing", chests = "Container" }
+    if arg == "world" then s.pinsWorld = not s.pinsWorld ns.Print("World map pins:", s.pinsWorld and "on" or "off")
+    elseif arg == "minimap" then s.pinsMinimap = not s.pinsMinimap ns.Print("Minimap pins:", s.pinsMinimap and "on" or "off")
+    elseif arg:match("^size") then
+      local n = tonumber(arg:match("(%d+)"))
+      if n and n >= 4 and n <= 32 then s.pinSizeWorld, s.pinSizeMinimap = n, n ns.Print("Pin size:", n)
+      else ns.Print("Usage: /loa pins size 4-32 (now " .. s.pinSizeWorld .. ")") end
+    elseif arg:match("^alpha") then
+      local n = tonumber(arg:match("([%d%.]+)"))
+      if n and n > 1 then n = n / 100 end
+      if n and n >= 0.1 and n <= 1 then s.pinAlpha = n ns.Print("Pin opacity:", math.floor(n * 100) .. "%")
+      else ns.Print("Usage: /loa pins alpha 10-100 (now " .. math.floor(s.pinAlpha * 100) .. ")") end
+    elseif arg == "auto" then
+      s.pinsOnlyMyProfessions = not s.pinsOnlyMyProfessions
+      ns.Print("Only show pins for my gathering professions:", s.pinsOnlyMyProfessions and "on" or "off")
+    elseif arg == "known" then s.seedNodes = not s.seedNodes ns.Print("Known spawn points:", s.seedNodes and "on" or "off")
+    elseif kinds[arg] then
+      local k = kinds[arg]
+      s.pinFilter[k] = s.pinFilter[k] == false
+      ns.Print(k, "pins:", s.pinFilter[k] and "on" or "off")
+    else ns.Print("Usage: /loa pins world | minimap | auto | known | mining | herbs | fishing | chests") end
+    ns.Pins.Refresh()
+  elseif cmd == "pause" then
+    ns.Print(ns.Session.TogglePause() and "Session paused." or "Session resumed.")
+  elseif cmd == "reset" then
+    ns.Session.Reset()
+    ns.Print("New session started.")
+  elseif cmd == "price" and (arg == "auto" or arg == "tsm" or arg == "auctionator" or arg == "vendor") then
+    s.priceSource = arg
+    ns.Print("Price source:", arg)
+  elseif cmd == "tsmprice" and arg ~= "" then
+    s.tsmPriceString = arg
+    ns.Print("TSM price string:", arg)
+  elseif cmd == "stats" and arg == "import" then
+    local ok, n = ns.Stats.Import()
+    ns.Print(ok and ("Imported " .. n .. " statistics.") or "Statistics are not available on this client.")
+  elseif cmd == "bankalt" then
+    local sub, name = arg:match("^(%S*)%s*(.-)$")
+    if sub == "add" and name ~= "" then
+      s.bankAlts[ns.CharID(name)] = name ns.Print(name, "is now a bank alt. Gold to and from it counts as a transfer.")
+    elseif sub == "remove" and name ~= "" then
+      s.bankAlts[ns.CharID(name) or ""] = nil ns.Print(name, "is no longer a bank alt.")
+    else
+      local names = {}
+      for _, n in pairs(s.bankAlts) do names[#names + 1] = n end
+      ns.Print("Bank alts:", #names > 0 and table.concat(names, ", ") or "none", "  (/loa bankalt add|remove <name>)")
+    end
+  elseif cmd == "welcome" then
+    ns.ShowWelcome()
+  elseif cmd == "debug" then
+    ns.Debug.Show()
+  elseif cmd == "char" then
+    if arg == "" or arg == "me" then s.viewChar = nil ns.Print("Showing your own data.")
+    else
+      local found
+      for key in pairs(ns.db.chars) do if key:lower():find(arg:lower(), 1, true) == 1 then found = key end end
+      if found then s.viewChar = (found ~= ns.charKey) and found or nil ns.Print("Showing data for", found)
+      else ns.Print("No character starts with", arg) end
+    end
+    if ns.MainWindow then ns.MainWindow.Refresh() end
+  elseif cmd == "craftgph" and tonumber(arg) then
+    s.craftBenchmark, s.craftCustomGPH = "custom", tonumber(arg)
+    ns.Print("Crafting must beat", arg .. "g per hour.")
+  elseif cmd == "farmmin" and tonumber(arg) then
+    s.minFarmMinutes = tonumber(arg)
+    ns.Print("Farms need at least", arg, "minutes to rank.")
+  elseif ns.MainWindow and (cmd == "loot" or cmd == "profit" or cmd == "sales" or cmd == "farms" or cmd == "runs" or cmd == "gathering" or cmd == "crafting" or cmd == "stats" or cmd == "combat" or cmd == "wealth") then
+    ns.MainWindow.Show(cmd:sub(1, 1):upper() .. cmd:sub(2))
+  else
+    ns.Print("Commands:")
+    print("  /loa  - open or close the window")
+    print("  /loa loot | profit | stats | sales | farms | runs | gathering | crafting | combat | wealth  - open a tab")
+    print("  /loa stats import  - re-read your character statistics from WoW")
+    print("  /loa options  - open the options panel")
+    print("  /loa minimap  - show or hide the minimap button")
+    print("  /loa hud  - show or hide the gold-per-hour bar")
+    print("  /loa pins world|minimap|auto|known|mining|herbs|fishing|chests  - turn node pins on or off")
+    print("  /loa pins size <4-32> | alpha <10-100>  - pin size and opacity")
+    print("  /loa pause | reset  - pause or restart the session")
+    print("  /loa price auto|tsm|auctionator|vendor  - where auction prices come from (now: " .. s.priceSource .. ")")
+    print("  /loa tsmprice <custom string>  - TSM price, e.g. dbmarket or dbminbuyout (now: " .. s.tsmPriceString .. ")")
+    print("  /loa craftgph <gold>  - gold per hour crafting must beat (instead of your best farm)")
+    print("  /loa char <name> | me  - show another character's data, or yours again")
+    print("  /loa debug  - copyable debug report for bug reports")
+    print("  /loa welcome  - show the welcome page again")
+    print("  /loa bankalt add|remove <name>  - mark a bank alt (also one on another account)")
+    print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
+  end
+end

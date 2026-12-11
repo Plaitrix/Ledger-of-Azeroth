@@ -1,0 +1,60 @@
+-- Client differences (Forever 1.60.x vs Retail 12.x) and Midnight-era
+-- "secret value" safety. Every read of data that Blizzard may hide from
+-- addons goes through these wrappers.
+local _, ns = ...
+
+local build = select(4, GetBuildInfo())
+ns.interface = build
+ns.isForever = build > 16000 and build < 20000
+ns.isRetail = build >= 120000
+
+-- issecretvalue() exists on Midnight-era clients. A secret value cannot be
+-- compared, concatenated or converted, so we must test before touching it.
+local issecret = _G.issecretvalue
+function ns.IsSecret(v)
+  return issecret ~= nil and v ~= nil and issecret(v) == true
+end
+
+-- Returns v, or nil if it is secret.
+function ns.Safe(v)
+  if ns.IsSecret(v) then return nil end
+  return v
+end
+
+function ns.GetItemInfo(item)
+  if C_Item and C_Item.GetItemInfo then return C_Item.GetItemInfo(item) end
+  return GetItemInfo(item)
+end
+
+function ns.GetSpellName(spellID)
+  if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(spellID) end
+  if GetSpellInfo then return (GetSpellInfo(spellID)) end
+end
+
+function ns.GetPlayerMapPosition()
+  if not (C_Map and C_Map.GetBestMapForUnit) then return end
+  local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+  if not ok or not ns.Safe(mapID) then return end
+  local ok2, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+  if not ok2 or not pos then return mapID end
+  local x, y = pos:GetXY()
+  if ns.IsSecret(x) or ns.IsSecret(y) then return mapID end
+  return mapID, x, y
+end
+
+function ns.GetZoneName()
+  local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  mapID = ns.Safe(mapID)
+  if mapID then
+    local info = C_Map.GetMapInfo(mapID)
+    if info and info.name then return info.name, mapID end
+  end
+  return GetRealZoneText() or "Unknown", mapID
+end
+
+-- "Creature-0-1234-0-56-NPCID-SPAWN" -> "Creature", npcID
+function ns.ParseGUID(guid)
+  if type(guid) ~= "string" or ns.IsSecret(guid) then return end
+  local unitType, _, _, _, _, npcID = strsplit("-", guid)
+  return unitType, tonumber(npcID)
+end

@@ -1,0 +1,236 @@
+-- Gold ledger: every change in the player's money is sorted into a category
+-- by what was open at the time, and stored per character per day.
+-- Daily / weekly / monthly profit and loss are sums over these day buckets.
+local _, ns = ...
+local L = {}
+ns.Ledger = L
+
+local lastMoney
+local ctx = {}            -- currently open interactions
+local lootGraceUntil = 0  -- money from auto-loot can land just after the window closes
+local repairing = false
+
+local function open(name) return function() ctx[name] = true end end
+local function close(name) return function() ctx[name] = nil end end
+
+ns:On("MERCHANT_SHOW", open("vendor"))
+ns:On("MERCHANT_CLOSED", close("vendor"))
+ns:On("MAIL_SHOW", open("mail"))
+ns:On("MAIL_CLOSED", close("mail"))
+ns:On("AUCTION_HOUSE_SHOW", open("auction"))
+ns:On("AUCTION_HOUSE_CLOSED", close("auction"))
+ns:On("TAXIMAP_OPENED", open("taxi"))
+ns:On("TAXIMAP_CLOSED", function() C_Timer.After(1, function() ctx.taxi = nil end) end)
+ns:On("TRAINER_SHOW", open("trainer"))
+ns:On("TRAINER_CLOSED", close("trainer"))
+ns:On("TRADE_SHOW", function()
+  ctx.trade = true
+  ctx.tradeAlt = ns.IsMyChar(ns.Safe(UnitName("NPC")))
+end)
+ns:On("TRADE_CLOSED", function() C_Timer.After(2, function() ctx.trade = nil end) end)
+ns:On("QUEST_COMPLETE", open("quest"))
+ns:On("QUEST_FINISHED", function() C_Timer.After(1, function() ctx.quest = nil end) end)
+ns:On("LOOT_OPENED", open("loot"))
+ns:On("LOOT_READY", open("loot"))
+ns:On("LOOT_CLOSED", function() ctx.loot = nil lootGraceUntil = GetTime() + 1.5 end)
+
+-- Gold moved between your own characters is a transfer, not profit.
+if TakeInboxMoney and GetInboxHeaderInfo then
+  local function fromAlt(index)
+    local invoice = GetInboxInvoiceInfo and GetInboxInvoiceInfo(index)
+    if invoice then return end
+    local sender = select(3, GetInboxHeaderInfo(index))
+    if ns.IsMyChar(ns.Safe(sender)) then L.ExpectGain("transfer", 5) end
+  end
+  hooksecurefunc("TakeInboxMoney", fromAlt)
+  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", fromAlt) end
+end
+if SendMail then
+  hooksecurefunc("SendMail", function(recipient)
+    if ns.IsMyChar(ns.Safe(recipient)) then L.ExpectLoss("transfer", 5) end
+  end)
+end
+
+if RepairAllItems then
+  hooksecurefunc("RepairAllItems", function() repairing = true C_Timer.After(1, function() repairing = false end) end)
+end
+
+-- Auction house spending: posting costs a deposit, buying costs the price.
+if C_AuctionHouse then
+  local function hook(name, cat)
+    if C_AuctionHouse[name] then hooksecurefunc(C_AuctionHouse, name, function() L.ExpectLoss(cat, 5) end) end
+  end
+  hook("PostItem", "ahdeposit")
+  hook("PostCommodity", "ahdeposit")
+  hook("PlaceBid", "ahbuy")
+  hook("ConfirmCommoditiesPurchase", "ahbuy")
+  hook("CancelAuction", "ahcancel") -- cancelling costs a fee (C_AuctionHouse.GetCancelCost)
+end
+
+local CATEGORY_NAMES = {
+  loot = "Looted gold", vendor = "Vendor", ahsale = "Auction sales", repair = "Repairs", mail = "Mail",
+  auction = "Auction house (other)", ahdeposit = "AH deposits", ahrefund = "AH deposits returned", ahbuy = "AH purchases", ahcancel = "AH cancel fees", transfer = "Transfers between your characters", taxi = "Flight paths", trainer = "Training", trade = "Trades",
+  quest = "Quests", other = "Other",
+}
+L.CATEGORY_NAMES = CATEGORY_NAMES
+
+-- Another module can say "the next +X copper is category Y" (e.g. an AH sale
+-- taken from mail).
+local expected = {}
+-- split (optional): { [cat] = copper, ... } to book one change under several
+-- categories, e.g. an AH sale mail = sale money + returned deposit.
+function L.Expect(amount, cat, split)
+  expected[#expected + 1] = { amount = amount, cat = cat, split = split, until_ = GetTime() + 10 }
+end
+
+function L.ExpectLoss(cat, seconds)
+  expected[#expected + 1] = { loss = true, cat = cat, until_ = GetTime() + (seconds or 5) }
+end
+
+-- "The next money gain within `seconds` is category Y", for when the
+-- amount is not known (e.g. a coin slot taken from the loot window).
+function L.ExpectGain(cat, seconds)
+  expected[#expected + 1] = { gain = true, cat = cat, until_ = GetTime() + (seconds or 3) }
+end
+
+local function categorize(delta)
+  for i = #expected, 1, -1 do
+    local e = expected[i]
+    if GetTime() > e.until_ then table.remove(expected, i)
+    elseif e.amount == delta or (e.gain and delta > 0) or (e.loss and delta < 0) then
+      table.remove(expected, i)
+      return e.cat, e.split
+    end
+  end
+  if ctx.loot then return "loot" end
+  if ctx.vendor then
+    if delta < 0 and repairing then return "repair" end
+    return "vendor"
+  end
+  if ctx.auction then return "auction" end
+  if ctx.mail then return "mail" end
+  if ctx.taxi then return "taxi" end
+  if ctx.trainer then return "trainer" end
+  if ctx.trade then return ctx.tradeAlt and "transfer" or "trade" end
+  if ctx.quest then return "quest" end
+  if GetTime() < lootGraceUntil then return "loot" end
+  return "other"
+end
+
+local function bucket(key)
+  local days = ns.char.days
+  local b = days[key]
+  if not b then b = { inc = {}, exp = {} } days[key] = b end
+  return b
+end
+
+-- Informational amounts that are not money changes, e.g. the AH cut that was
+-- taken out of a sale before the mail arrived.
+function L.Note(key, amount)
+  if not amount or amount == 0 then return end
+  local b = bucket(ns.DayKey())
+  b.notes = b.notes or {}
+  b.notes[key] = (b.notes[key] or 0) + amount
+end
+
+function L.Record(delta, cat)
+  if delta == 0 then return end
+  local b = bucket(ns.DayKey())
+  if delta > 0 then b.inc[cat] = (b.inc[cat] or 0) + delta
+  else b.exp[cat] = (b.exp[cat] or 0) - delta end
+  ns:Fire("MONEY", delta, cat)
+end
+
+ns:Listen("READY", function()
+  lastMoney = GetMoney()
+end)
+
+ns:On("PLAYER_MONEY", function()
+  if not lastMoney or not ns.char then return end
+  local now = GetMoney()
+  if ns.IsSecret(now) then return end
+  local delta = now - lastMoney
+  lastMoney = now
+  local cat, split = categorize(delta)
+  if split then
+    for c, v in pairs(split) do if v ~= 0 then L.Record(v, c) end end
+  else
+    L.Record(delta, cat)
+  end
+end)
+
+-- Totals over a set of day keys: income, expenses, per-category tables.
+local function sumDays(keys, char)
+  local inc, exp, byInc, byExp, notes = 0, 0, {}, {}, {}
+  local chars = char and { char } or {}
+  if not char then for _, c in pairs(ns.db.chars) do chars[#chars + 1] = c end end
+  for _, c in ipairs(chars) do
+    for _, key in ipairs(keys) do
+      local b = c.days[key]
+      if b then
+        -- Transfers between your own characters are not income or expenses.
+        for cat, v in pairs(b.inc) do
+          if cat == "transfer" then notes.transferIn = (notes.transferIn or 0) + v
+          else inc = inc + v byInc[cat] = (byInc[cat] or 0) + v end
+        end
+        for cat, v in pairs(b.exp) do
+          if cat == "transfer" then notes.transferOut = (notes.transferOut or 0) + v
+          else exp = exp + v byExp[cat] = (byExp[cat] or 0) + v end
+        end
+        for k, v in pairs(b.notes or {}) do notes[k] = (notes[k] or 0) + v end
+      end
+    end
+  end
+  return { income = inc, expense = exp, net = inc - exp, byInc = byInc, byExp = byExp, notes = notes }
+end
+
+-- period: "day" | "week" | "month"; allChars: sum every character on the account
+-- own: always the character you are playing (HUD, minimap tooltip)
+function L.Totals(period, allChars, own)
+  local char = (not allChars) and (own and ns.char or ns.ViewChar()) or nil
+  local keys
+  if period == "day" then
+    keys = { ns.DayKey() }
+  elseif period == "week" then
+    keys = ns.WeekDayKeys()
+  else
+    keys = {}
+    -- month (default), year, or all time
+    local prefix = period == "year" and date("%Y") or period == "all" and "" or ns.MonthKey()
+    local seen = {}
+    local src = char and { char } or ns.db.chars
+    for _, c in pairs(src) do
+      for key in pairs(c.days) do
+        if key:sub(1, #prefix) == prefix and not seen[key] then seen[key] = true keys[#keys + 1] = key end
+      end
+    end
+  end
+  return sumDays(keys, char)
+end
+
+-- Best and worst single day / month by net, and the first tracked day.
+function L.Records(allChars)
+  local src = allChars and ns.db.chars or { ns.ViewChar() }
+  local days, months = {}, {}
+  for _, c in pairs(src) do
+    for key, d in pairs(c.days) do
+      local net = 0
+      for cat, v in pairs(d.inc or {}) do if cat ~= "transfer" then net = net + v end end
+      for cat, v in pairs(d.exp or {}) do if cat ~= "transfer" then net = net - v end end
+      days[key] = (days[key] or 0) + net
+      local m = key:sub(1, 7)
+      months[m] = (months[m] or 0) + net
+    end
+  end
+  local r = { activeDays = 0 }
+  for key, net in pairs(days) do
+    r.activeDays = r.activeDays + 1
+    if not r.first or key < r.first then r.first = key end
+    if not r.bestDay or net > r.bestDay.net then r.bestDay = { key = key, net = net } end
+    if not r.worstDay or net < r.worstDay.net then r.worstDay = { key = key, net = net } end
+  end
+  for key, net in pairs(months) do
+    if not r.bestMonth or net > r.bestMonth.net then r.bestMonth = { key = key, net = net } end
+  end
+  return r
+end

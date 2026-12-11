@@ -1,0 +1,273 @@
+-- Ledger of Azeroth: core namespace, event bus, saved variables, helpers.
+local ADDON, ns = ...
+_G.LedgerOfAzeroth = ns
+
+ns.name = ADDON
+
+---------------------------------------------------------------------------
+-- Event bus (game events) and internal messages
+---------------------------------------------------------------------------
+local frame = CreateFrame("Frame")
+local handlers = {}
+
+-- Register a handler for a game event. Unknown events (an API that does not
+-- exist on this client, e.g. Forever vs Retail) are skipped quietly.
+function ns:On(event, fn)
+  if not handlers[event] then
+    local ok = pcall(frame.RegisterEvent, frame, event)
+    if not ok then return false end
+    handlers[event] = {}
+  end
+  table.insert(handlers[event], fn)
+  return true
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+  local list = handlers[event]
+  if not list then return end
+  for i = 1, #list do
+    local ok, err = pcall(list[i], event, ...)
+    if not ok then ns.LogError(err, event) end
+  end
+end)
+
+-- Errors inside our handlers are kept (last 30) for /loa debug and still
+-- passed to the game's error handler.
+ns.errors = {}
+local passing = false
+local function keep(err, where)
+  table.insert(ns.errors, 1, { t = time(), where = where, err = tostring(err) })
+  if #ns.errors > 30 then table.remove(ns.errors) end
+end
+function ns.LogError(err, where)
+  keep(err, where)
+  passing = true
+  geterrorhandler()(err)
+  passing = false
+end
+
+-- Also catch errors that happen outside our handlers (e.g. a file that fails
+-- to load, or a frame script): any Lua error or warning that names our folder.
+local function ours(msg) return type(msg) == "string" and msg:find("LedgerOfAzeroth", 1, true) end
+if geterrorhandler and seterrorhandler then
+  local previous = geterrorhandler()
+  seterrorhandler(function(msg, ...)
+    if not passing and ours(msg) then keep(msg, "lua error") end
+    if previous then return previous(msg, ...) end
+  end)
+end
+for _, e in ipairs({ "LUA_WARNING", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do pcall(frame.RegisterEvent, frame, e) end
+handlers.LUA_WARNING = { function(_, _, msg) if ours(msg) then keep(msg, "lua warning") end end }
+handlers.ADDON_ACTION_BLOCKED = { function(_, addon, func) if addon == ADDON then keep("blocked: " .. tostring(func), "action blocked") end end }
+handlers.ADDON_ACTION_FORBIDDEN = { function(_, addon, func) if addon == ADDON then keep("forbidden: " .. tostring(func), "action forbidden") end end }
+
+local listeners = {}
+function ns:Listen(msg, fn)
+  listeners[msg] = listeners[msg] or {}
+  table.insert(listeners[msg], fn)
+end
+
+function ns:Fire(msg, ...)
+  local list = listeners[msg]
+  if not list then return end
+  for i = 1, #list do
+    local ok, err = pcall(list[i], ...)
+    if not ok then ns.LogError(err, msg) end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Saved variables
+---------------------------------------------------------------------------
+local DEFAULTS = {
+  version = 2,
+  settings = {
+    priceSource = "auto",       -- auto | tsm | auctionator | vendor
+    tsmPriceString = "dbmarket",-- any TSM custom price string
+    hud = true,
+    hudXP = true,
+    welcomeShown = false,       -- first-install welcome page               -- XP per hour and time to level on the HUD (hidden at max level)
+    minimapButton = true,
+    minimapAngle = 200,
+    optionsScale = 1,         -- degrees around the minimap
+    minFarmMinutes = 10,        -- shortest zone visit that counts toward "best farm"
+    maxLootLog = 500,
+    pinsWorld = true,
+    pinsMinimap = true,
+    pinsOnlyMyProfessions = true, -- hide mining/herb/fishing pins for professions this character lacks
+    pinSizeWorld = 8,
+    pinSizeMinimap = 8,
+    pinAlpha = 0.85,            -- known spawns are drawn at 75% of this
+    seedNodes = true,           -- show known spawns (Wowhead data) as well as your own
+    pinFilter = { Mining = true, Herbalism = true, Fishing = true, Container = true },
+    bankAlts = {},              -- ["name-realm"] = display name: your bank alts (also on other accounts)
+    craftBenchmark = "auto",    -- auto (best farm, else this session) | custom | none
+    craftCustomGPH = 10,        -- gold per hour, used when craftBenchmark = custom
+    craftTooltip = true,
+    craftShowPerHour = false,   -- "Per hour" column on the Crafting tab        -- craft vs sell raw line on item tooltips
+  },
+  chars = {},     -- [Name-Realm] = { days = { ["YYYY-MM-DD"] = { inc = {cat=copper}, exp = {cat=copper} } } }
+  farms = {},     -- [zoneName] = { time, coin, value, xp, visits, items = { [itemID] = { link, qty } } }
+  runs = {},      -- array of finished dungeon / raid / pvp runs
+  nodes = {},     -- [mapID] = array of { name, kind, x, y, count, last }
+  objectItems = {}, -- [GameObject ID] = item ID first looted from that node type (pin icon)
+  sales = {},     -- newest first: { t, kind = auction|vendor, name, link, qty, gross, net, char }
+  crafting = {},  -- [recipeID] = { name, profession, output, qtyMin, qtyMax, reagents = {{itemID, qty}}, castSecs, crafted, mCount, mSecs }
+  pvp = {},
+  sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
+  itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)
+  skinning = {},  -- [zone] = { [creatureType] = { [creatureName] = { count, items = { [itemID] = {link, qty} } } } }
+  hudPos = nil,
+  winPos = nil,
+}
+
+local function applyDefaults(dst, src)
+  for k, v in pairs(src) do
+    if dst[k] == nil then
+      if type(v) == "table" then dst[k] = {} applyDefaults(dst[k], v) else dst[k] = v end
+    elseif type(v) == "table" and type(dst[k]) == "table" then
+      applyDefaults(dst[k], v)
+    end
+  end
+end
+
+ns:On("ADDON_LOADED", function(_, name)
+  if name ~= ADDON then return end
+  LedgerOfAzerothDB = LedgerOfAzerothDB or {}
+  applyDefaults(LedgerOfAzerothDB, DEFAULTS)
+  -- v2: default pin size changed from 10 to 8.
+  local db = LedgerOfAzerothDB
+  if (db.version or 1) < 2 then
+    if db.settings.pinSizeWorld == 10 then db.settings.pinSizeWorld = 8 end
+    if db.settings.pinSizeMinimap == 10 then db.settings.pinSizeMinimap = 8 end
+    db.version = 2
+  end
+  ns.db = LedgerOfAzerothDB
+  ns:Fire("DB_READY")
+end)
+
+ns:On("PLAYER_LOGIN", function()
+  ns.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+  ns.db.chars[ns.charKey] = ns.db.chars[ns.charKey] or { days = {} }
+  ns.char = ns.db.chars[ns.charKey]
+  ns.char.class = select(2, UnitClass("player"))
+  -- Forever: UnitName gives the first name, GetUnitName(..., true) the full
+  -- "First Last" name. Kept for display only; keys stay Name-Realm.
+  local full = GetUnitName and GetUnitName("player", true)
+  if type(full) == "string" and not ns.IsSecret(full) then ns.char.fullName = full:match("^([^%-]+)") end
+  ns.char.level = UnitLevel("player")
+  ns:Fire("READY")
+end)
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+-- The character whose data the window shows (Options > Data), default: you.
+function ns.ViewKey()
+  local k = ns.db and ns.db.settings.viewChar
+  if k and ns.db.chars[k] then return k end
+  return ns.charKey
+end
+-- Is this player name one of your characters (same account, any realm)?
+local function norm(s) return (s or ""):gsub("[%s%-']", ""):lower() end
+-- "Name" or "Name-Realm" -> "name-realm" (your realm when none is given).
+function ns.CharID(name)
+  if type(name) ~= "string" or name == "" then return end
+  local n, realm = name:match("^([^%-]+)%-?(.*)$")
+  if not n then return end
+  if realm == "" then realm = GetRealmName() end
+  return n:lower() .. "-" .. norm(realm)
+end
+function ns.IsBankAlt(name)
+  local id = ns.CharID(name)
+  if not id then return false end
+  if ns.db.settings.bankAlts[id] then return true end
+  -- first name only on either side (Forever's two-part names)
+  local fn, fr = id:match("^(%S+).-%-(.*)$")
+  for key in pairs(ns.db.settings.bankAlts) do
+    local kn, kr = key:match("^(%S+).-%-(.*)$")
+    if kn and kn == fn and kr == fr then return true end
+  end
+  return false
+end
+function ns.IsMyChar(name)
+  if type(name) ~= "string" or name == "" or not ns.db then return false end
+  if ns.IsBankAlt(name) then return true end
+  local n, realm = name:match("^([^%-]+)%-?(.*)$")
+  if realm == "" then realm = GetRealmName() end
+  for key in pairs(ns.db.chars) do
+    local kn, kr = key:match("^([^%-]+)%-(.*)$")
+    -- Forever names can have a first and a last name ("Juns Thewise"); some
+    -- places show only the first, so compare the first names too.
+    local first = function(x) return (x:match("^(%S+)") or x):lower() end
+    if kn and norm(kr) == norm(realm) and key ~= ns.charKey
+      and (kn:lower() == n:lower() or first(kn) == first(n)) then return true end
+  end
+  return false
+end
+
+-- Display name. Forever has no realms (rulesets instead), so there it is
+-- just "Juns Thewise"; elsewhere "Name (Realm)".
+function ns.CharLabel(key)
+  local c = ns.db.chars[key]
+  local name, realm = key:match("^([^%-]+)%-(.*)$")
+  name = (c and c.fullName) or name or key
+  if ns.isForever or not realm then return name end
+  return name .. " (" .. realm .. ")"
+end
+
+function ns.ViewChar() return ns.db.chars[ns.ViewKey()] or ns.char end
+function ns.IsViewingOther() return ns.ViewKey() ~= ns.charKey end
+
+function ns.Print(...)
+  print("|cff33ccffLedger of Azeroth|r:", ...)
+end
+
+local GOLD, SILVER = "|cffffd700", "|cffc7c7cf"
+function ns.FormatMoney(copper, short)
+  copper = math.floor((copper or 0) + 0.5)
+  local sign = ""
+  if copper < 0 then sign = "-" copper = -copper end
+  local g = math.floor(copper / 10000)
+  local s = math.floor((copper % 10000) / 100)
+  local c = copper % 100
+  if short or g >= 100 then
+    if g > 0 then return sign .. GOLD .. BreakUpLargeNumbers(g) .. "g|r" end
+  end
+  local out = {}
+  if g > 0 then out[#out + 1] = GOLD .. BreakUpLargeNumbers(g) .. "g|r" end
+  if s > 0 or g > 0 then out[#out + 1] = SILVER .. s .. "s|r" end
+  out[#out + 1] = "|cffeda55f" .. c .. "c|r"
+  return sign .. table.concat(out, " ")
+end
+
+function ns.FormatDuration(sec)
+  sec = math.floor(sec or 0)
+  local h = math.floor(sec / 3600)
+  local m = math.floor((sec % 3600) / 60)
+  if h > 0 then return string.format("%dh %02dm", h, m) end
+  return string.format("%dm %02ds", m, sec % 60)
+end
+
+function ns.PerHour(amount, seconds)
+  if not seconds or seconds < 60 then return 0 end
+  return amount * 3600 / seconds
+end
+
+function ns.ItemIDFromLink(link)
+  if type(link) ~= "string" then return nil end
+  return tonumber(link:match("item:(%d+)"))
+end
+
+-- Calendar keys. Weeks start on Monday.
+function ns.DayKey(t) return date("%Y-%m-%d", t or time()) end
+function ns.MonthKey(t) return date("%Y-%m", t or time()) end
+function ns.WeekDayKeys(t)
+  t = t or time()
+  local d = date("*t", t)
+  local sinceMonday = (d.wday + 5) % 7
+  local noon = time({ year = d.year, month = d.month, day = d.day, hour = 12 })
+  local keys = {}
+  for i = 0, 6 do keys[#keys + 1] = date("%Y-%m-%d", noon + (i - sinceMonday) * 86400) end
+  return keys
+end

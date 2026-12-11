@@ -1,0 +1,326 @@
+-- Crafting: learns your recipes when a profession window opens, counts your
+-- crafts and measures how long each craft really takes, and answers the
+-- question "craft it, or sell the mats raw?".
+--
+-- The verdict weighs time, not only gold. Crafting only pays if the extra
+-- gold it makes, per hour of crafting, beats what you earn farming in that
+-- same hour. Example: 30 minutes of crafting for 1g more than selling the
+-- mats raw is 2g/h, so with a 5g/h farm you are better off farming.
+local _, ns = ...
+local C = {}
+ns.Crafting = C
+
+local DEFAULT_GAP = 0.5   -- seconds lost between casts until we have measured it
+local BATCH_GAP = 4       -- a craft within cast time + this many seconds is the same batch
+local MIN_MEASURED = 3    -- crafts we need to measure before trusting the real time
+
+local function db() return ns.db.crafting end
+
+---------------------------------------------------------------------------
+-- Learning recipes
+---------------------------------------------------------------------------
+local function castSeconds(spellID)
+  if C_Spell and C_Spell.GetSpellInfo then
+    local ok, info = pcall(C_Spell.GetSpellInfo, spellID)
+    if ok and type(info) == "table" and info.castTime then return info.castTime / 1000 end
+  end
+  if GetSpellInfo then
+    local ok, _, _, _, castTime = pcall(GetSpellInfo, spellID)
+    if ok and castTime then return castTime / 1000 end
+  end
+end
+
+local function store(recipeID, name, output, qMin, qMax, reagents, profession)
+  if not (recipeID and output and #reagents > 0) then return end
+  local r = db()[recipeID] or { crafted = 0, mCount = 0, mSecs = 0, known = {} }
+  r.name, r.output, r.qtyMin, r.qtyMax, r.reagents = name, output, qMin or 1, qMax or qMin or 1, reagents
+  r.profession = profession or r.profession
+  r.castSecs = castSeconds(recipeID) or r.castSecs or 2
+  r.known = r.known or {}
+  r.known[ns.charKey] = true
+  db()[recipeID] = r
+  return true
+end
+
+local function basicSlot(slot)
+  if slot.required == false then return false end
+  local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
+  return slot.reagentType == nil or basic == nil or slot.reagentType == basic
+end
+
+-- Modern client (C_TradeSkillUI with recipe schematics). Store one recipe.
+local function professionName()
+  local T = C_TradeSkillUI
+  if T and T.GetBaseProfessionInfo then
+    local ok, info = pcall(T.GetBaseProfessionInfo)
+    if ok and type(info) == "table" then return info.professionName end
+  end
+end
+
+local function learnRecipe(id, profession)
+  local T = C_TradeSkillUI
+  if not (T and T.GetRecipeSchematic and T.GetRecipeInfo) or ns.IsSecret(id) then return end
+  local ok, info = pcall(T.GetRecipeInfo, id)
+  if not ok or type(info) ~= "table" or info.learned == false then return end
+  local ok2, sch = pcall(T.GetRecipeSchematic, id, false)
+  if not ok2 or type(sch) ~= "table" or not sch.outputItemID then return end
+  local reagents = {}
+  for _, slot in ipairs(sch.reagentSlotSchematics or {}) do
+    local first = slot.reagents and slot.reagents[1]
+    if basicSlot(slot) and first and first.itemID and (slot.quantityRequired or 0) > 0 then
+      reagents[#reagents + 1] = { itemID = first.itemID, qty = slot.quantityRequired }
+    end
+  end
+  return store(id, info.name or sch.name, sch.outputItemID, sch.quantityMin, sch.quantityMax, reagents, profession or professionName())
+end
+C.LearnRecipe = learnRecipe
+
+-- Whole recipe list. GetAllRecipeIDs is not in the documented API dump, so
+-- it may be missing; recipes are then learned one by one when you select or
+-- craft them (see below).
+local function scanModern()
+  local T = C_TradeSkillUI
+  if not (T and T.GetAllRecipeIDs) then return end
+  local okIDs, ids = pcall(T.GetAllRecipeIDs)
+  if not okIDs or type(ids) ~= "table" then return end
+  local profession, n = professionName(), 0
+  for _, id in ipairs(ids) do
+    if learnRecipe(id, profession) then n = n + 1 end
+  end
+  return n
+end
+
+-- Older trade skill API, in case this client still uses it.
+local function scanClassic()
+  if not (GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillRecipeLink) then return end
+  local profession = GetTradeSkillLine and (GetTradeSkillLine())
+  local n = 0
+  for i = 1, GetNumTradeSkills() or 0 do
+    local name, kind = GetTradeSkillInfo(i)
+    if kind ~= "header" and kind ~= "subheader" then
+      local id = tonumber((GetTradeSkillRecipeLink(i) or ""):match("enchant:(%d+)"))
+      local output = ns.ItemIDFromLink(GetTradeSkillItemLink and GetTradeSkillItemLink(i))
+      local qMin, qMax = 1, 1
+      if GetTradeSkillNumMade then qMin, qMax = GetTradeSkillNumMade(i) end
+      local reagents = {}
+      for j = 1, (GetTradeSkillNumReagents and GetTradeSkillNumReagents(i) or 0) do
+        local itemID = ns.ItemIDFromLink(GetTradeSkillReagentItemLink(i, j))
+        local count = select(3, GetTradeSkillReagentInfo(i, j))
+        if itemID and count then reagents[#reagents + 1] = { itemID = itemID, qty = count } end
+      end
+      if store(id, name, output, qMin, qMax, reagents, profession) then n = n + 1 end
+    end
+  end
+  return n
+end
+
+function C.Scan()
+  local n = scanModern() or scanClassic()
+  if n and n > 0 then ns:Fire("CRAFTING_UPDATED") end
+  return n
+end
+
+local scanPending
+local function scanSoon()
+  if scanPending then return end
+  scanPending = true
+  C_Timer.After(0.5, function() scanPending = nil C.Scan() end)
+end
+ns:On("TRADE_SKILL_SHOW", scanSoon)
+ns:On("TRADE_SKILL_LIST_UPDATE", scanSoon)
+ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", scanSoon)
+
+-- Learn a recipe when you click it in the profession window.
+ns:Listen("READY", function()
+  if EventRegistry and EventRegistry.RegisterCallback then
+    pcall(EventRegistry.RegisterCallback, EventRegistry, "ProfessionsRecipeListMixin.Event.OnRecipeSelected", function(_, info)
+      local id = type(info) == "table" and info.recipeID
+      if id and learnRecipe(id) then ns:Fire("CRAFTING_UPDATED") end
+    end, C)
+  end
+end)
+
+---------------------------------------------------------------------------
+-- Counting crafts and measuring craft time
+---------------------------------------------------------------------------
+C.session = { crafts = 0, secs = 0, gain = 0, byRecipe = {} }
+local last -- { id, t }
+local notRecipe = {} -- spells we already checked that are not recipes
+
+ns:Listen("SESSION_RESET", function() C.session = { crafts = 0, secs = 0, gain = 0, byRecipe = {} } last = nil end)
+
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
+  if unit ~= "player" or not ns.db then return end
+  if ns.IsSecret(spellID) then return end
+  local r = db()[spellID]
+  if not r and not notRecipe[spellID] then
+    if learnRecipe(spellID) then r = db()[spellID] else notRecipe[spellID] = true end
+  end
+  if not r then return end
+  local now = GetTime()
+  r.crafted = (r.crafted or 0) + 1
+  local spent = r.castSecs + DEFAULT_GAP
+  -- Back-to-back crafts of a batch give us the real time per craft,
+  -- including the gap between casts.
+  if last and last.id == spellID then
+    local gap = now - last.t
+    if gap > 0 and gap <= r.castSecs + BATCH_GAP then
+      r.mCount, r.mSecs = (r.mCount or 0) + 1, (r.mSecs or 0) + gap
+      spent = gap
+    end
+  end
+  last = { id = spellID, t = now }
+  local S = ns.Session
+  if S.start and not S.paused then
+    local s = C.session
+    s.crafts, s.secs = s.crafts + 1, s.secs + spent
+    local e = C.Evaluate(spellID)
+    if e then s.gain = s.gain + e.gain end
+    s.byRecipe[spellID] = (s.byRecipe[spellID] or 0) + 1
+  end
+  ns:Fire("CRAFTED", spellID)
+end)
+
+---------------------------------------------------------------------------
+-- Craft or sell raw?
+---------------------------------------------------------------------------
+-- Seconds per craft: measured when we have enough data, otherwise cast time.
+function C.SecondsPerCraft(r)
+  if (r.mCount or 0) >= MIN_MEASURED then return r.mSecs / r.mCount, true end
+  return (r.castSecs or 2) + DEFAULT_GAP, false
+end
+
+-- The gold per hour your crafting time must beat, and where it came from.
+function C.Benchmark()
+  local s = ns.db.settings
+  if s.craftBenchmark == "none" then return nil end
+  if s.craftBenchmark == "custom" then return (s.craftCustomGPH or 0) * 10000, "your target" end
+  local best = ns.Segments.BestFarm()
+  if best and best.gph > 0 then return best.gph, "best farm: " .. best.zone end
+  local S = ns.Session
+  if S.Elapsed() >= 600 and S.GoldPerHour() > 0 then return S.GoldPerHour(), "this session" end
+end
+
+local function bagCount(itemID)
+  if C_Item and C_Item.GetItemCount then
+    local ok, n = pcall(C_Item.GetItemCount, itemID, true)
+    if ok and n then return n end
+  end
+  if GetItemCount then return GetItemCount(itemID, true) or 0 end
+  return 0
+end
+
+-- Full numbers for one recipe. Values are what you would get selling, after
+-- the AH cut. Returns nil when there is no price for the crafted item.
+function C.Evaluate(recipeID)
+  local r = db()[recipeID]
+  if not r then return end
+  local P = ns.Prices
+  local outLink = P.LinkFor(r.output)
+  local made = ((r.qtyMin or 1) + (r.qtyMax or 1)) / 2
+  local outValue, outSource = P.SellValue(outLink, made)
+  if not outValue or outValue <= 0 then return end
+  local raw, missing, canMake = 0, false, math.huge
+  for _, rg in ipairs(r.reagents) do
+    local v = P.SellValue(P.LinkFor(rg.itemID), rg.qty)
+    if not v or v <= 0 then missing = true end
+    raw = raw + (v or 0)
+    canMake = math.min(canMake, math.floor(bagCount(rg.itemID) / rg.qty))
+  end
+  if canMake == math.huge then canMake = 0 end
+  local secs, measured = C.SecondsPerCraft(r)
+  local gain = outValue - raw
+  local gph = gain * 3600 / secs
+  local bench, benchFrom = C.Benchmark()
+  local verdict
+  if gain <= 0 then verdict = "raw"
+  elseif bench and gph < bench then verdict = "farm"
+  else verdict = "craft" end
+  return {
+    id = recipeID, name = r.name, outLink = outLink, made = made, outValue = outValue, outSource = outSource,
+    raw = raw, missingPrice = missing, gain = gain, secs = secs, measured = measured, gph = gph,
+    bench = bench, benchFrom = benchFrom, verdict = verdict, canMake = canMake,
+    batchGain = gain * canMake, batchSecs = secs * canMake, crafted = r.crafted or 0, profession = r.profession,
+  }
+end
+
+C.VERDICT = {
+  craft = "|cff40ff40Craft|r",
+  raw = "|cffff6060Sell raw|r",
+  farm = "|cffffb030Farm instead|r",
+}
+
+function C.VerdictText(e)
+  if e.verdict == "craft" then
+    return "Craft: " .. ns.FormatMoney(e.gain) .. " more than the raw mats, " .. ns.FormatMoney(e.gph, true) .. "/h of crafting"
+  elseif e.verdict == "raw" then
+    return "Sell the mats raw: they are worth " .. ns.FormatMoney(-e.gain) .. " more than the crafted item"
+  end
+  return "Farm instead: crafting earns " .. ns.FormatMoney(e.gph, true) .. "/h, less than " .. ns.FormatMoney(e.bench, true) .. "/h (" .. e.benchFrom .. ")"
+end
+
+-- Every recipe this character knows, with numbers, best first.
+function C.List()
+  local out = {}
+  for id, r in pairs(db()) do
+    if r.known and r.known[ns.charKey] then
+      local e = C.Evaluate(id)
+      if e then out[#out + 1] = e end
+    end
+  end
+  local order = { craft = 1, farm = 2, raw = 3 }
+  table.sort(out, function(a, b)
+    if order[a.verdict] ~= order[b.verdict] then return order[a.verdict] < order[b.verdict] end
+    return a.gph > b.gph
+  end)
+  return out
+end
+
+-- Recipes (any of yours) that make this item.
+function C.ForOutput(itemID)
+  local found
+  for id, r in pairs(db()) do
+    if r.output == itemID and r.known and r.known[ns.charKey] then found = found or {} found[#found + 1] = id end
+  end
+  return found
+end
+
+---------------------------------------------------------------------------
+-- Tooltip line on crafted items
+---------------------------------------------------------------------------
+local function addTooltip(tt, itemID)
+  if not (ns.db and ns.db.settings.craftTooltip and itemID) then return end
+  local ids = C.ForOutput(itemID)
+  if not ids then return end
+  for _, id in ipairs(ids) do
+    local e = C.Evaluate(id)
+    if e then
+      tt:AddLine(" ")
+      tt:AddDoubleLine("|cffe8b860Ledger:|r craft vs sell raw", C.VERDICT[e.verdict])
+      tt:AddDoubleLine("  Crafted value (after AH cut)", ns.FormatMoney(e.outValue), 0.8, 0.8, 0.8)
+      tt:AddDoubleLine("  Raw mats value", ns.FormatMoney(e.raw), 0.8, 0.8, 0.8)
+      if ns.db.settings.craftShowPerHour then
+        tt:AddDoubleLine("  Crafting time / gold per hour", string.format("%.1fs  ", e.secs) .. ns.FormatMoney(e.gph, true) .. "/h", 0.8, 0.8, 0.8)
+      else
+        tt:AddDoubleLine("  Crafting time", string.format("%.1fs", e.secs), 0.8, 0.8, 0.8)
+      end
+      if e.bench then tt:AddDoubleLine("  Your farming", ns.FormatMoney(e.bench, true) .. "/h", 0.8, 0.8, 0.8) end
+    end
+  end
+end
+
+ns:Listen("READY", function()
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+      local id = data and data.id
+      if ns.IsSecret(id) then return end
+      addTooltip(tt, id)
+    end)
+  elseif GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
+      local _, link = tt:GetItem()
+      addTooltip(tt, ns.ItemIDFromLink(link))
+    end)
+  end
+end)

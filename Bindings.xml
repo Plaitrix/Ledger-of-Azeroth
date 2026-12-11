@@ -1,0 +1,11 @@
+<Bindings>
+  <Binding name="LEDGEROFAZEROTH_TOGGLE" header="LEDGEROFAZEROTH" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.Toggle()
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_PAUSE" category="ADDONS">
+    LedgerOfAzeroth.Print(LedgerOfAzeroth.Session.TogglePause() and "Session paused." or "Session resumed.")
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_OPTIONS" category="ADDONS">
+    LedgerOfAzeroth.Options.Open()
+  </Binding>
+</Bindings>

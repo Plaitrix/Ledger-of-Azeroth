@@ -1,0 +1,449 @@
+-- Options window: sidebar navigation, a page title, and two-column rows of
+-- settings. Also listed under Game Menu > Options > AddOns with a button that
+-- opens it. Open with /loa options, the window's gear, or right-click on the
+-- minimap button.
+local ADDON, ns = ...
+local UI = ns.UI
+local W = UI.W
+local Opt = {}
+ns.Options = Opt
+
+local WIDTH, HEIGHT, SIDEBAR = 980, 640, 210
+local win, pages, navButtons, title, subtitle
+local current
+
+local function S() return ns.db.settings end
+local function afterPinChange() if ns.Pins then ns.Pins.Refresh() end end
+
+---------------------------------------------------------------------------
+-- Page layout helpers
+---------------------------------------------------------------------------
+local Page = {}
+Page.__index = Page
+
+local function newPage(parent, key, titleText, subText)
+  local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", SIDEBAR + 24, -112)
+  scroll:SetPoint("BOTTOMRIGHT", -34, 66)
+  local c = CreateFrame("Frame", nil, scroll)
+  c:SetSize(WIDTH - SIDEBAR - 24 - 34, 10)
+  scroll:SetScrollChild(c)
+  scroll:Hide()
+  local p = setmetatable({ key = key, scroll = scroll, c = c, y = -4, widgets = {}, title = titleText, sub = subText, rowIndex = 0 }, Page)
+  return p
+end
+
+function Page:Section(text)
+  self.y = self.y - (self.y < -4 and 18 or 0)
+  local fs = W.Text(self.c, 10, 0.62, 0.62, 0.66)
+  fs:SetPoint("TOPLEFT", 2, self.y)
+  fs:SetText(text:upper())
+  self.y = self.y - 18
+  self.rowIndex = 0
+end
+
+-- One row with up to two settings: { label, control, tip } each.
+function Page:Row(left, right)
+  local w = self.c:GetWidth()
+  local row = CreateFrame("Frame", nil, self.c)
+  row:SetPoint("TOPLEFT", 0, self.y)
+  row:SetSize(w, 46)
+  self.rowIndex = self.rowIndex + 1
+  local bg = W.Flat(row, "BACKGROUND", 1, 1, 1, self.rowIndex % 2 == 1 and 0.035 or 0.02)
+  bg:SetAllPoints()
+  local div = W.Flat(row, "BORDER", 1, 1, 1, 0.07)
+  div:SetWidth(1)
+  div:SetPoint("TOP", 0, -6)
+  div:SetPoint("BOTTOM", 0, 6)
+  -- A row with only one setting uses the full width, so long labels and
+  -- wide controls (sliders) never overlap.
+  local half = right and (w / 2) or w
+  for i, cell in ipairs({ left, right }) do
+    if cell and cell[1] then
+      local x0 = (i - 1) * half
+      local label = W.Text(row, 13, 0.95, 0.95, 0.95)
+      label:SetPoint("LEFT", row, "LEFT", x0 + 18, 0)
+      label:SetText(cell[1])
+      local ctl = cell[2]
+      if ctl then
+        ctl:SetParent(row)
+        ctl:ClearAllPoints()
+        ctl:SetPoint("RIGHT", row, "LEFT", x0 + half - 18, 0)
+        if ctl.Refresh then table.insert(self.widgets, ctl) end
+      end
+      if cell[3] then
+        local hit = CreateFrame("Frame", nil, row)
+        hit:SetPoint("TOPLEFT", label, "TOPLEFT", -4, 6)
+        hit:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 4, -6)
+        hit:SetScript("OnEnter", function(selfF)
+          GameTooltip:SetOwner(selfF, "ANCHOR_TOPLEFT")
+          GameTooltip:AddLine(cell[1], 1, 0.82, 0)
+          GameTooltip:AddLine(cell[3], 1, 1, 1, true)
+          GameTooltip:Show()
+        end)
+        hit:SetScript("OnLeave", GameTooltip_Hide)
+      end
+    end
+  end
+  if not right then div:Hide() end
+  self.y = self.y - 48
+  self.c:SetHeight(-self.y + 10)
+end
+
+function Page:Text(text)
+  local fs = W.Text(self.c, 12, 0.82, 0.82, 0.85)
+  fs:SetPoint("TOPLEFT", 2, self.y)
+  fs:SetWidth(self.c:GetWidth() - 10)
+  fs:SetWordWrap(true)
+  fs:SetJustifyV("TOP")
+  fs:SetSpacing(3)
+  fs:SetText(text)
+  self.y = self.y - fs:GetStringHeight() - 12
+  self.c:SetHeight(-self.y + 10)
+end
+
+-- Command reference: the command in gold on the left, what it does on the right.
+function Page:Commands(list)
+  for i, item in ipairs(list) do
+    local row = CreateFrame("Frame", nil, self.c)
+    row:SetPoint("TOPLEFT", 0, self.y)
+    row:SetSize(self.c:GetWidth(), 30)
+    local bg = W.Flat(row, "BACKGROUND", 1, 1, 1, i % 2 == 1 and 0.035 or 0.02)
+    bg:SetAllPoints()
+    local cmd = W.Text(row, 12, W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
+    cmd:SetPoint("LEFT", 18, 0)
+    cmd:SetText(item[1])
+    local desc = W.Text(row, 12, 0.85, 0.85, 0.88, "RIGHT")
+    desc:SetPoint("RIGHT", -18, 0)
+    desc:SetText(item[2])
+    self.y = self.y - 32
+  end
+  self.c:SetHeight(-self.y + 10)
+end
+
+function Page:Refresh()
+  for _, wdg in ipairs(self.widgets) do wdg.Refresh() end
+end
+
+---------------------------------------------------------------------------
+-- Pages
+---------------------------------------------------------------------------
+local PRICE_OPTIONS = {
+  { "auto", "Auto: TSM, then Auctionator" },
+  { "tsm", "TSM only" },
+  { "auctionator", "Auctionator only" },
+  { "vendor", "Vendor price only" },
+}
+
+local function buildPages(parent)
+  pages = {}
+  local p
+
+  -- General
+  p = newPage(parent, "general", "General", "Window, HUD bar and minimap button.")
+  p:Section("Display")
+  p:Row({ "HUD bar", W.Toggle(p.c, function() return S().hud end, function(v) ns.SetHUDShown(v) end),
+          "Gold per hour, session time and today's profit, always on screen." },
+        { "Minimap button", W.Toggle(p.c, function() return S().minimapButton end,
+          function(v) S().minimapButton = v ns.MinimapButton.Update() end) })
+  p:Row({ "XP on the HUD bar", W.Toggle(p.c, function() return S().hudXP ~= false end, function(v) S().hudXP = v end),
+          "XP per hour and time to the next level. Hidden at max level." })
+  p:Row({ "Options window scale", W.Slider(p.c, 70, 130, 5, function() return math.floor((S().optionsScale or 1) * 100 + 0.5) end,
+          function(v) S().optionsScale = v / 100 win:SetScale(v / 100) end, function(v) return v .. "%" end) })
+  p:Section("Session")
+  p:Row({ "Start a new session", W.Button(p.c, 150, "New session", function() ns.Session.Reset() ns.Print("New session started.") end),
+          "Clears loot, gold per hour and XP for the session. Your daily, weekly and monthly totals are kept." },
+        { "Pause or resume", W.Button(p.c, 150, "Pause / resume", function()
+          ns.Print(ns.Session.TogglePause() and "Session paused." or "Session resumed.") end) })
+  pages[#pages + 1] = p
+
+  -- Prices
+  p = newPage(parent, "prices", "Prices", "Where item values come from: TradeSkillMaster, Auctionator or the vendor.")
+  p:Section("Auction prices")
+  p:Row({ "Price source", W.Dropdown(p.c, 220, PRICE_OPTIONS, function() return S().priceSource end,
+          function(v) S().priceSource = v if ns.MainWindow then ns.MainWindow.Refresh() end end),
+          "Items are valued at the auction price when it is higher than the vendor price and the item can be traded." },
+        { "TSM price string", W.EditBox(p.c, 180, function() return S().tsmPriceString end,
+          function(v) S().tsmPriceString = v end),
+          "Any TSM custom price, e.g. dbmarket, dbminbuyout or dbregionmarketavg. Press Enter to save." })
+  local found = {}
+  if ns.Prices.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
+  if ns.Prices.HasAuctionator() then found[#found + 1] = "Auctionator" end
+  p:Section("Detected")
+  p:Text(#found > 0 and ("Price addons found: |cffe8b860" .. table.concat(found, ", ") .. "|r.")
+    or "No price addon found. Items are valued at the vendor price.")
+  pages[#pages + 1] = p
+
+  -- Map pins
+  p = newPage(parent, "pins", "Map Pins", "Ore, herb, chest and fishing pool pins on the world map and minimap.")
+  p:Section("Where")
+  p:Row({ "World map", W.Toggle(p.c, function() return S().pinsWorld end, function(v) S().pinsWorld = v afterPinChange() end) },
+        { "Minimap", W.Toggle(p.c, function() return S().pinsMinimap end, function(v) S().pinsMinimap = v afterPinChange() end) })
+  p:Section("What")
+  p:Row({ "Only my gathering professions", W.Toggle(p.c, function() return S().pinsOnlyMyProfessions end,
+          function(v) S().pinsOnlyMyProfessions = v afterPinChange() end),
+          "Hide ore, herb or fishing pins when this character does not have that profession." },
+        { "Known spawn points", W.Toggle(p.c, function() return S().seedNodes end,
+          function(v) S().seedNodes = v afterPinChange() end),
+          "About 40,000 known node spawns (Wowhead data), drawn fainter than the nodes you gathered yourself." })
+  local function kind(k) return W.Toggle(p.c, function() return S().pinFilter[k] ~= false end,
+    function(v) S().pinFilter[k] = v afterPinChange() end) end
+  p:Row({ "Ore", kind("Mining") }, { "Herbs", kind("Herbalism") })
+  p:Row({ "Fishing pools", kind("Fishing") }, { "Chests", kind("Container") })
+  p:Section("Look")
+  p:Row({ "Pin size", W.Slider(p.c, 4, 20, 1, function() return S().pinSizeWorld end,
+          function(v) S().pinSizeWorld, S().pinSizeMinimap = v, v afterPinChange() end) },
+        { "Pin opacity", W.Slider(p.c, 10, 100, 5, function() return math.floor(S().pinAlpha * 100 + 0.5) end,
+          function(v) S().pinAlpha = v / 100 afterPinChange() end, function(v) return v .. "%" end) })
+  pages[#pages + 1] = p
+
+  -- Tracking
+  p = newPage(parent, "tracking", "Tracking", "Farms, crafting, runs and the gold ledger.")
+  p:Section("Farms")
+  p:Row({ "Shortest visit for best farm", W.Slider(p.c, 1, 60, 1, function() return S().minFarmMinutes end,
+          function(v) S().minFarmMinutes = v end, function(v) return v .. "m" end),
+          "A zone needs at least this much time before it can be ranked as your best farm." })
+  p:Section("Crafting")
+  p:Row({ "Crafting must beat", W.Dropdown(p.c, 220, {
+            { "auto", "My best farm (or this session)" }, { "custom", "A gold per hour I set" }, { "none", "Nothing (gold only)" } },
+          function() return S().craftBenchmark end, function(v) S().craftBenchmark = v end),
+          "Crafting is only worth it if the extra gold per hour of crafting beats what you make farming." })
+  p:Row({ "My target", W.Slider(p.c, 1, 500, 1, function() return S().craftCustomGPH end,
+          function(v) S().craftCustomGPH = v end, function(v) return v .. "g/h" end),
+          "Used when \"A gold per hour I set\" is chosen." })
+  p:Row({ "Craft vs sell raw on item tooltips", W.Toggle(p.c, function() return S().craftTooltip end, function(v) S().craftTooltip = v end),
+          "Adds the verdict and numbers to tooltips of items you can craft." },
+        { "Show gold per hour of crafting", W.Toggle(p.c, function() return S().craftShowPerHour end,
+          function(v) S().craftShowPerHour = v if ns.MainWindow then ns.MainWindow.Refresh() end end),
+          "Adds a Per hour column to the Crafting tab. The verdict uses it either way." })
+  p:Section("Ledger")
+  p:Text("Every gold change is sorted by source (loot, vendor, auction sales, AH deposits and purchases, mail, repairs, flights, quests, trades) and saved per character per day. Weeks start on Monday.")
+  pages[#pages + 1] = p
+
+  -- Data
+  p = newPage(parent, "data", "Data", "Which character you look at, clearing data, and bug reports.")
+  p:Section("Show data for")
+  p:Row({ "Character", W.Dropdown(p.c, 260, ns.Data.Characters(), function() return ns.ViewKey() end,
+          function(v) S().viewChar = (v ~= ns.charKey) and v or nil if ns.MainWindow then ns.MainWindow.Refresh() end end),
+          "The ledger window shows this character's profit, stats, runs and PvP. Crafting and sessions are always yours." })
+  p:Section("Bank alts")
+  p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
+  local function bankToggle(key)
+    return W.Toggle(p.c, function() return ns.IsBankAlt(key) end, function(v)
+      local id = ns.CharID(key)
+      S().bankAlts[id] = v and key or nil
+    end)
+  end
+  local mine = {}
+  for key in pairs(ns.db.chars) do if key ~= ns.charKey then mine[#mine + 1] = key end end
+  table.sort(mine)
+  for i = 1, #mine, 2 do
+    p:Row({ ns.CharLabel(mine[i]), bankToggle(mine[i]) }, mine[i + 1] and { ns.CharLabel(mine[i + 1]), bankToggle(mine[i + 1]) } or nil)
+  end
+  p:Row({ "Add a bank alt by name", W.EditBox(p.c, 220, function() return "" end, function(v)
+          S().bankAlts[ns.CharID(v)] = v ns.Print(v, "is now a bank alt.") end),
+          (ns.isForever and "The character's name" or "Name or Name-Realm") .. ", then press Enter. Remove one with /loa bankalt remove <name>; list them with /loa bankalt." })
+  local function reset(label, kind) return W.Button(p.c, 170, label, function() ns.Data.Reset(kind) end) end
+  p:Section("Clear data")
+  p:Row({ "Gold ledger of this character", reset("Clear ledger", "ledger") }, { "Current session", W.Button(p.c, 170, "New session", function() ns.Session.Reset() ns.Print("New session started.") end) })
+  p:Row({ "Farm zones", reset("Clear farms", "farms") }, { "Runs", reset("Clear runs", "runs") })
+  p:Row({ "Sales", reset("Clear sales", "sales") }, { "PvP matches", reset("Clear PvP", "pvp") })
+  p:Row({ "Recipes and craft times", reset("Clear crafting", "crafting") }, { "Your gathered node spots", reset("Clear nodes", "nodes") })
+  p:Row({ "Skinning records", reset("Clear skinning", "skinning") }, { "Everything about this character", reset("Delete character", "char") })
+  p:Section("Everything")
+  p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
+          "Starts Ledger of Azeroth from scratch and reloads the UI." })
+  p:Section("Bug reports")
+  p:Row({ "Debug report", W.Button(p.c, 220, "Open debug report", function() ns.Debug.Show() end),
+          "Version, client, data sizes and recent errors, ready to copy into a bug report. Same as /loa debug." })
+  pages[#pages + 1] = p
+
+  -- About
+  p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
+  p:Section("Credits")
+  p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
+    .. "|cffe8b860Wowhead|r (wowhead.com): source of the known node spawn coordinates.\n"
+    .. "|cffe8b860HereBeDragons|r by Nevcairiel (BSD): map positions and pins.\n"
+    .. "|cffe8b860LibStub|r and |cffe8b860CallbackHandler|r (Ace3 team).")
+  p:Section("Commands")
+  p:Commands({
+    { "/loa", "Open or close the ledger window" },
+    { "/loa options", "Open this options window" },
+    { "/loa loot | profit | stats | sales | farms | runs | gathering | crafting | combat | wealth", "Open the ledger on that tab" },
+    { "/loa stats import", "Re-read your character statistics from WoW" },
+    { "/loa craftgph <gold>", "Gold per hour crafting must beat" },
+    { "/loa pause", "Pause or resume the session" },
+    { "/loa reset", "Start a new session" },
+    { "/loa hud", "Show or hide the HUD bar" },
+    { "/loa minimap", "Show or hide the minimap button" },
+    { "/loa pins ...", "Map pin settings (see /loa help)" },
+    { "/loa char <name> | me", "Show another character's data, or yours again" },
+    { "/loa debug", "Open a copyable debug report for bug reports" },
+    { "/loa bankalt add | remove <name>", "Mark a bank alt, also one on another account" },
+    { "/loa welcome", "Show the welcome page again" },
+    { "/loa help", "List every command in chat" },
+  })
+  pages[#pages + 1] = p
+end
+
+---------------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------------
+local NAV = {
+  { "general", "General", "Interface\\Icons\\INV_Misc_Gear_01" },
+  { "prices", "Prices", "Interface\\Icons\\INV_Misc_Coin_02" },
+  { "pins", "Map Pins", "Interface\\Icons\\INV_Misc_Map_01" },
+  { "tracking", "Tracking", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+  { "data", "Data", "Interface\\Icons\\INV_Misc_Note_01" },
+  { "about", "About", "Interface\\Icons\\INV_Misc_Book_09" },
+}
+
+local function selectPage(key)
+  current = key
+  for _, p in ipairs(pages) do
+    local on = p.key == key
+    p.scroll:SetShown(on)
+    local bar = p.scroll.ScrollBar
+    if on and type(bar) == "table" then
+      bar:SetShown(p.c:GetHeight() > p.scroll:GetHeight())
+    end
+    if on then
+      title:SetText(p.title)
+      subtitle:SetText(p.sub)
+      p:Refresh()
+    end
+  end
+  for _, b in ipairs(navButtons) do
+    local on = b.key == key
+    b.sel:SetShown(on)
+    b.bar:SetShown(on)
+    b.text:SetTextColor(on and 1 or 0.82, on and 1 or 0.82, on and 1 or 0.84)
+  end
+end
+
+local function build()
+  win = CreateFrame("Frame", "LedgerOfAzerothOptions", UIParent, "BackdropTemplate")
+  win:SetSize(WIDTH, HEIGHT)
+  win:SetFrameStrata("DIALOG")
+  win:SetToplevel(true)
+  win:SetScale(S().optionsScale or 1)
+  W.Box(win, 0.97)
+  win:SetBackdropColor(0.055, 0.055, 0.065, 0.97)
+  win:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.35)
+  UI.MakeMovable(win, "optPos")
+  UI.RestorePos(win, "optPos", { "CENTER", "CENTER", 0, 0 })
+  tinsert(UISpecialFrames, "LedgerOfAzerothOptions")
+  win:Hide()
+
+  -- Sidebar
+  local side = W.Flat(win, "BACKGROUND", 0.03, 0.03, 0.04, 0.85)
+  side:SetPoint("TOPLEFT", 1, -1)
+  side:SetPoint("BOTTOMLEFT", 1, 1)
+  side:SetWidth(SIDEBAR)
+  local sideLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  sideLine:SetWidth(1)
+  sideLine:SetPoint("TOPLEFT", SIDEBAR, -1)
+  sideLine:SetPoint("BOTTOMLEFT", SIDEBAR, 1)
+
+  local logo = win:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(44, 44)
+  logo:SetPoint("TOPLEFT", 18, -18)
+  logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  local l1 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  l1:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -3)
+  l1:SetText("Ledger of")
+  local l2 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
+  l2:SetText("Azeroth")
+  local sideTop = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  sideTop:SetHeight(1)
+  sideTop:SetPoint("TOPLEFT", 1, -80)
+  sideTop:SetWidth(SIDEBAR - 1)
+
+  navButtons = {}
+  for i, n in ipairs(NAV) do
+    local b = CreateFrame("Button", nil, win)
+    b.key = n[1]
+    b:SetSize(SIDEBAR - 1, 38)
+    b:SetPoint("TOPLEFT", 1, -92 - (i - 1) * 40)
+    b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
+    b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
+    b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
+    b.bar:SetWidth(3) b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(20, 20)
+    ic:SetPoint("LEFT", 22, 0)
+    ic:SetTexture(n[3])
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetDesaturated(true)
+    ic:SetAlpha(0.85)
+    b.text = W.Text(b, 13)
+    b.text:SetPoint("LEFT", ic, "RIGHT", 14, 0)
+    b.text:SetText(n[2])
+    b:SetScript("OnEnter", function(self) self.hl:Show() end)
+    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    b:SetScript("OnClick", function(self) selectPage(self.key) end)
+    navButtons[i] = b
+  end
+
+  local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
+  local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
+  ver:SetPoint("BOTTOMLEFT", 18, 14)
+  ver:SetText("v" .. (version or "?"))
+
+  -- Header
+  title = W.Text(win, 26, 1, 1, 1)
+  W.Font(title, 26, "")
+  title:SetPoint("TOPLEFT", SIDEBAR + 28, -30)
+  subtitle = W.Text(win, 12, 0.7, 0.7, 0.74)
+  subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 2, -8)
+  local headLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  headLine:SetHeight(1)
+  headLine:SetPoint("TOPLEFT", SIDEBAR + 1, -96)
+  headLine:SetPoint("TOPRIGHT", -1, -96)
+
+  local close = W.Button(win, 30, "X", function() win:Hide() end)
+  close:SetHeight(30)
+  close:SetPoint("TOPRIGHT", -14, -14)
+
+  -- Footer
+  local footLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  footLine:SetHeight(1)
+  footLine:SetPoint("BOTTOMLEFT", SIDEBAR + 1, 56)
+  footLine:SetPoint("BOTTOMRIGHT", -1, 56)
+  local reload = W.Button(win, 160, "Reload UI", function() ReloadUI() end)
+  reload:SetPoint("BOTTOMLEFT", SIDEBAR + 24, 14)
+  local done = W.Button(win, 160, "Close", function() win:Hide() end, true)
+  done:SetPoint("BOTTOMRIGHT", -24, 14)
+
+  buildPages(win)
+  win:SetScript("OnShow", function() selectPage(current or "general") end)
+end
+
+function Opt.Open(page)
+  if not win then build() end
+  win:Show()
+  if page then selectPage(page) end
+end
+
+function Opt.Toggle()
+  if not win then build() end
+  win:SetShown(not win:IsShown())
+end
+
+-- Entry in Game Menu > Options > AddOns that opens the window.
+ns:Listen("READY", function()
+  if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+  local stub = CreateFrame("Frame")
+  stub.name = "Ledger of Azeroth"
+  local t = stub:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  t:SetPoint("TOPLEFT", 16, -16)
+  t:SetText("Ledger of Azeroth")
+  local b = W.Button(stub, 220, "Open Ledger of Azeroth options", function()
+    if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+    Opt.Open()
+  end, true)
+  b:SetPoint("TOPLEFT", 16, -50)
+  local category = Settings.RegisterCanvasLayoutCategory(stub, stub.name)
+  Settings.RegisterAddOnCategory(category)
+end)

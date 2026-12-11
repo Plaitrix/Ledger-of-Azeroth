@@ -1,0 +1,169 @@
+-- The current play session: gold, loot value, XP and per-hour rates.
+local _, ns = ...
+local S = {}
+ns.Session = S
+
+-- Past sessions (5 minutes or longer) are kept in a history.
+local function archive(d)
+  if not (ns.db and d and (d.elapsed or 0) >= 300) then return end
+  local best, bestT = nil, 0
+  for z, t in pairs(d.zones or {}) do if t > bestT then best, bestT = z, t end end
+  local items = {}
+  for _, it in pairs(d.items or {}) do items[#items + 1] = { link = it.link, qty = it.qty, v = (ns.Prices.Value(it.link, it.qty)) or 0 } end
+  table.sort(items, function(a, b) return a.v > b.v end)
+  local top = {}
+  for i = 1, math.min(3, #items) do top[i] = { link = items[i].link, qty = items[i].qty } end
+  local value = ns.Prices.ValueOfItems(d.items)
+  table.insert(ns.db.sessions, 1, {
+    t = d.startTime or time(), char = ns.charKey, duration = d.elapsed, zone = best,
+    coin = d.coinLooted or 0, value = value, xp = d.xp or 0, net = d.moneyNet or 0,
+    gph = ns.PerHour((d.coinLooted or 0) + value, d.elapsed), top = top,
+  })
+  while #ns.db.sessions > 200 do table.remove(ns.db.sessions) end
+end
+
+local function current()
+  local zones = {}
+  for z, t in pairs(S.zones or {}) do zones[z] = t end
+  local seg = ns.Segments and ns.Segments.Current()
+  if seg and not seg.run and seg.zone then zones[seg.zone] = (zones[seg.zone] or 0) + (GetTime() - seg.start) end
+  return { startTime = S.startTime, elapsed = S.Elapsed(), coinLooted = S.coinLooted, moneyNet = S.moneyNet,
+    items = S.items, xp = S.xp, zones = zones }
+end
+
+function S.Reset()
+  if S.start then archive(current()) end
+  S.zones = {}
+  S.start = GetTime()
+  S.startTime = time()
+  S.paused = nil
+  S.pausedTotal = 0
+  S.coinLooted = 0      -- raw gold picked up from loot
+  S.moneyNet = 0        -- every money change, all sources
+  S.items = {}          -- [itemID] = { link, qty }
+  S.lootLog = {}        -- newest first: { t, link, qty, src, zone }
+  S.xp = 0
+  S.lastXP = UnitXP("player")
+  S.lastMaxXP = UnitXPMax("player")
+  S.lastLevel = UnitLevel("player")
+  S.levelsGained = 0
+  ns:Fire("SESSION_RESET")
+end
+
+function S.Elapsed()
+  if not S.start then return 0 end
+  local now = S.paused or GetTime()
+  return now - S.start - (S.pausedTotal or 0)
+end
+
+function S.TogglePause()
+  if S.paused then
+    S.pausedTotal = S.pausedTotal + (GetTime() - S.paused)
+    S.paused = nil
+  else
+    S.paused = GetTime()
+  end
+  return S.paused ~= nil
+end
+
+function S.ItemValue() return ns.Prices.ValueOfItems(S.items) end
+
+-- Gold per hour counts looted gold plus the value of looted items.
+function S.GoldPerHour()
+  return ns.PerHour(S.coinLooted + S.ItemValue(), S.Elapsed())
+end
+
+-- Net change in your gold from every source, per hour.
+function S.CashPerHour()
+  return ns.PerHour(S.moneyNet, S.Elapsed())
+end
+
+function S.XPPerHour() return ns.PerHour(S.xp, S.Elapsed()) end
+
+function S.TimeToLevel()
+  local rate = S.XPPerHour()
+  if rate <= 0 then return nil end
+  local remaining = UnitXPMax("player") - UnitXP("player")
+  return remaining / rate * 3600
+end
+
+-- A session survives /reload and short relogs: it is saved on logout and
+-- picked up again if you are back within 15 minutes.
+local RESUME_WINDOW = 15 * 60
+ns:On("PLAYER_LOGOUT", function()
+  if not (S.start and ns.char) then return end
+  local log = {}
+  for i = 1, math.min(#S.lootLog, 100) do log[i] = S.lootLog[i] end
+  ns.char.session = {
+    saved = time(), startTime = S.startTime, elapsed = S.Elapsed(), paused = S.paused ~= nil,
+    coinLooted = S.coinLooted, moneyNet = S.moneyNet, items = S.items, lootLog = log,
+    xp = S.xp, levelsGained = S.levelsGained, zones = S.zones,
+    crafting = ns.Crafting and ns.Crafting.session,
+  }
+end)
+
+ns:Listen("READY", function()
+  local saved = ns.char and ns.char.session
+  ns.char.session = nil
+  if not (saved and saved.saved and time() - saved.saved < RESUME_WINDOW) then
+    archive(saved)
+    return S.Reset()
+  end
+  S.zones = saved.zones or {}
+  S.start = GetTime() - (saved.elapsed or 0)
+  S.startTime = saved.startTime or time()
+  S.pausedTotal = 0
+  S.paused = saved.paused and GetTime() or nil
+  S.coinLooted, S.moneyNet = saved.coinLooted or 0, saved.moneyNet or 0
+  S.items, S.lootLog = saved.items or {}, saved.lootLog or {}
+  S.xp, S.levelsGained = saved.xp or 0, saved.levelsGained or 0
+  S.lastXP, S.lastMaxXP, S.lastLevel = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
+  if saved.crafting and ns.Crafting then ns.Crafting.session = saved.crafting end
+  ns:Fire("SESSION_RESUMED")
+end)
+
+-- While paused the session ignores everything (the daily/weekly/monthly
+-- ledger keeps counting regardless).
+ns:Listen("MONEY", function(delta, cat)
+  if not S.start or S.paused then return end
+  S.moneyNet = S.moneyNet + delta
+  if cat == "loot" and delta > 0 then S.coinLooted = S.coinLooted + delta end
+end)
+
+ns:Listen("LOOT_ITEM", function(entry)
+  if not S.start or S.paused then return end
+  local id = entry.itemID
+  if id then
+    local it = S.items[id]
+    if it then it.qty = it.qty + entry.qty else S.items[id] = { link = entry.link, qty = entry.qty } end
+  end
+  table.insert(S.lootLog, 1, entry)
+  local max = ns.db.settings.maxLootLog or 500
+  if #S.lootLog > max then table.remove(S.lootLog) end
+end)
+
+local function onXP()
+  if not S.start then return end
+  local cur, max, level = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
+  if ns.IsSecret(cur) or ns.IsSecret(max) then return end
+  local delta
+  if level > S.lastLevel then
+    delta = (S.lastMaxXP - S.lastXP) + cur
+    S.levelsGained = S.levelsGained + (level - S.lastLevel)
+  else
+    delta = cur - S.lastXP
+  end
+  if delta > 0 and not S.paused then
+    S.xp = S.xp + delta
+    ns:Fire("XP", delta)
+  end
+  S.lastXP, S.lastMaxXP, S.lastLevel = cur, max, level
+end
+ns:On("PLAYER_XP_UPDATE", onXP)
+
+-- Time per zone in this session (for the history's main zone).
+ns:Listen("SEGMENT_END", function(seg)
+  if not S.start or S.paused or seg.run or not seg.zone then return end
+  S.zones = S.zones or {}
+  S.zones[seg.zone] = (S.zones[seg.zone] or 0) + (GetTime() - seg.start)
+end)

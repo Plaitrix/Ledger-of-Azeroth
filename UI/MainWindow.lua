@@ -1,0 +1,1048 @@
+-- Main window: stat cards on top, tabs, and a scrolling list per tab.
+local _, ns = ...
+local UI = ns.UI
+local MW = {}
+ns.MainWindow = MW
+
+local WIDTH, HEIGHT, ROW_H = 740, 500, 20
+local win, list, tabs, cards
+local activeTab = "Session"
+local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Sales", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
+local builders = {}
+
+---------------------------------------------------------------------------
+-- Row data helpers
+---------------------------------------------------------------------------
+local function plus() return "|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t " end
+local function minus() return "|TInterface\\Buttons\\UI-MinusButton-Up:14:14:0:0|t " end
+local function header(text) return { header = true, left = text } end
+local function row(left, right, icon, link) return { left = left, right = right, icon = icon, link = link } end
+local function itemRow(link, qty, extra)
+  local name, _, _, _, _, _, _, _, _, icon = ns.GetItemInfo(link)
+  local value, source = ns.Prices.Value(link, qty)
+  local right = ns.FormatMoney(value) .. (source and ("  |cff777777" .. source .. "|r") or "")
+  return row((link or name or "?") .. "  |cffaaaaaax" .. qty .. "|r" .. (extra or ""), right, icon, link)
+end
+
+local function sortedItems(items)
+  local arr = {}
+  for _, it in pairs(items) do arr[#arr + 1] = { link = it.link, qty = it.qty, value = (ns.Prices.Value(it.link, it.qty)) } end
+  table.sort(arr, function(a, b) return a.value > b.value end)
+  return arr
+end
+
+---------------------------------------------------------------------------
+-- Tabs
+---------------------------------------------------------------------------
+builders.Session = function()
+  local S, out = ns.Session, {}
+  local value = S.ItemValue()
+  out[#out + 1] = header("This session")
+  out[#out + 1] = row("Time played", ns.FormatDuration(S.Elapsed()) .. (S.paused and " (paused)" or ""))
+  out[#out + 1] = row("Looted gold", ns.FormatMoney(S.coinLooted))
+  out[#out + 1] = row("Looted item value", ns.FormatMoney(value))
+  out[#out + 1] = row("Gold per hour |cff777777(looted gold + item value)|r", ns.FormatMoney(S.GoldPerHour()))
+  out[#out + 1] = row("Net gold change (all sources)", UI.SignedMoney(S.moneyNet))
+  out[#out + 1] = row("Net gold per hour (all sources)", UI.SignedMoney(S.CashPerHour()))
+  out[#out + 1] = header("Experience")
+  out[#out + 1] = row("XP gained", BreakUpLargeNumbers(S.xp) .. (S.levelsGained > 0 and ("  (+" .. S.levelsGained .. " levels)") or ""))
+  out[#out + 1] = row("XP per hour", BreakUpLargeNumbers(math.floor(S.XPPerHour())))
+  local ttl = S.TimeToLevel()
+  out[#out + 1] = row("Time to level", ttl and ns.FormatDuration(ttl) or "-")
+  local seg = ns.Segments.Current()
+  if seg then
+    out[#out + 1] = header(seg.run and (seg.run .. ": " .. (seg.instance or "?")) or ("Current zone: " .. seg.zone))
+    local dur = GetTime() - seg.start
+    local segValue = ns.Prices.ValueOfItems(seg.items)
+    out[#out + 1] = row("Time here", ns.FormatDuration(dur))
+    out[#out + 1] = row("Gold + item value", ns.FormatMoney(seg.coin + segValue))
+    out[#out + 1] = row("Gold per hour here", ns.FormatMoney(ns.PerHour(seg.coin + segValue, dur)))
+  end
+  local best = ns.Segments.BestFarm()
+  if best then
+    out[#out + 1] = header("Best farm")
+    out[#out + 1] = row(best.zone, ns.FormatMoney(best.gph) .. "/h")
+  end
+  out[#out + 1] = { header = true, left = "Past sessions |cff777777(5 min or longer)|r", cols = { false, "Time", "Gold + items", "Gold / h" } }
+  local shown = 0
+  for _, ps in ipairs(ns.db.sessions) do
+    if ps.char == ns.ViewKey() then
+      shown = shown + 1
+      local top = ps.top and ps.top[1]
+      local d = row(date("%m-%d %H:%M", ps.t) .. "  " .. (ps.zone or "?") ..
+        (top and ("  |cff777777best: |r" .. top.link) or ""), nil, nil, top and top.link)
+      d.cols = { false, ns.FormatDuration(ps.duration), ns.FormatMoney(ps.coin + ps.value, true), ns.FormatMoney(ps.gph, true) }
+      out[#out + 1] = d
+      if shown >= 20 then break end
+    end
+  end
+  if shown == 0 then out[#out + 1] = row("|cff888888Sessions are saved here when you start a new one.|r", "") end
+  return out
+end
+
+builders.Loot = function()
+  local S, out = ns.Session, {}
+  out[#out + 1] = header("Looted this session (by value)")
+  local items = sortedItems(S.items)
+  if #items == 0 then out[#out + 1] = row("|cff888888Nothing looted yet.|r", "") end
+  for _, it in ipairs(items) do out[#out + 1] = itemRow(it.link, it.qty) end
+  out[#out + 1] = header("Recent loot")
+  for i = 1, math.min(#S.lootLog, 60) do
+    local e = S.lootLog[i]
+    out[#out + 1] = itemRow(e.link, e.qty, "  |cff777777" .. date("%H:%M", e.t) .. " " .. (e.src or "") .. "|r")
+  end
+  return out
+end
+
+builders.Profit = function()
+  local out = {}
+  for _, p in ipairs({ { "day", "Today" }, { "week", "This week" }, { "month", "This month" }, { "all", "Lifetime" } }) do
+    local t = ns.Ledger.Totals(p[1])
+    out[#out + 1] = header(p[2] .. "  " .. UI.SignedMoney(t.net))
+    out[#out + 1] = row("Income", ns.FormatMoney(t.income))
+    for cat, v in pairs(t.byInc) do out[#out + 1] = row("   |cffaaaaaa" .. (ns.Ledger.CATEGORY_NAMES[cat] or cat) .. "|r", ns.FormatMoney(v)) end
+    out[#out + 1] = row("Expenses", ns.FormatMoney(t.expense))
+    for cat, v in pairs(t.byExp) do out[#out + 1] = row("   |cffaaaaaa" .. (ns.Ledger.CATEGORY_NAMES[cat] or cat) .. "|r", ns.FormatMoney(v)) end
+    if t.notes.ahcut then
+      out[#out + 1] = row("   |cff777777AH cut (taken before the sale money reached you)|r", "|cff777777" .. ns.FormatMoney(t.notes.ahcut) .. "|r")
+    end
+    if t.notes.transferIn or t.notes.transferOut then
+      out[#out + 1] = row("   |cff777777Transfers with your characters (not counted): in " .. ns.FormatMoney(t.notes.transferIn or 0) ..
+        ", out " .. ns.FormatMoney(t.notes.transferOut or 0) .. "|r", "")
+    end
+  end
+  local all = ns.Ledger.Totals("month", true)
+  out[#out + 1] = header("This month, all characters  " .. UI.SignedMoney(all.net))
+  return out
+end
+
+-- Stats: lifetime ledger, records, and WoW's own statistics.
+local statsOpen = {}
+builders.Stats = function()
+  local out, L = {}, ns.Ledger
+  local rec = L.Records()
+  local since = rec.first and (" |cff777777since " .. rec.first .. "|r") or ""
+  local function sorted(map)
+    local arr = {}
+    for cat, v in pairs(map) do arr[#arr + 1] = { cat, v } end
+    table.sort(arr, function(x, y) return x[2] > y[2] end)
+    return arr
+  end
+  local function totals(label, period, all, detailed)
+    local t = L.Totals(period, all)
+    out[#out + 1] = header(label)
+    out[#out + 1] = row("Income", ns.FormatMoney(t.income))
+    if detailed then
+      for _, p in ipairs(sorted(t.byInc)) do out[#out + 1] = row("   |cffaaaaaa" .. (L.CATEGORY_NAMES[p[1]] or p[1]) .. "|r", ns.FormatMoney(p[2])) end
+    end
+    out[#out + 1] = row("Expenses", ns.FormatMoney(t.expense))
+    if detailed then
+      for _, p in ipairs(sorted(t.byExp)) do out[#out + 1] = row("   |cffaaaaaa" .. (L.CATEGORY_NAMES[p[1]] or p[1]) .. "|r", ns.FormatMoney(p[2])) end
+      if t.notes.ahcut then
+        out[#out + 1] = row("   |cff777777AH cut (taken before the sale money reached you)|r", "|cff777777" .. ns.FormatMoney(t.notes.ahcut) .. "|r")
+      end
+    end
+    out[#out + 1] = row(t.net >= 0 and "|cff40ff40Profit|r" or "|cffff6060Loss|r", UI.SignedMoney(t.net))
+    return t
+  end
+  local life = totals("Lifetime, this character" .. since, "all", nil, true)
+  local top
+  for cat, v in pairs(life.byInc) do if not top or v > top[2] then top = { cat, v } end end
+  if top then out[#out + 1] = row("Biggest income source", (L.CATEGORY_NAMES[top[1]] or top[1]) .. "  " .. ns.FormatMoney(top[2])) end
+  if rec.activeDays > 0 then out[#out + 1] = row("Average per tracked day |cff777777(" .. rec.activeDays .. " days)|r", UI.SignedMoney(life.net / rec.activeDays)) end
+  totals("This year", "year")
+  totals("Lifetime, all characters", "all", true)
+
+  out[#out + 1] = header("Records")
+  if rec.bestDay then out[#out + 1] = row("Best day |cff777777" .. rec.bestDay.key .. "|r", UI.SignedMoney(rec.bestDay.net)) end
+  if rec.worstDay and rec.worstDay.net < 0 then out[#out + 1] = row("Worst day |cff777777" .. rec.worstDay.key .. "|r", UI.SignedMoney(rec.worstDay.net)) end
+  if rec.bestMonth then out[#out + 1] = row("Best month |cff777777" .. rec.bestMonth.key .. "|r", UI.SignedMoney(rec.bestMonth.net)) end
+  local sale = ns.Sales.Highest("auction")
+  if sale then out[#out + 1] = row("Biggest auction sale: " .. (sale.link or sale.name), ns.FormatMoney(sale.gross), sale.link and select(10, ns.GetItemInfo(sale.link)), sale.link) end
+  local best = ns.Segments.BestFarm()
+  if best then out[#out + 1] = row("Best farm: " .. best.zone, ns.FormatMoney(best.gph, true) .. "/h") end
+  local crafts = 0
+  for _, r in pairs(ns.db.crafting) do crafts = crafts + (r.crafted or 0) end
+  local gathered = 0
+  for _, list in pairs(ns.db.nodes) do for _, n in ipairs(list) do gathered = gathered + (n.count or 0) end end
+  out[#out + 1] = row("Items crafted / nodes gathered / runs", crafts .. " / " .. gathered .. " / " .. #ns.db.runs)
+
+  -- WoW statistics
+  local ws = ns.ViewChar().wowStats
+  if not ns.Stats.Available() then
+    out[#out + 1] = header("Character statistics")
+    out[#out + 1] = row("|cff888888This client has no Statistics to import.|r", "")
+  elseif not ws then
+    out[#out + 1] = header("Character statistics")
+    out[#out + 1] = row("|cff888888Importing shortly after login. Or type /loa stats import.|r", "")
+  else
+    out[#out + 1] = header("Character statistics |cff777777(from WoW, updated " .. date("%Y-%m-%d %H:%M", ws.t) .. ")|r")
+    for _, g in ipairs(ws.groups) do
+      local open = statsOpen[g.name]
+      if open == nil then open = (g.name:find("Wealth") or g.name:find("Gold")) and true or false end
+      out[#out + 1] = { header = true, left = (open and minus() or plus()) .. g.name .. " |cff777777(" .. #g.stats .. ")|r",
+        onToggle = function() statsOpen[g.name] = not open end }
+      if open then
+        for _, st in ipairs(g.stats) do out[#out + 1] = row("   " .. st.name, st.value) end
+      end
+    end
+  end
+  return out
+end
+
+-- Combat: PvP matches and PvE numbers from WoW's statistics.
+local combatOpen = {}
+local function dayStart() local d = date("*t") return time({ year = d.year, month = d.month, day = d.day, hour = 0 }) end
+local function weekStart() local d = date("*t") return dayStart() - ((d.wday + 5) % 7) * 86400 end
+local function monthStart() local d = date("*t") return time({ year = d.year, month = d.month, day = 1, hour = 0 }) end
+
+builders.Combat = function()
+  local out, Cb = {}, ns.Combat
+  local P = { Cb.PvPTotals(dayStart()), Cb.PvPTotals(weekStart()), Cb.PvPTotals(monthStart()), Cb.PvPTotals() }
+  local function line(label, fn)
+    local d = row(label, nil)
+    d.cols = { fn(P[1]), fn(P[2]), fn(P[3]), fn(P[4]) }
+    out[#out + 1] = d
+  end
+  out[#out + 1] = { header = true, left = "PvP", cols = { "Today", "Week", "Month", "Lifetime" } }
+  if P[4].matches == 0 then
+    out[#out + 1] = row("|cff888888Play a battleground or arena to see PvP stats here.|r", "")
+  else
+    local n = BreakUpLargeNumbers
+    line("Matches", function(t) return n(t.matches) end)
+    line("Won / lost", function(t) return "|cff40ff40" .. t.wins .. "|r / |cffff6060" .. t.losses .. "|r" end)
+    line("Win rate", function(t) local c = t.wins + t.losses return c > 0 and (math.floor(t.wins * 100 / c + 0.5) .. "%") or "-" end)
+    line("Honorable kills", function(t) return n(t.hk) end)
+    line("Killing blows", function(t) return n(t.kb) end)
+    line("Deaths", function(t) return n(t.deaths) end)
+    line("Honor gained", function(t) return n(t.honor) end)
+    out[#out + 1] = header("By map |cff777777(lifetime)|r")
+    local maps = {}
+    for map, b in pairs(P[4].byMap) do maps[#maps + 1] = { map, b } end
+    table.sort(maps, function(a, b) return a[2].matches > b[2].matches end)
+    for _, m in ipairs(maps) do
+      out[#out + 1] = row(m[1], m[2].wins .. " won of " .. m[2].matches .. "  |cff777777(" .. math.floor(m[2].wins * 100 / m[2].matches + 0.5) .. "%)|r")
+    end
+    out[#out + 1] = header("Last matches")
+    local shown = 0
+    for _, m in ipairs(ns.db.pvp) do
+      if m.char == ns.ViewKey() then
+        shown = shown + 1
+        local res = m.won == true and "|cff40ff40Won|r" or m.won == false and "|cffff6060Lost|r" or "|cff777777?|r"
+        local d = row((m.map or "?") .. "  |cff777777" .. date("%m-%d %H:%M", m.t) .. (m.duration and (", " .. ns.FormatDuration(m.duration)) or "") .. "|r", nil)
+        d.cols = { false, (m.kb or "-") .. " KB", (m.hk or "-") .. " HK", res }
+        out[#out + 1] = d
+        if shown >= 15 then break end
+      end
+    end
+  end
+
+  -- PvE and everything else from statistics
+  local today, tkey = Cb.StatDeltas("day")
+  local week = Cb.StatDeltas("week") or {}
+  local month = Cb.StatDeltas("month") or {}
+  local ws = ns.char.wowStats
+  if ns.IsViewingOther() then
+    out[#out + 1] = header("PvE and more")
+    out[#out + 1] = row("|cff888888Daily PvE numbers are only shown for the character you are playing.|r", "")
+    return out
+  end
+  out[#out + 1] = { header = true, left = "PvE and more |cff777777(from WoW statistics)|r", cols = { false, "Today", "Week", "Month" } }
+  if not ws or not today then
+    out[#out + 1] = row("|cff888888Counting starts after your first statistics import (a few seconds after login).|r", "")
+    return out
+  end
+  local any = false
+  for _, g in ipairs(ws.groups) do
+    local rows = {}
+    for _, st in ipairs(g.stats) do
+      local a, b, c = today[st.id], week[st.id], month[st.id]
+      if a or b or c then
+        local d = row("   " .. st.name, nil)
+        local f = function(v) return v and BreakUpLargeNumbers(v) or "|cff5555550|r" end
+        d.cols = { false, f(a), f(b), f(c) }
+        rows[#rows + 1] = d
+      end
+    end
+    if #rows > 0 then
+      any = true
+      local open = combatOpen[g.name]
+      if open == nil then open = true end
+      out[#out + 1] = { header = true, left = (open and minus() or plus()) .. g.name .. " |cff777777(" .. #rows .. ")|r",
+        onToggle = function() combatOpen[g.name] = not open end }
+      if open then for _, d in ipairs(rows) do out[#out + 1] = d end end
+    end
+  end
+  if not any then out[#out + 1] = row("|cff888888Nothing has changed yet since " .. tkey .. ". Kill something!|r", "") end
+  return out
+end
+
+-- Wealth: gold and net worth per character, account totals, and the chart.
+builders.Wealth = function()
+  local out, Wl = {}, ns.Wealth
+  if MW.DrawChart then MW.DrawChart() end
+  local chars = Wl.Characters()
+  local g, b, k = 0, 0, 0
+  for _, c in ipairs(chars) do g, b, k = g + c.gold, b + c.bags, k + c.bank end
+  out[#out + 1] = header("Account")
+  out[#out + 1] = row("Gold on all characters", ns.FormatMoney(g))
+  out[#out + 1] = row("Items in bags |cff777777(auction or vendor value)|r", ns.FormatMoney(b))
+  out[#out + 1] = row("Items in banks |cff777777(updated when you open a bank)|r", ns.FormatMoney(k))
+  out[#out + 1] = row("|cffffd700Net worth|r", ns.FormatMoney(g + b + k))
+  local function change(label, key)
+    local d = Wl.GoldChange(key)
+    out[#out + 1] = row(label, d and UI.SignedMoney(d) or "|cff777777-|r")
+  end
+  out[#out + 1] = header("Account gold change |cff777777(includes transfers and purchases)|r")
+  change("Today", ns.DayKey())
+  change("This week", ns.WeekDayKeys()[1])
+  change("This month", ns.MonthKey() .. "-01")
+  out[#out + 1] = { header = true, left = "Characters", cols = { false, "Gold", "Bags + bank", "Total" } }
+  for _, c in ipairs(chars) do
+    local tag = (c.key == ns.charKey and " |cff777777(you)|r" or "") .. (ns.IsBankAlt(c.key) and " |cff6fa8dc(bank alt)|r" or "")
+    local d = row(ns.CharLabel(c.key) .. tag, nil)
+    d.cols = { false, ns.FormatMoney(c.gold, true), ns.FormatMoney(c.bags + c.bank, true), ns.FormatMoney(c.total, true) }
+    out[#out + 1] = d
+  end
+  out[#out + 1] = row("|cff777777Characters show up here after you log in on them once.|r", "")
+  return out
+end
+
+builders.Sales = function()
+  local out = {}
+  local monthStart = time({ year = tonumber(date("%Y")), month = tonumber(date("%m")), day = 1, hour = 0 })
+  local function best(label, kind, since)
+    local b = ns.Sales.Highest(kind, since)
+    if b then
+      local icon = b.link and select(10, ns.GetItemInfo(b.link))
+      out[#out + 1] = row(label .. ": " .. (b.link or b.name) .. "  |cffaaaaaax" .. (b.qty or 1) .. "|r", ns.FormatMoney(b.gross), icon, b.link)
+    else
+      out[#out + 1] = row(label .. ": |cff888888none yet|r", "")
+    end
+  end
+  out[#out + 1] = header("Highest sold item")
+  best("Auction, this month", "auction", monthStart)
+  best("Auction, all time", "auction")
+  best("Vendor, all time", "vendor")
+  out[#out + 1] = header("Sold this month, by item")
+  local items = ns.Sales.ByItem(monthStart)
+  if #items == 0 then out[#out + 1] = row("|cff888888Collect auction mail or sell to a vendor to see sales.|r", "") end
+  for i = 1, math.min(#items, 80) do
+    local r = items[i]
+    local icon = r.link and select(10, ns.GetItemInfo(r.link))
+    out[#out + 1] = row((r.link or r.name) .. "  |cffaaaaaax" .. r.qty .. "|r", ns.FormatMoney(r.gross), icon, r.link)
+  end
+  return out
+end
+
+builders.Farms = function()
+  local out = { header("Zones by gold per hour (gold + item value)") }
+  local list = ns.Segments.FarmList()
+  if #list == 0 then out[#out + 1] = row("|cff888888Spend a few minutes in a zone to see it here.|r", "") end
+  for i, f in ipairs(list) do
+    local label = (i == 1 and f.qualifies and "|cffffd700★|r " or "") .. f.zone ..
+      "  |cff777777" .. ns.FormatDuration(f.time) .. (f.qualifies and "" or ", too short") .. "|r"
+    out[#out + 1] = row(label, ns.FormatMoney(f.gph) .. "/h")
+  end
+  return out
+end
+
+local runOpen = {}
+builders.Runs = function()
+  local out = {}
+  local runs = ns.db.runs
+  if #runs == 0 then
+    out[#out + 1] = header("Dungeon, raid and PvP runs")
+    out[#out + 1] = row("|cff888888No runs recorded yet. Runs shorter than a minute are not saved.|r", "")
+    return out
+  end
+  out[#out + 1] = { header = true, left = "By instance", cols = { "Runs", "Avg time", "Avg value", "Gold / h" } }
+  for _, a in ipairs(ns.Segments.RunSummary(ns.ViewKey())) do
+    local d = row(a.name .. " |cff777777" .. (a.type or "") .. "|r", nil)
+    d.cols = { tostring(a.runs), ns.FormatDuration(a.time / a.runs), ns.FormatMoney(a.value / a.runs, true), ns.FormatMoney(a.gph, true) }
+    out[#out + 1] = d
+  end
+  out[#out + 1] = { header = true, left = "Run history |cff777777(click a run for loot per boss)|r", cols = { false, "Time", "Bosses", "Value" } }
+  local shown = 0
+  for i, r in ipairs(runs) do
+    if r.char == ns.ViewKey() or (r.char == nil and not ns.IsViewingOther()) then
+      shown = shown + 1
+      local key = (r.startTime or i) .. (r.instance or "")
+      local open = runOpen[key]
+      local total = (r.coin or 0) + (r.value or 0)
+      local d = row((open and minus() or plus()) .. (r.instance or "?") .. "  |cff777777" .. (r.startTime and date("%m-%d %H:%M", r.startTime) or "") ..
+        ((r.difficulty and r.difficulty ~= "") and (", " .. r.difficulty) or "") .. "|r", nil)
+      d.cols = { false, ns.FormatDuration(r.duration), tostring(#(r.bosses or {})), ns.FormatMoney(total) }
+      d.onToggle = function() runOpen[key] = not open end
+      out[#out + 1] = d
+      if open then
+        out[#out + 1] = row("      Looted gold / item value / XP", ns.FormatMoney(r.coin or 0) .. " / " .. ns.FormatMoney(r.value or 0) .. " / " .. BreakUpLargeNumbers(r.xp or 0))
+        out[#out + 1] = row("      Gold per hour", ns.FormatMoney(ns.PerHour(total, r.duration), true) .. "/h")
+        local inBoss = {}
+        for _, name in ipairs(r.bosses or {}) do
+          local b = r.bossLoot and r.bossLoot[name]
+          local v = b and ns.Prices.ValueOfItems(b.items) or 0
+          out[#out + 1] = row("      |cffffd700" .. name .. "|r" .. (b and b.at and ("  |cff777777killed at " .. ns.FormatDuration(b.at) .. "|r") or ""), ns.FormatMoney(v))
+          if b then
+            for _, it in ipairs(sortedItems(b.items)) do
+              inBoss[ns.ItemIDFromLink(it.link) or 0] = (inBoss[ns.ItemIDFromLink(it.link) or 0] or 0) + it.qty
+              local ir = itemRow(it.link, it.qty)
+              ir.left = "          " .. ir.left
+              out[#out + 1] = ir
+            end
+          end
+        end
+        -- Trash: everything not under a boss.
+        local trash = {}
+        for id, it in pairs(r.items or {}) do
+          local q = it.qty - (inBoss[id] or 0)
+          if q > 0 then trash[id] = { link = it.link, qty = q } end
+        end
+        local tv = ns.Prices.ValueOfItems(trash)
+        out[#out + 1] = row("      |cffaaaaaaTrash and other loot|r", ns.FormatMoney(tv))
+        for _, it in ipairs(sortedItems(trash)) do
+          local ir = itemRow(it.link, it.qty)
+          ir.left = "          " .. ir.left
+          out[#out + 1] = ir
+        end
+      end
+      if shown >= 60 then break end
+    end
+  end
+  return out
+end
+
+builders.Gathering = function()
+  local out = { header("Node spawns found (spots / times gathered)") }
+  local nodes = ns.Gathering.NodeCounts()
+  if #nodes == 0 then out[#out + 1] = row("|cff888888Mine, pick herbs or fish to start mapping.|r", "") end
+  local lastZone
+  for _, n in ipairs(nodes) do
+    if n.zone ~= lastZone then out[#out + 1] = row("|cffffd700" .. n.zone .. "|r", "") lastZone = n.zone end
+    out[#out + 1] = row("   " .. n.name .. " |cff777777" .. n.kind .. "|r", n.spots .. " / " .. n.visits)
+  end
+  out[#out + 1] = header("Skinning by zone and creature type")
+  for zone, types in pairs(ns.db.skinning) do
+    out[#out + 1] = row("|cffffd700" .. zone .. "|r", "")
+    for ctype, mobs in pairs(types) do
+      for mob, rec in pairs(mobs) do
+        out[#out + 1] = row("   " .. mob .. " |cff777777" .. ctype .. ", " .. rec.count .. " skinned|r",
+          ns.FormatMoney(ns.Prices.ValueOfItems(rec.items) / math.max(rec.count, 1)) .. " each")
+        for _, it in ipairs(sortedItems(rec.items)) do
+          out[#out + 1] = itemRow(it.link, it.qty)
+          out[#out].left = "      " .. out[#out].left
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- Crafting tab state: search text, profession filter, collapsed groups.
+local craft = { search = "", profession = "All", onlyGood = false, collapsed = {} }
+MW.craftFilter = craft
+
+local function showPerHour() return ns.db.settings.craftShowPerHour end
+-- Columns fill from the right; with "Per hour" hidden the first slot is empty.
+local function craftHeaderCols()
+  if showPerHour() then return { "Time", "Per hour", "Extra", "Verdict" } end
+  return { false, "Time", "Extra", "Verdict" }
+end
+
+local function craftMatches(e)
+  if craft.profession ~= "All" and (e.profession or "Other") ~= craft.profession then return false end
+  if craft.onlyGood and e.verdict ~= "craft" then return false end
+  if craft.search ~= "" then
+    local name = (ns.GetItemInfo(e.outLink)) or e.name or ""
+    local hay = (name .. " " .. (e.name or "")):lower()
+    if not hay:find(craft.search, 1, true) then return false end
+  end
+  return true
+end
+
+local function craftCols(e, secs, gain)
+  local perHour = e.gph > 0 and (ns.FormatMoney(e.gph, true) .. "/h") or "|cff777777-|r"
+  local timeText = secs and ns.FormatDuration(secs) or (string.format("%.1fs", e.secs) .. (e.measured and "" or "|cff777777*|r"))
+  timeText = "|cffaaaaaa" .. timeText .. "|r"
+  if not showPerHour() then return { false, timeText, UI.SignedMoney(gain or e.gain), ns.Crafting.VERDICT[e.verdict] } end
+  return { timeText, perHour, UI.SignedMoney(gain or e.gain), ns.Crafting.VERDICT[e.verdict] }
+end
+
+builders.Crafting = function()
+  local C, out = ns.Crafting, {}
+  local all = C.List()
+  -- Professions for the filter chips.
+  local profs, seen = {}, {}
+  for _, e in ipairs(all) do
+    local p = e.profession or "Other"
+    if not seen[p] then seen[p] = true profs[#profs + 1] = p end
+  end
+  table.sort(profs)
+  MW.SetCraftProfessions(profs)
+
+  local bench, from = C.Benchmark()
+  if bench then
+    out[#out + 1] = row("Crafting must beat |cff777777(" .. from .. ")|r", ns.FormatMoney(bench, true) .. "/h")
+  else
+    out[#out + 1] = row("|cffffb030No farming gold per hour to compare with yet.|r |cff888888Farm 10 min or set a target in options.|r", "")
+  end
+  local s = C.session
+  if s.crafts > 0 then
+    out[#out + 1] = row(s.crafts .. " crafts this session |cff777777(" .. ns.FormatDuration(s.secs) .. ")|r",
+      UI.SignedMoney(s.gain) .. " |cff777777vs raw" .. (showPerHour() and (", " .. ns.FormatMoney(s.secs > 0 and s.gain * 3600 / s.secs or 0, true) .. "/h") or "") .. "|r")
+  end
+  if #all == 0 then
+    out[#out + 1] = row("|cff888888Open a profession window once to load your recipes.|r", "")
+    return out
+  end
+
+  local list = {}
+  for _, e in ipairs(all) do if craftMatches(e) then list[#list + 1] = e end end
+  if #list == 0 then
+    out[#out + 1] = row("|cff888888No crafts match.|r", "")
+    return out
+  end
+
+  -- Ready from your bags (worth crafting only).
+  local bags = {}
+  for _, e in ipairs(list) do if e.canMake > 0 and e.verdict ~= "raw" then bags[#bags + 1] = e end end
+  if #bags > 0 then
+    local key = "__bags"
+    local open = not craft.collapsed[key]
+    out[#out + 1] = { header = true, left = (open and minus() or plus()) .. "Ready from your bags |cff777777(" .. #bags .. ")|r",
+      cols = craftHeaderCols(), toggle = key }
+    if open then
+      table.sort(bags, function(a, b) return a.batchGain > b.batchGain end)
+      for _, e in ipairs(bags) do
+        local d = row(e.outLink .. " |cffaaaaaax" .. e.canMake .. "|r", nil, select(10, ns.GetItemInfo(e.outLink)), e.outLink)
+        d.cols = craftCols(e, e.batchSecs, e.batchGain)
+        out[#out + 1] = d
+      end
+    end
+  end
+
+  -- One group per profession.
+  local groups, order = {}, {}
+  for _, e in ipairs(list) do
+    local p = e.profession or "Other"
+    if not groups[p] then groups[p] = {} order[#order + 1] = p end
+    table.insert(groups[p], e)
+  end
+  table.sort(order)
+  for _, p in ipairs(order) do
+    local g = groups[p]
+    local good = 0
+    for _, e in ipairs(g) do if e.verdict == "craft" then good = good + 1 end end
+    local open = not craft.collapsed[p] or craft.search ~= ""
+    out[#out + 1] = { header = true, cols = craftHeaderCols(), toggle = p,
+      left = (open and minus() or plus()) .. p .. " |cff777777(" .. #g .. " recipes, " .. good .. " worth crafting)|r" }
+    if open then
+      for _, e in ipairs(g) do
+        local d = row(e.outLink .. (e.missingPrice and " |cffff6060!|r" or ""), nil, select(10, ns.GetItemInfo(e.outLink)), e.outLink)
+        d.cols = craftCols(e)
+        out[#out + 1] = d
+      end
+    end
+  end
+  out[#out + 1] = row("|cff777777* cast time until measured.  ! a mat has no price.  Values after the 5% AH cut.|r", "")
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Frame construction
+---------------------------------------------------------------------------
+local rows = {}
+
+local function getRow(i)
+  if rows[i] then return rows[i] end
+  local r = CreateFrame("Button", nil, list.child)
+  r:SetHeight(ROW_H)
+  r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+  r:SetPoint("RIGHT", list.child, "RIGHT", 0, 0)
+  r.bg = r:CreateTexture(nil, "BACKGROUND")
+  r.bg:SetAllPoints()
+  r.bg:SetTexture("Interface\\Buttons\\WHITE8x8")
+  r.icon = r:CreateTexture(nil, "ARTWORK")
+  r.icon:SetSize(16, 16)
+  r.icon:SetPoint("LEFT", 4, 0)
+  r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.left = UI.Text(r)
+  r.right = UI.Text(r, nil, "RIGHT")
+  r.right:SetPoint("RIGHT", -6, 0)
+  r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
+  -- Optional right-aligned columns (Crafting tab).
+  r.cols = {}
+  local COL_W = { 46, 70, 70, 80 }
+  local x = -6
+  for c = 4, 1, -1 do
+    local fs = UI.Text(r, nil, "RIGHT")
+    fs:SetWidth(COL_W[c])
+    fs:SetPoint("RIGHT", x, 0)
+    x = x - COL_W[c] - 8
+    r.cols[c] = fs
+  end
+  r.line = UI.Line(r)
+  r.line:SetPoint("BOTTOMLEFT", 4, 0)
+  r.line:SetPoint("BOTTOMRIGHT", -4, 0)
+  r:SetScript("OnEnter", function(self)
+    if not self.data or self.data.header then return end
+    local c = UI.colors.bgHover
+    self.bg:SetVertexColor(c[1], c[2], c[3], c[4])
+    if self.data.link then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetHyperlink(self.data.link)
+      GameTooltip:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function(self)
+    self.bg:SetVertexColor(unpack(self.baseColor or { 0, 0, 0, 0 }))
+    GameTooltip:Hide()
+  end)
+  r:SetScript("OnClick", function(self)
+    if self.data and self.data.onToggle then
+      self.data.onToggle()
+      MW.Refresh()
+      return
+    end
+    if self.data and self.data.toggle then
+      craft.collapsed[self.data.toggle] = not craft.collapsed[self.data.toggle]
+      MW.Refresh()
+      return
+    end
+    if self.data and self.data.link and IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.data.link) end
+  end)
+  rows[i] = r
+  return r
+end
+
+local function render()
+  if not win or not win:IsShown() then return end
+  local data = builders[activeTab]()
+  for i, d in ipairs(data) do
+    local r = getRow(i)
+    r.data = d
+    r:Show()
+    if d.header then
+      r.left:SetFontObject("GameFontNormal")
+      r.left:SetPoint("LEFT", 4, 0)
+      r.icon:Hide()
+      r.line:Show()
+      r.baseColor = { 0, 0, 0, 0 }
+    else
+      r.left:SetFontObject("GameFontHighlightSmall")
+      r.line:Hide()
+      if d.icon then
+        r.icon:SetTexture(d.icon) r.icon:Show()
+        r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+      else
+        r.icon:Hide()
+        r.left:SetPoint("LEFT", 8, 0)
+      end
+      r.baseColor = (i % 2 == 0) and UI.colors.bgRow or { 0, 0, 0, 0 }
+    end
+    r.bg:SetVertexColor(unpack(r.baseColor))
+    r.left:SetText(d.left or "")
+    r.right:SetText(d.right or "")
+    if d.cols then
+      local first
+      for c = 1, 4 do
+        if d.cols[c] then
+          r.cols[c]:SetText(d.cols[c])
+          r.cols[c]:SetFontObject(d.header and "GameFontDisableSmall" or "GameFontHighlightSmall")
+          r.cols[c]:Show()
+          first = first or r.cols[c]
+        else
+          r.cols[c]:Hide()
+        end
+      end
+      r.left:SetPoint("RIGHT", first or r.right, "LEFT", -8, 0)
+    else
+      for c = 1, 4 do r.cols[c]:Hide() end
+      r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
+    end
+  end
+  for i = #data + 1, #rows do rows[i]:Hide() end
+  list.child:SetHeight(math.max(#data * ROW_H, 1))
+
+  win.viewing:SetText(ns.IsViewingOther() and ("|cffffb030viewing " .. ns.CharLabel(ns.ViewKey()) .. "|r") or "")
+  -- Stat cards
+  local S = ns.Session
+  local today, week, month = ns.Ledger.Totals("day"), ns.Ledger.Totals("week"), ns.Ledger.Totals("month")
+  cards[1].value:SetText(ns.FormatMoney(S.GoldPerHour(), true) .. "/h")
+  cards[2].value:SetText(UI.SignedMoney(today.net))
+  cards[3].value:SetText(UI.SignedMoney(week.net))
+  cards[4].value:SetText(UI.SignedMoney(month.net))
+  cards[5].value:SetText(UI.SignedMoney(ns.Ledger.Totals("all").net))
+end
+MW.Refresh = render
+
+local function selectTab(name)
+  activeTab = name
+  for _, t in ipairs(tabs) do
+    local on = t.name == name
+    t.text:SetFontObject(on and "GameFontNormal" or "GameFontDisableSmall")
+    t.underline:SetShown(on)
+  end
+  local isCraft = name == "Crafting"
+  if MW.toolbar then MW.toolbar:SetShown(isCraft) end
+  local tbH = MW.toolbarH or 22
+  local isWealth = name == "Wealth"
+  if MW.chart then MW.chart:SetShown(isWealth) end
+  list:SetPoint("TOPLEFT", 10, isCraft and (-133 - tbH - 6) or isWealth and (-133 - 120 - 8) or -134)
+  list:SetVerticalScroll(0)
+  render()
+end
+
+local function build()
+  win = CreateFrame("Frame", "LedgerOfAzerothWindow", UIParent, "BackdropTemplate")
+  local size = ns.db.winSize
+  win:SetSize(size and size[1] or WIDTH, size and size[2] or HEIGHT)
+  win:SetFrameStrata("HIGH")
+  win:SetToplevel(true)
+  UI.Panel(win)
+  UI.MakeMovable(win, "winPos")
+  UI.RestorePos(win, "winPos", { "CENTER", "CENTER", 0, 40 })
+  tinsert(UISpecialFrames, "LedgerOfAzerothWindow") -- Escape closes it
+
+  local icon = win:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(22, 22)
+  icon:SetPoint("TOPLEFT", 12, -10)
+  icon:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  local title = UI.Text(win, "GameFontNormalLarge")
+  title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+  title:SetText("Ledger of Azeroth")
+  local sub = UI.Text(win, "GameFontDisableSmall")
+  sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
+  local prices = {}
+  if ns.Prices.HasTSM() then prices[#prices + 1] = "TSM" end
+  if ns.Prices.HasAuctionator() then prices[#prices + 1] = "Auctionator" end
+  sub:SetText(#prices > 0 and ("prices: " .. table.concat(prices, ", ")) or "prices: vendor only")
+  win.viewing = UI.Text(win, "GameFontNormalSmall")
+  win.viewing:SetPoint("LEFT", sub, "RIGHT", 12, 0)
+
+  local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+  local gear = CreateFrame("Button", nil, win)
+  gear:SetSize(18, 18)
+  gear:SetPoint("RIGHT", close, "LEFT", -2, 0)
+  gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+  gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+  gear:SetScript("OnClick", function() ns.Options.Open() end)
+  gear:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Options", 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+  gear:SetScript("OnLeave", GameTooltip_Hide)
+
+  local line = UI.Line(win)
+  line:SetPoint("TOPLEFT", 10, -40)
+  line:SetPoint("TOPRIGHT", -10, -40)
+
+  -- Stat cards
+  cards = {}
+  local labels = { "Gold / hour", "Today", "This week", "This month", "Lifetime" }
+  for i, label in ipairs(labels) do
+    local c = CreateFrame("Frame", nil, win, "BackdropTemplate")
+    c:SetHeight(44)
+    UI.Panel(c, { 1, 1, 1, 0.03 })
+    c:SetBackdropBorderColor(1, 1, 1, 0.08)
+    c.label = UI.Text(c, "GameFontDisableSmall")
+    c.label:SetPoint("TOPLEFT", 8, -7)
+    c.label:SetText(label:upper())
+    c.value = UI.Text(c, "GameFontHighlight")
+    c.value:SetPoint("BOTTOMLEFT", 8, 7)
+    c.value:SetPoint("RIGHT", -6, 0)
+    cards[i] = c
+  end
+
+  -- Tabs
+  tabs = {}
+  local x = 12
+  for _, name in ipairs(TAB_ORDER) do
+    local t = CreateFrame("Button", nil, win)
+    t.name = name
+    t.text = UI.Text(t, "GameFontDisableSmall", "CENTER")
+    t.text:SetPoint("CENTER")
+    t.text:SetText(name)
+    local w = 60
+    t:SetSize(w, 22)
+    t:SetPoint("TOPLEFT", x, -104)
+    x = x + w + 4
+    t.underline = UI.Line(t, 2)
+    t.underline:SetPoint("BOTTOMLEFT", 6, 0)
+    t.underline:SetPoint("BOTTOMRIGHT", -6, 0)
+    t.underline:SetVertexColor(1, 0.82, 0, 1)
+    t:SetScript("OnClick", function() selectTab(name) end)
+    t:SetScript("OnEnter", function(self) if activeTab ~= name then self.text:SetFontObject("GameFontHighlightSmall") end end)
+    t:SetScript("OnLeave", function(self) if activeTab ~= name then self.text:SetFontObject("GameFontDisableSmall") end end)
+    tabs[#tabs + 1] = t
+  end
+  local tabLine = UI.Line(win)
+  tabLine:SetPoint("TOPLEFT", 10, -127)
+  tabLine:SetPoint("TOPRIGHT", -10, -127)
+  tabLine:SetVertexColor(1, 1, 1, 0.08)
+
+  -- List
+  list = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+  list:SetPoint("TOPLEFT", 10, -134)
+  list:SetPoint("BOTTOMRIGHT", -30, 34)
+  list.child = CreateFrame("Frame", nil, list)
+  list.child:SetSize(win:GetWidth() - 40, 1)
+  list:SetScrollChild(list.child)
+
+  -- Wealth chart: account net worth per day (gold + items), last 30 days.
+  local chart = CreateFrame("Frame", nil, win, "BackdropTemplate")
+  chart:SetPoint("TOPLEFT", 10, -133)
+  chart:SetPoint("TOPRIGHT", -10, -133)
+  chart:SetHeight(120)
+  UI.Panel(chart, { 1, 1, 1, 0.02 })
+  chart:SetBackdropBorderColor(1, 1, 1, 0.08)
+  chart:Hide()
+  chart.bars = {}
+  chart.label = UI.Text(chart, "GameFontDisableSmall")
+  chart.label:SetPoint("TOPLEFT", 8, -6)
+  chart.label:SetText("NET WORTH, LAST 30 DAYS  |cffffd700gold|r + |cff6fa8dcitems|r")
+  chart.maxText = UI.Text(chart, "GameFontDisableSmall", "RIGHT")
+  chart.maxText:SetPoint("TOPRIGHT", -8, -6)
+  MW.chart = chart
+  function MW.DrawChart()
+    local h = ns.Wealth.History(30)
+    local max = 1
+    for _, d in ipairs(h) do if d.worth > max then max = d.worth end end
+    chart.maxText:SetText("max " .. ns.FormatMoney(max, true))
+    local w = (chart:GetWidth() or 600) - 16
+    local bw = w / #h
+    local top, height = 22, 120 - 22 - 8
+    for i, d in ipairs(h) do
+      local b = chart.bars[i]
+      if not b then
+        b = CreateFrame("Frame", nil, chart)
+        b.items = b:CreateTexture(nil, "ARTWORK") b.items:SetTexture("Interface\\Buttons\\WHITE8x8")
+        b.gold = b:CreateTexture(nil, "ARTWORK") b.gold:SetTexture("Interface\\Buttons\\WHITE8x8")
+        b.items:SetVertexColor(0.44, 0.66, 0.86, 0.8)
+        b.gold:SetVertexColor(1, 0.82, 0, 0.85)
+        b:SetScript("OnEnter", function(self)
+          local dd = self.day
+          GameTooltip:SetOwner(self, "ANCHOR_TOP")
+          GameTooltip:AddLine(dd.key, 1, 0.82, 0)
+          GameTooltip:AddDoubleLine("Gold", ns.FormatMoney(dd.gold), 1, 1, 1)
+          GameTooltip:AddDoubleLine("Items", ns.FormatMoney(dd.worth - dd.gold), 1, 1, 1)
+          GameTooltip:AddDoubleLine("Net worth", ns.FormatMoney(dd.worth), 1, 1, 1)
+          GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        chart.bars[i] = b
+      end
+      b.day = d
+      b:ClearAllPoints()
+      b:SetPoint("BOTTOMLEFT", 8 + (i - 1) * bw, 8)
+      b:SetSize(math.max(bw - 2, 1), height)
+      local gh = math.max(height * d.gold / max, d.gold > 0 and 1 or 0)
+      local ih = math.max(height * (d.worth - d.gold) / max, 0)
+      b.gold:ClearAllPoints() b.gold:SetPoint("BOTTOMLEFT") b.gold:SetPoint("BOTTOMRIGHT") b.gold:SetHeight(math.max(gh, 0.01))
+      b.items:ClearAllPoints() b.items:SetPoint("BOTTOMLEFT", b.gold, "TOPLEFT") b.items:SetPoint("BOTTOMRIGHT", b.gold, "TOPRIGHT") b.items:SetHeight(math.max(ih, 0.01))
+      b.gold:SetShown(gh > 0) b.items:SetShown(ih > 0)
+    end
+  end
+
+  -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
+  local tb = CreateFrame("Frame", nil, win)
+  tb:SetPoint("TOPLEFT", 10, -133)
+  tb:SetPoint("TOPRIGHT", -10, -133)
+  tb:SetHeight(24)
+  tb:Hide()
+  MW.toolbar = tb
+  local W = UI.W
+  local search = CreateFrame("EditBox", nil, tb)
+  search:SetSize(150, 22)
+  search:SetPoint("LEFT", 0, 0)
+  W.Box(search)
+  search:SetFontObject(GameFontHighlightSmall)
+  search:SetTextInsets(22, 8, 0, 0)
+  search:SetAutoFocus(false)
+  local mag = search:CreateTexture(nil, "OVERLAY")
+  mag:SetSize(12, 12)
+  mag:SetPoint("LEFT", 6, 0)
+  mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+  mag:SetVertexColor(0.7, 0.7, 0.7)
+  local hintText = UI.Text(search, "GameFontDisableSmall")
+  hintText:SetPoint("LEFT", 22, 0)
+  hintText:SetText("Search crafts")
+  search:SetScript("OnTextChanged", function(self)
+    local t = self:GetText() or ""
+    hintText:SetShown(t == "")
+    craft.search = t:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    render()
+  end)
+  search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  search:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9) end)
+  search:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
+
+  local chips, chipKey = {}, nil
+  local function styleChip(c, on)
+    if on then
+      c:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.22)
+      c:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
+      c.text:SetTextColor(1, 0.9, 0.7)
+    else
+      c:SetBackdropColor(0.07, 0.07, 0.08, 0.6)
+      c:SetBackdropBorderColor(1, 1, 1, 0.14)
+      c.text:SetTextColor(0.75, 0.75, 0.75)
+    end
+  end
+  local function chip(label, onClick)
+    local c = CreateFrame("Button", nil, tb)
+    c:SetHeight(22)
+    W.Box(c, 0.6)
+    c.text = W.Text(c, 11, 0.75, 0.75, 0.75, "CENTER")
+    c.text:SetPoint("CENTER")
+    c.text:SetText(label)
+    c:SetWidth(math.max((c.text:GetStringWidth() or 40) + 18, 40))
+    c:SetScript("OnClick", onClick)
+    return c
+  end
+  local good = chip("Worth crafting", function(self)
+    craft.onlyGood = not craft.onlyGood
+    styleChip(self, craft.onlyGood)
+    render()
+  end)
+  styleChip(good, false)
+
+  -- Flow layout: search box, then chips; wrap to a new line when full.
+  local function layoutToolbar()
+    local width = win:GetWidth() - 20
+    local items = { search }
+    for _, c in ipairs(chips) do items[#items + 1] = c end
+    items[#items + 1] = good
+    local x, y = 0, 0
+    for i, f in ipairs(items) do
+      local w = f:GetWidth()
+      if i > 1 and x + w > width then x, y = 0, y - 26 end
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", tb, "TOPLEFT", x, y)
+      x = x + w + (i == 1 and 8 or 4)
+    end
+    MW.toolbarH = -y + 22
+    tb:SetHeight(MW.toolbarH)
+    if activeTab == "Crafting" then list:SetPoint("TOPLEFT", 10, -133 - MW.toolbarH - 6) end
+  end
+  MW.LayoutToolbar = layoutToolbar
+
+  function MW.SetCraftProfessions(profs)
+    local key = table.concat(profs, "|")
+    if key == chipKey then
+      for _, c in ipairs(chips) do styleChip(c, c.value == craft.profession) end
+      return
+    end
+    chipKey = key
+    for _, c in ipairs(chips) do c:Hide() end
+    wipe(chips)
+    local values = { "All" }
+    for _, p in ipairs(profs) do values[#values + 1] = p end
+    local prev
+    for _, v in ipairs(values) do
+      local c = chip(v, function(self) craft.profession = self.value render() end)
+      c.value = v
+      prev = c
+      chips[#chips + 1] = c
+    end
+    local known = {}
+    for _, p in ipairs(profs) do known[p] = true end
+    if craft.profession ~= "All" and not known[craft.profession] then craft.profession = "All" end
+    for _, c in ipairs(chips) do styleChip(c, c.value == craft.profession) end
+    layoutToolbar()
+  end
+
+  -- Footer
+  local reset = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  reset:SetSize(110, 20)
+  reset:SetPoint("BOTTOMLEFT", 10, 8)
+  reset:SetText("New session")
+  reset:SetScript("OnClick", function() ns.Session.Reset() render() end)
+  local pause = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+  pause:SetSize(90, 20)
+  pause:SetPoint("LEFT", reset, "RIGHT", 6, 0)
+  pause:SetText("Pause")
+  pause:SetScript("OnClick", function(self)
+    self:SetText(ns.Session.TogglePause() and "Resume" or "Pause")
+    render()
+  end)
+  local hint = UI.Text(win, "GameFontDisableSmall", "RIGHT")
+  hint:SetPoint("BOTTOMRIGHT", -12, 12)
+  hint:SetText("/loa help")
+
+  -- Resizing: drag the bottom-right corner.
+  local function layoutCards()
+    local cardW = (win:GetWidth() - 20 - (#cards - 1) * 8) / #cards
+    for i, c in ipairs(cards) do
+      c:SetWidth(cardW)
+      c:ClearAllPoints()
+      c:SetPoint("TOPLEFT", 10 + (i - 1) * (cardW + 8), -50)
+    end
+  end
+  win:SetResizable(true)
+  if win.SetResizeBounds then win:SetResizeBounds(730, 400, 1500, 1200)
+  elseif win.SetMinResize then win:SetMinResize(730, 400) win:SetMaxResize(1400, 1200) end
+  local grip = CreateFrame("Button", nil, win)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -2, 2)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function() win:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function()
+    win:StopMovingOrSizing()
+    ns.db.winSize = { math.floor(win:GetWidth() + 0.5), math.floor(win:GetHeight() + 0.5) }
+    local point, _, rel, x, y = win:GetPoint()
+    ns.db.winPos = { point, rel, x, y }
+    render()
+  end)
+  grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Drag to resize", 1, 0.82, 0)
+    GameTooltip:AddLine("Right-click to reset the size", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  grip:SetScript("OnLeave", GameTooltip_Hide)
+  grip:RegisterForClicks("RightButtonUp")
+  grip:SetScript("OnClick", function()
+    ns.db.winSize = nil
+    win:SetSize(WIDTH, HEIGHT)
+  end)
+  win:SetScript("OnSizeChanged", function()
+    layoutCards()
+    list.child:SetWidth(math.max(win:GetWidth() - 40, 1))
+    layoutToolbar()
+  end)
+  layoutCards()
+  layoutToolbar()
+  hint:ClearAllPoints()
+  hint:SetPoint("BOTTOMRIGHT", -22, 12)
+
+  win:SetScript("OnShow", render)
+  win:Hide()
+  selectTab(activeTab)
+end
+
+function MW.Toggle()
+  if not win then build() end
+  win:SetShown(not win:IsShown())
+end
+
+function MW.Show(tab)
+  if not win then build() end
+  win:Show()
+  if tab then selectTab(tab) end
+end
+
+-- Keep the window live without rebuilding on every event.
+local dirty = false
+local function markDirty() dirty = true end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH" }) do ns:Listen(msg, markDirty) end
+ns:Listen("READY", function()
+  C_Timer.NewTicker(1, function()
+    if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end
+  end)
+end)

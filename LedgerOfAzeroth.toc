@@ -1,0 +1,40 @@
+## Interface: 16001, 120107
+## Title: Ledger of Azeroth
+## Notes: Tracks gold, loot, XP, farms, runs and gathering, with TSM / Auctionator prices.
+## Author: Juns
+## Version: 0.6.0
+## SavedVariables: LedgerOfAzerothDB
+## OptionalDeps: TradeSkillMaster, Auctionator
+## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
+## IconTexture: Interface\AddOns\LedgerOfAzeroth\Media\Icon
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\HereBeDragons\HereBeDragons-2.0.lua
+Libs\HereBeDragons\HereBeDragons-Pins-2.0.lua
+
+Core\Init.lua
+Core\Compat.lua
+Core\Prices.lua
+Data\Nodes.lua
+Data\SeedNodes.lua
+Modules\Ledger.lua
+Modules\Session.lua
+Modules\Loot.lua
+Modules\Gathering.lua
+Modules\Segments.lua
+Modules\Sales.lua
+Modules\Crafting.lua
+Modules\Stats.lua
+Modules\Combat.lua
+Modules\Wealth.lua
+UI\Skin.lua
+UI\Widgets.lua
+UI\HUD.lua
+UI\MainWindow.lua
+UI\Pins.lua
+UI\Options.lua
+UI\MinimapButton.lua
+UI\Welcome.lua
+Core\Debug.lua
+Core\Commands.lua
