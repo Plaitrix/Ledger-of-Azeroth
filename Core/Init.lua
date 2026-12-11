@@ -182,6 +182,14 @@ ns:On("PLAYER_LOGIN", function()
   ns.db.chars[ns.charKey] = ns.db.chars[ns.charKey] or { days = {} }
   ns.char = ns.db.chars[ns.charKey]
   ns.char.legacy = nil
+  -- Before 0.7 bank alts were saved by first name; with two-part names
+  -- that marked every character sharing it. Drop those entries.
+  if full and full:find(" ") then
+    for key in pairs(ns.db.settings.bankAlts or {}) do
+      local kn = (key:match("^([^%-]+)") or key):lower()
+      if not kn:find(" ") and kn == first:lower() then ns.db.settings.bankAlts[key] = nil end
+    end
+  end
   ns.char.server = server or ns.char.server
   if realm ~= "?" then ns.char.realm = realm end
   ns.char.class = select(2, UnitClass("player"))
@@ -236,8 +244,13 @@ ns.SameChar = sameChar
 function ns.IsBankAlt(name)
   local id = ns.CharID(name)
   if not id then return false end
+  local qn = split(id)
+  local qLast = qn:find(" ") ~= nil
   for key in pairs(ns.db.settings.bankAlts) do
-    if sameChar(key, id) then return true end
+    local kn = split(key)
+    -- A saved first name alone never marks a full "First Last" name:
+    -- otherwise "Juns" would make every Juns a bank alt.
+    if kn == qn or (not qLast and sameChar(key, id)) then return true end
   end
   return false
 end
@@ -246,9 +259,11 @@ function ns.SetBankAlt(name, on)
   if not id then return end
   local list = ns.db.settings.bankAlts
   if on then list[id] = name return end
+  local qn = split(id)
   for key in pairs(list) do
     local kn = split(key)
-    if kn == split(id) then list[key] = nil end
+    -- also drop a first-name-only entry left by versions before 0.7
+    if kn == qn or (not kn:find(" ") and kn == firstOf(qn)) then list[key] = nil end
   end
 end
 function ns.IsMyChar(name)
