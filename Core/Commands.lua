@@ -55,9 +55,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "bankalt" then
     local sub, name = arg:match("^(%S*)%s*(.-)$")
     if sub == "add" and name ~= "" then
-      s.bankAlts[ns.CharID(name)] = name ns.Print(name, "is now a bank alt. Gold to and from it counts as a transfer.")
+      ns.SetBankAlt(name, true) ns.Print(name, "is now a bank alt. Gold to and from it counts as a transfer.")
     elseif sub == "remove" and name ~= "" then
-      s.bankAlts[ns.CharID(name) or ""] = nil ns.Print(name, "is no longer a bank alt.")
+      ns.SetBankAlt(name, false) ns.Print(name, "is no longer a bank alt.")
     else
       local names = {}
       for _, n in pairs(s.bankAlts) do names[#names + 1] = n end

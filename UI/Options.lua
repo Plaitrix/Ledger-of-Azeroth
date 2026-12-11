@@ -240,18 +240,17 @@ local function buildPages(parent)
   p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
   local function bankToggle(key)
     return W.Toggle(p.c, function() return ns.IsBankAlt(key) end, function(v)
-      local id = ns.CharID(key)
-      S().bankAlts[id] = v and key or nil
+      ns.SetBankAlt(key, v)
     end)
   end
   local mine = {}
-  for key in pairs(ns.db.chars) do if key ~= ns.charKey then mine[#mine + 1] = key end end
+  for key, c in pairs(ns.db.chars) do if key ~= ns.charKey and not c.legacy then mine[#mine + 1] = key end end
   table.sort(mine)
   for i = 1, #mine, 2 do
     p:Row({ ns.CharLabel(mine[i]), bankToggle(mine[i]) }, mine[i + 1] and { ns.CharLabel(mine[i + 1]), bankToggle(mine[i + 1]) } or nil)
   end
   p:Row({ "Add a bank alt by name", W.EditBox(p.c, 220, function() return "" end, function(v)
-          S().bankAlts[ns.CharID(v)] = v ns.Print(v, "is now a bank alt.") end),
+          ns.SetBankAlt(v, true) ns.Print(v, "is now a bank alt.") end),
           (ns.isForever and "The character's name" or "Name or Name-Realm") .. ", then press Enter. Remove one with /loa bankalt remove <name>; list them with /loa bankalt." })
   local function reset(label, kind) return W.Button(p.c, 140, label, function() ns.Data.Reset(kind) end) end
   p:Section("Clear data")

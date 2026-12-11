@@ -155,7 +155,25 @@ ns:On("PLAYER_LOGIN", function()
   local full = GetUnitName and GetUnitName("player", true)
   if type(full) ~= "string" or ns.IsSecret(full) then full = nil else full = full:match("^([^%-]+)") end
   local name = (full and full:find(" ")) and full or first
-  ns.charKey = name .. "-" .. realm
+  -- Forever's GetRealmName is sometimes empty on one character (seen by
+  -- AltGlance). Characters on one server share the GUID's server number,
+  -- so borrow the realm name another of them was saved with.
+  local guid = UnitGUID and UnitGUID("player")
+  if ns.IsSecret(guid) or type(guid) ~= "string" then guid = nil end
+  local server = guid and guid:match("^Player%-(%d+)%-")
+  if realm == "" or realm == "?" then
+    realm = "?"
+    for _, c in pairs(ns.db.chars) do
+      if server and c.server == server and c.realm and c.realm ~= "" then realm = c.realm break end
+    end
+  end
+  -- Once a character has a key it keeps it (by GUID), whatever the realm
+  -- name says later.
+  ns.db.guidKeys = ns.db.guidKeys or {}
+  local known = guid and ns.db.guidKeys[guid]
+  if known and (not ns.db.chars[known] or known:match("^([^%-]+)") ~= name) then known = nil end
+  ns.charKey = known or (name .. "-" .. realm)
+  if guid then ns.db.guidKeys[guid] = ns.charKey end
   -- Before 0.7 the key was the first name only, so characters sharing a
   -- first name wrote into one entry. Keep it, marked as old shared data,
   -- so it can be viewed, moved into one character or deleted.
@@ -164,6 +182,8 @@ ns:On("PLAYER_LOGIN", function()
   ns.db.chars[ns.charKey] = ns.db.chars[ns.charKey] or { days = {} }
   ns.char = ns.db.chars[ns.charKey]
   ns.char.legacy = nil
+  ns.char.server = server or ns.char.server
+  if realm ~= "?" then ns.char.realm = realm end
   ns.char.class = select(2, UnitClass("player"))
   ns.char.fullName = full or first
   ns.char.level = UnitLevel("player")
@@ -186,37 +206,56 @@ function ns.CharID(name)
   if type(name) ~= "string" or name == "" then return end
   local n, realm = name:match("^([^%-]+)%-?(.*)$")
   if not n then return end
+  n = n:gsub("^%s+", ""):gsub("%s+$", "")
+  -- Forever has no realms (rulesets instead): the name alone.
+  if ns.isForever then return n:lower() end
   if realm == "" then realm = GetRealmName() end
   return n:lower() .. "-" .. norm(realm)
 end
+-- Split "name-realm" (from CharID or a key) into lower-case name and realm.
+local function split(id)
+  local n, r = id:match("^([^%-]+)%-?(.*)$")
+  return (n or id):lower(), norm(r)
+end
+local function firstOf(n) return n:match("^(%S+)") or n end
+-- Do two names point at the same character? A full "First Last" name must
+-- match fully; a first name alone (trade and some mail only give that)
+-- matches the first name. Realms only count outside Forever.
+local function sameChar(a, b)
+  local an, ar = split(a)
+  local bn, br = split(b)
+  if not ns.isForever and ar ~= "" and br ~= "" and ar ~= br then return false end
+  if an == bn then return true end
+  local aLast, bLast = an:find(" ") ~= nil, bn:find(" ") ~= nil
+  if aLast and bLast then return false end
+  return firstOf(an) == firstOf(bn)
+end
+ns.SameChar = sameChar
+
 function ns.IsBankAlt(name)
   local id = ns.CharID(name)
   if not id then return false end
-  if ns.db.settings.bankAlts[id] then return true end
-  -- first name only on either side (Forever's two-part names)
-  local fn, fr = id:match("^(%S+).-%-(.*)$")
   for key in pairs(ns.db.settings.bankAlts) do
-    local kn, kr = key:match("^(%S+).-%-(.*)$")
-    if kn and kn == fn and kr == fr then return true end
+    if sameChar(key, id) then return true end
   end
   return false
+end
+function ns.SetBankAlt(name, on)
+  local id = ns.CharID(name)
+  if not id then return end
+  local list = ns.db.settings.bankAlts
+  if on then list[id] = name return end
+  for key in pairs(list) do
+    local kn = split(key)
+    if kn == split(id) then list[key] = nil end
+  end
 end
 function ns.IsMyChar(name)
   if type(name) ~= "string" or name == "" or not ns.db then return false end
   if ns.IsBankAlt(name) then return true end
-  local n, realm = name:match("^([^%-]+)%-?(.*)$")
-  if realm == "" then realm = GetRealmName() end
-  n = n:lower()
-  -- Forever names can be "First Last"; some places (trade, mail) may give
-  -- only the first name. A full name must match fully, a first name
-  -- matches the first name of any of your characters.
-  local hasLast = n:find(" ") ~= nil
   for key, c in pairs(ns.db.chars) do
-    local kn, kr = key:match("^([^%-]+)%-(.*)$")
-    if kn and not c.legacy and key ~= ns.charKey and norm(kr) == norm(realm) then
-      kn = kn:lower()
-      if kn == n then return true end
-      if not hasLast and (kn:match("^(%S+)") or kn) == n then return true end
+    if not c.legacy and key ~= ns.charKey and sameChar(key, name:find("%-") and name or (name .. "-" .. ((not ns.isForever and GetRealmName()) or ""))) then
+      return true
     end
   end
   return false
