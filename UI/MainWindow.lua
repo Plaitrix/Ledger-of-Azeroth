@@ -335,15 +335,23 @@ builders.Sales = function()
   return out
 end
 
-builders.Farms = function()
-  local out = { header("Zones by gold per hour (gold + item value)") }
-  local list = ns.Segments.FarmList()
-  if #list == 0 then out[#out + 1] = row("|cff888888Spend a few minutes in a zone to see it here.|r", "") end
+local function farmRows(out, list)
   for i, f in ipairs(list) do
     local label = (i == 1 and f.qualifies and "|cffffd700★|r " or "") .. f.zone ..
       "  |cff777777" .. ns.FormatDuration(f.time) .. (f.qualifies and "" or ", too short") .. "|r"
     out[#out + 1] = row(label, ns.FormatMoney(f.gph) .. "/h")
   end
+end
+
+builders.Farms = function()
+  local out = { header("Zones by gold per hour |cff777777(" .. ns.CharLabel(ns.ViewKey()) .. ")|r") }
+  local mine = ns.Segments.FarmList(ns.ViewKey())
+  if #mine == 0 then out[#out + 1] = row("|cff888888Spend a few minutes in a zone to see it here.|r", "") end
+  farmRows(out, mine)
+  out[#out + 1] = header("All characters |cff777777(used for best farm)|r")
+  local all = ns.Segments.FarmList()
+  if #all == 0 then out[#out + 1] = row("|cff888888Nothing yet.|r", "") end
+  farmRows(out, all)
   return out
 end
 
@@ -664,7 +672,7 @@ local function render()
   for i = #data + 1, #rows do rows[i]:Hide() end
   list.child:SetHeight(math.max(#data * ROW_H, 1))
 
-  win.viewing:SetText(ns.IsViewingOther() and ("|cffffb030viewing " .. ns.CharLabel(ns.ViewKey()) .. "|r") or "")
+  if win.charPick and win.charPick.Refresh then win.charPick.Refresh() end
   -- Stat cards
   local S = ns.Session
   local today, week, month = ns.Ledger.Totals("day"), ns.Ledger.Totals("week"), ns.Ledger.Totals("month")
@@ -717,8 +725,6 @@ local function build()
   if ns.Prices.HasTSM() then prices[#prices + 1] = "TSM" end
   if ns.Prices.HasAuctionator() then prices[#prices + 1] = "Auctionator" end
   sub:SetText(#prices > 0 and ("prices: " .. table.concat(prices, ", ")) or "prices: vendor only")
-  win.viewing = UI.Text(win, "GameFontNormalSmall")
-  win.viewing:SetPoint("LEFT", sub, "RIGHT", 12, 0)
 
   local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
@@ -734,6 +740,20 @@ local function build()
     GameTooltip:Show()
   end)
   gear:SetScript("OnLeave", GameTooltip_Hide)
+
+  -- Which character's data the window shows.
+  win.charPick = UI.W.Dropdown(win, 210, ns.Data.Characters(), function() return ns.ViewKey() end, function(v)
+    ns.db.settings.viewChar = (v ~= ns.charKey) and v or nil
+    MW.Refresh()
+  end)
+  win.charPick:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+  win.charPick:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Character", 1, 0.82, 0)
+    GameTooltip:AddLine("Every tab shows this character's data. Account totals and best farm cover all characters.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  win.charPick:SetScript("OnLeave", GameTooltip_Hide)
 
   local line = UI.Line(win)
   line:SetPoint("TOPLEFT", 10, -40)

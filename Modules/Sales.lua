@@ -152,8 +152,9 @@ if BuybackItem then hooksecurefunc("BuybackItem", onBuyback) end
 -- Highest single sale, optionally only since time t.
 function Sales.Highest(kind, since)
   local best
+  local who = ns.ViewKey()
   for _, s in ipairs(ns.db.sales) do
-    if (not kind or s.kind == kind) and (not since or s.t >= since) then
+    if s.char == who and (not kind or s.kind == kind) and (not since or s.t >= since) then
       if not best or s.gross > best.gross then best = s end
     end
   end
@@ -163,8 +164,9 @@ end
 -- Totals per item name: { name, link, qty, gross, count } sorted by gross.
 function Sales.ByItem(since)
   local map = {}
+  local who = ns.ViewKey()
   for _, s in ipairs(ns.db.sales) do
-    if not since or s.t >= since then
+    if s.char == who and (not since or s.t >= since) then
       withLink(s)
       local r = map[s.name or "?"]
       if not r then r = { name = s.name or "?", link = s.link, qty = 0, gross = 0, count = 0 } map[r.name] = r end

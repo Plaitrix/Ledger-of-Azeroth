@@ -259,11 +259,12 @@ function C.VerdictText(e)
   return "Farm instead: crafting earns " .. ns.FormatMoney(e.gph, true) .. "/h, less than " .. ns.FormatMoney(e.bench, true) .. "/h (" .. e.benchFrom .. ")"
 end
 
--- Every recipe this character knows, with numbers, best first.
-function C.List()
-  local out = {}
+-- Every recipe a character knows (default: the one the window shows),
+-- with numbers, best first.
+function C.List(charKey)
+  local out, who = {}, charKey or ns.ViewKey()
   for id, r in pairs(db()) do
-    if r.known and r.known[ns.charKey] then
+    if r.known and r.known[who] then
       local e = C.Evaluate(id)
       if e then out[#out + 1] = e end
     end

@@ -83,14 +83,20 @@ StaticPopupDialogs["LEDGEROFAZEROTH_CONFIRM"] = {
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3, showAlert = true,
 }
 
+local function removeFor(list, k)
+  for i = #list, 1, -1 do if list[i].char == k then table.remove(list, i) end end
+end
+
 local RESETS = {
   ledger = { "Clear %s's gold ledger (all days, weeks and months)?", function()
     local c = ns.ViewChar() if c then wipe(c.days) end end },
-  farms = { "Clear all farm zones and best farm?", function() wipe(ns.db.farms) end },
-  runs = { "Clear all dungeon, raid and PvP runs?", function() wipe(ns.db.runs) end },
-  sales = { "Clear all auction and vendor sales?", function() wipe(ns.db.sales) end },
-  pvp = { "Clear all PvP matches?", function() wipe(ns.db.pvp) end },
-  crafting = { "Forget all recipes and craft timings? Open a profession window to load them again.", function() wipe(ns.db.crafting) end },
+  farms = { "Clear all farm zones and best farm (all characters)?", function() wipe(ns.db.farms) end },
+  runs = { "Clear %s's dungeon, raid and PvP runs?", function() removeFor(ns.db.runs, ns.ViewKey()) end },
+  sales = { "Clear %s's auction and vendor sales?", function() removeFor(ns.db.sales, ns.ViewKey()) end },
+  pvp = { "Clear %s's PvP matches?", function() removeFor(ns.db.pvp, ns.ViewKey()) end },
+  crafting = { "Forget %s's recipes? Open a profession window on that character to load them again.", function()
+    local k = ns.ViewKey()
+    for _, r in pairs(ns.db.crafting) do if r.known then r.known[k] = nil end end end },
   nodes = { "Forget the node spots you gathered yourself? Known spawn points stay.", function()
     wipe(ns.db.nodes) if ns.Gathering.ClearMapCache then ns.Gathering.ClearMapCache() end if ns.Pins then ns.Pins.Refresh() end end },
   skinning = { "Clear skinning records?", function() wipe(ns.db.skinning) end },
@@ -98,9 +104,11 @@ local RESETS = {
     local k = ns.ViewKey()
     if k == ns.charKey then wipe(ns.char.days) ns.char.statDays = nil ns.char.wowStats = nil
     else ns.db.chars[k] = nil ns.db.settings.viewChar = nil end
-    for i = #ns.db.runs, 1, -1 do if ns.db.runs[i].char == k then table.remove(ns.db.runs, i) end end
-    for i = #ns.db.sales, 1, -1 do if ns.db.sales[i].char == k then table.remove(ns.db.sales, i) end end
-    for i = #ns.db.pvp, 1, -1 do if ns.db.pvp[i].char == k then table.remove(ns.db.pvp, i) end end
+    removeFor(ns.db.runs, k) removeFor(ns.db.sales, k) removeFor(ns.db.pvp, k) removeFor(ns.db.sessions, k)
+    for _, r in pairs(ns.db.crafting) do if r.known then r.known[k] = nil end end
+  end },
+  merge = { "Move the gold ledger, sales, runs, PvP matches and sessions of %s into the character you are playing now? The old entry is deleted afterwards.", function()
+    Data.Merge(ns.ViewKey(), ns.charKey)
   end },
   all = { "Reset EVERYTHING in Ledger of Azeroth (all characters, settings and data) and reload the UI?", function()
     LedgerOfAzerothDB = nil
@@ -109,10 +117,35 @@ local RESETS = {
   end },
 }
 
+-- Move one character entry into another (for the old shared entries from
+-- before 0.7). Ledger days are added up; records are re-tagged.
+function Data.Merge(from, into)
+  local src, dst = ns.db.chars[from], ns.db.chars[into]
+  if not (src and dst) or from == into then return end
+  for day, d in pairs(src.days or {}) do
+    local t = dst.days[day] or {}
+    dst.days[day] = t
+    for _, side in ipairs({ "inc", "exp", "notes" }) do
+      if d[side] then
+        t[side] = t[side] or {}
+        for cat, v in pairs(d[side]) do
+          if type(v) == "number" then t[side][cat] = (t[side][cat] or 0) + v end
+        end
+      end
+    end
+  end
+  for _, list in ipairs({ ns.db.runs, ns.db.sales, ns.db.pvp, ns.db.sessions }) do
+    for _, r in ipairs(list) do if r.char == from then r.char = into end end
+  end
+  for _, r in pairs(ns.db.crafting) do if r.known then r.known[from] = nil end end
+  ns.db.chars[from] = nil
+  if ns.db.settings.viewChar == from then ns.db.settings.viewChar = nil end
+end
+
 function Data.Reset(kind)
   local r = RESETS[kind]
   if not r then return end
-  local text = r[1]:format(ns.ViewKey())
+  local text = r[1]:format(ns.CharLabel(ns.ViewKey()))
   StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", text, nil, function()
     r[2]()
     ns.Print("Done.")

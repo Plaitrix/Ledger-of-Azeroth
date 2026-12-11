@@ -147,14 +147,25 @@ ns:On("ADDON_LOADED", function(_, name)
 end)
 
 ns:On("PLAYER_LOGIN", function()
-  ns.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+  local realm = GetRealmName() or "?"
+  local first = UnitName("player") or "?"
+  -- Forever: UnitName gives the first name, GetUnitName(..., true) the full
+  -- "First Last" name. Two of your characters can share a first name
+  -- ("Juns Thewise" and "Juns Bank"), so the key uses the full name there.
+  local full = GetUnitName and GetUnitName("player", true)
+  if type(full) ~= "string" or ns.IsSecret(full) then full = nil else full = full:match("^([^%-]+)") end
+  local name = (full and full:find(" ")) and full or first
+  ns.charKey = name .. "-" .. realm
+  -- Before 0.7 the key was the first name only, so characters sharing a
+  -- first name wrote into one entry. Keep it, marked as old shared data,
+  -- so it can be viewed, moved into one character or deleted.
+  local old = first .. "-" .. realm
+  if old ~= ns.charKey and ns.db.chars[old] then ns.db.chars[old].legacy = true end
   ns.db.chars[ns.charKey] = ns.db.chars[ns.charKey] or { days = {} }
   ns.char = ns.db.chars[ns.charKey]
+  ns.char.legacy = nil
   ns.char.class = select(2, UnitClass("player"))
-  -- Forever: UnitName gives the first name, GetUnitName(..., true) the full
-  -- "First Last" name. Kept for display only; keys stay Name-Realm.
-  local full = GetUnitName and GetUnitName("player", true)
-  if type(full) == "string" and not ns.IsSecret(full) then ns.char.fullName = full:match("^([^%-]+)") end
+  ns.char.fullName = full or first
   ns.char.level = UnitLevel("player")
   ns:Fire("READY")
 end)
@@ -195,13 +206,18 @@ function ns.IsMyChar(name)
   if ns.IsBankAlt(name) then return true end
   local n, realm = name:match("^([^%-]+)%-?(.*)$")
   if realm == "" then realm = GetRealmName() end
-  for key in pairs(ns.db.chars) do
+  n = n:lower()
+  -- Forever names can be "First Last"; some places (trade, mail) may give
+  -- only the first name. A full name must match fully, a first name
+  -- matches the first name of any of your characters.
+  local hasLast = n:find(" ") ~= nil
+  for key, c in pairs(ns.db.chars) do
     local kn, kr = key:match("^([^%-]+)%-(.*)$")
-    -- Forever names can have a first and a last name ("Juns Thewise"); some
-    -- places show only the first, so compare the first names too.
-    local first = function(x) return (x:match("^(%S+)") or x):lower() end
-    if kn and norm(kr) == norm(realm) and key ~= ns.charKey
-      and (kn:lower() == n:lower() or first(kn) == first(n)) then return true end
+    if kn and not c.legacy and key ~= ns.charKey and norm(kr) == norm(realm) then
+      kn = kn:lower()
+      if kn == n then return true end
+      if not hasLast and (kn:match("^(%S+)") or kn) == n then return true end
+    end
   end
   return false
 end
@@ -211,7 +227,8 @@ end
 function ns.CharLabel(key)
   local c = ns.db.chars[key]
   local name, realm = key:match("^([^%-]+)%-(.*)$")
-  name = (c and c.fullName) or name or key
+  name = (c and not c.legacy and c.fullName) or name or key
+  if c and c.legacy then name = name .. " (old shared data)" end
   if ns.isForever or not realm then return name end
   return name .. " (" .. realm .. ")"
 end

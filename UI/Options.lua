@@ -229,7 +229,13 @@ local function buildPages(parent)
   p:Section("Show data for")
   p:Row({ "Character", W.Dropdown(p.c, 260, ns.Data.Characters(), function() return ns.ViewKey() end,
           function(v) S().viewChar = (v ~= ns.charKey) and v or nil if ns.MainWindow then ns.MainWindow.Refresh() end end),
-          "The ledger window shows this character's profit, stats, runs and PvP. Crafting and sessions are always yours." })
+          "The ledger window shows this character's data on every tab. You can also pick it in the window's title bar." })
+  p:Row({ "Old shared data (from before 0.7)", W.Button(p.c, 220, "Move into this character", function()
+            local c = ns.ViewChar()
+            if ns.IsViewingOther() and c and c.legacy then ns.Data.Reset("merge")
+            else ns.Print("Pick an entry marked \"old shared data\" under Character first, while logged in on the character that should get it.") end
+          end),
+          "Before 0.7, characters with the same first name shared one entry. Pick it above, then move its gold ledger, sales, runs and sessions into the character you are playing, or delete it with Delete character." })
   p:Section("Bank alts")
   p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
   local function bankToggle(key)

@@ -62,7 +62,7 @@ ns:On("PLAYERBANKSLOTS_CHANGED", function() C_Timer.After(0.5, scanBank) end)
 function Wl.Characters()
   local out = {}
   for key, c in pairs(ns.db.chars) do
-    if c.gold then
+    if c.gold and not c.legacy then
       local bags, bank = c.bagValue or 0, c.bankValue or 0
       out[#out + 1] = { key = key, gold = c.gold, bags = bags, bank = bank, total = c.gold + bags + bank, bankScanned = c.bankScanned }
     end

@@ -52,6 +52,11 @@ local function closeSegment()
     f.value = f.value + value
     f.xp = f.xp + s.xp
     f.visits = f.visits + 1
+    -- Per character too, so each character can see its own farms.
+    f.byChar = f.byChar or {}
+    local bc = f.byChar[ns.charKey] or { time = 0, coin = 0, value = 0, visits = 0 }
+    f.byChar[ns.charKey] = bc
+    bc.time, bc.coin, bc.value, bc.visits = bc.time + dur, bc.coin + s.coin, bc.value + value, bc.visits + 1
     for id, it in pairs(s.items) do
       local t = f.items[id]
       if t then t.qty = t.qty + it.qty else f.items[id] = { link = it.link, qty = it.qty } end
@@ -163,12 +168,13 @@ function Seg.IsCity(zone)
 end
 
 -- Farms ranked by total value per hour (looted gold + item value).
--- Capital cities are left out.
-function Seg.FarmList()
+-- Capital cities are left out. With charKey: only that character's time.
+function Seg.FarmList(charKey)
   local list = {}
   local minTime = (ns.db.settings.minFarmMinutes or 10) * 60
   for zone, f in pairs(ns.db.farms) do
-    if not Seg.IsCity(zone) then list[#list + 1] = {
+    if charKey then f = f.byChar and f.byChar[charKey] end
+    if f and not Seg.IsCity(zone) then list[#list + 1] = {
       zone = zone, time = f.time, coin = f.coin, value = f.value, visits = f.visits,
       gph = ns.PerHour(f.coin + f.value, f.time), qualifies = f.time >= minTime,
     } end
