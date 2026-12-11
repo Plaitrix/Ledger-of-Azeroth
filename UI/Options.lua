@@ -152,8 +152,6 @@ local function buildPages(parent)
           function(v) S().minimapButton = v ns.MinimapButton.Update() end) })
   p:Row({ "XP on the HUD bar", W.Toggle(p.c, function() return S().hudXP ~= false end, function(v) S().hudXP = v end),
           "XP per hour and time to the next level. Hidden at max level." })
-  p:Row({ "Options window scale", W.Slider(p.c, 70, 130, 5, function() return math.floor((S().optionsScale or 1) * 100 + 0.5) end,
-          function(v) S().optionsScale = v / 100 win:SetScale(v / 100) end, function(v) return v .. "%" end) })
   p:Section("Session")
   p:Row({ "Start a new session", W.Button(p.c, 150, "New session", function() ns.Session.Reset() ns.Print("New session started.") end),
           "Clears loot, gold per hour and XP for the session. Your daily, weekly and monthly totals are kept." },
@@ -503,6 +501,59 @@ local function build()
   reload:SetPoint("BOTTOMLEFT", SIDEBAR + 24, 14)
   local done = W.Button(win, 160, "Close", function() win:Hide() end, true)
   done:SetPoint("BOTTOMRIGHT", -24, 14)
+
+  -- Drag the corner to resize (the whole window scales, 60% to 150%).
+  -- Right-click the corner for the default size.
+  local grip = CreateFrame("Button", nil, win)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -2, 2)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  local function applyScale(scale, left, top)
+    local parentScale = UIParent:GetEffectiveScale()
+    win:SetScale(scale)
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / (parentScale * scale), top / (parentScale * scale))
+  end
+  local function savePos()
+    local point, _, rel, x, y = win:GetPoint()
+    ns.db.optPos = { point, rel, x, y }
+  end
+  grip:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" then return end
+    -- The top-left corner stays where it is, in screen pixels.
+    local eff = win:GetEffectiveScale()
+    local left, top = win:GetLeft() * eff, win:GetTop() * eff
+    local parentScale = UIParent:GetEffectiveScale()
+    self:SetScript("OnUpdate", function()
+      local cx, cy = GetCursorPosition()
+      local byWidth = (cx - left) / (WIDTH * parentScale)
+      local byHeight = (top - cy) / (HEIGHT * parentScale)
+      local scale = math.max(0.6, math.min(1.5, math.max(byWidth, byHeight)))
+      S().optionsScale = scale
+      applyScale(scale, left, top)
+    end)
+  end)
+  grip:SetScript("OnMouseUp", function(self)
+    self:SetScript("OnUpdate", nil)
+    savePos()
+  end)
+  grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:AddLine("Drag to resize", 1, 0.82, 0)
+    GameTooltip:AddLine("Right-click for the default size", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  grip:SetScript("OnLeave", GameTooltip_Hide)
+  grip:RegisterForClicks("RightButtonUp")
+  grip:SetScript("OnClick", function()
+    local eff = win:GetEffectiveScale()
+    local left, top = win:GetLeft() * eff, win:GetTop() * eff
+    S().optionsScale = 1
+    applyScale(1, left, top)
+    savePos()
+  end)
 
   buildPages(win)
   win:SetScript("OnShow", function() selectPage(current or "general") end)
