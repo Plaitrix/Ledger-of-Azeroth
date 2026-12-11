@@ -395,18 +395,4 @@ local function addTooltip(tt, itemID)
   end
 end
 
-ns:Listen("READY", function()
-  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
-      local id = data and data.id
-      if ns.IsSecret(id) then return end
-      addTooltip(tt, id)
-    end)
-  elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
-      local _, link = tt:GetItem()
-      addTooltip(tt, ns.ItemIDFromLink(link))
-    end)
-  end
-end)
+ns.OnItemTooltip(function(tt, id) addTooltip(tt, id) end)

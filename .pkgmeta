@@ -1,0 +1,9 @@
+package-as: LedgerOfAzeroth
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - CURSEFORGE.md
+  - PLAN.md
+  - README.md
+  - .gitignore

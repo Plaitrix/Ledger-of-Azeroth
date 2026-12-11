@@ -42,11 +42,11 @@ if TakeInboxMoney and GetInboxHeaderInfo then
     local sender = select(3, GetInboxHeaderInfo(index))
     if ns.IsMyChar(ns.Safe(sender)) then L.ExpectGain("transfer", 5) end
   end
-  hooksecurefunc("TakeInboxMoney", fromAlt)
-  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", fromAlt) end
+  ns.Hook("TakeInboxMoney", fromAlt)
+  if AutoLootMailItem then ns.Hook("AutoLootMailItem", fromAlt) end
 end
 if SendMail then
-  hooksecurefunc("SendMail", function(recipient)
+  ns.Hook("SendMail", function(recipient)
     -- Gold to your own character is a transfer; postage alone is not.
     local ok, money = pcall(GetSendMailMoney or function() return 0 end)
     if ok and (ns.Safe(money) or 0) > 0 and ns.IsMyChar(ns.Safe(recipient)) then L.ExpectLoss("transfer", 5) end
@@ -54,13 +54,13 @@ if SendMail then
 end
 
 if RepairAllItems then
-  hooksecurefunc("RepairAllItems", function() repairing = true C_Timer.After(1, function() repairing = false end) end)
+  ns.Hook("RepairAllItems", function() repairing = true C_Timer.After(1, function() repairing = false end) end)
 end
 
 -- Auction house spending: posting costs a deposit, buying costs the price.
 if C_AuctionHouse then
   local function hook(name, cat)
-    if C_AuctionHouse[name] then hooksecurefunc(C_AuctionHouse, name, function() L.ExpectLoss(cat, 5) end) end
+    if C_AuctionHouse[name] then ns.Hook(C_AuctionHouse, name, function() L.ExpectLoss(cat, 5) end) end
   end
   hook("PostItem", "ahdeposit")
   hook("PostCommodity", "ahdeposit")

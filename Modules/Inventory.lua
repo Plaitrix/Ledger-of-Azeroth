@@ -256,6 +256,27 @@ function Inv.DaysText(expires)
   return col .. math.floor(d) .. " days|r"
 end
 
+-- Item tooltips: which of your characters have this item.
+ns.OnItemTooltip(function(tt, id)
+    if ns.db.settings.altTooltip == false then return end
+    local who = Inv.WhoHas(id)
+    local others = false
+    for _, e in ipairs(who) do if e.key ~= ns.charKey or e.bank > 0 then others = true break end end
+    if not others then return end
+    local total = 0
+    tt:AddLine(" ")
+    for i, e in ipairs(who) do
+      total = total + e.n
+      if i <= 8 then
+        local where = e.bank == 0 and "bags" or e.bags == 0 and "bank" or (e.bags .. " bags, " .. e.bank .. " bank")
+        tt:AddDoubleLine((i == 1 and "|cffe8b860Ledger:|r " or "  ") .. ns.CharLabel(e.key) .. (e.key == ns.charKey and " |cff777777(you)|r" or ""),
+          e.n .. " |cff777777(" .. where .. ")|r", 0.44, 0.66, 0.86, 1, 1, 1)
+      end
+    end
+    if #who > 1 then tt:AddDoubleLine("  Total", total, 0.8, 0.8, 0.8, 1, 1, 1) end
+    if tt.Show then tt:Show() end
+end)
+
 ns:Listen("READY", function()
   C_Timer.After(8, function()
     local s = ns.db.settings

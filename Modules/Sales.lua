@@ -58,8 +58,8 @@ if C_AuctionHouse then
       if ok then Sales.Learn(link) end
     end
   end
-  if C_AuctionHouse.PostItem then hooksecurefunc(C_AuctionHouse, "PostItem", fromLocation) end
-  if C_AuctionHouse.PostCommodity then hooksecurefunc(C_AuctionHouse, "PostCommodity", fromLocation) end
+  if C_AuctionHouse.PostItem then ns.Hook(C_AuctionHouse, "PostItem", fromLocation) end
+  if C_AuctionHouse.PostCommodity then ns.Hook(C_AuctionHouse, "PostCommodity", fromLocation) end
 end
 ns:On("OWNED_AUCTIONS_UPDATED", function()
   if not (C_AuctionHouse and C_AuctionHouse.GetOwnedAuctions) then return end
@@ -103,8 +103,8 @@ local function onTakeMail(index)
   })
 end
 
-if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", onTakeMail) end
-if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", onTakeMail) end
+if TakeInboxMoney then ns.Hook("TakeInboxMoney", onTakeMail) end
+if AutoLootMailItem then ns.Hook("AutoLootMailItem", onTakeMail) end
 
 -- Vendor sales: an item used from the bags while a merchant is open is sold.
 -- (GUESS: the bag slot still holds the item right after the call, since the
@@ -128,7 +128,7 @@ local function onUseItem(bag, slot)
   })
 end
 if C_Container and C_Container.UseContainerItem then
-  hooksecurefunc(C_Container, "UseContainerItem", onUseItem)
+  ns.Hook(C_Container, "UseContainerItem", onUseItem)
 end
 
 -- Buying an item back from the vendor undoes its sale.
@@ -147,7 +147,7 @@ local function onBuyback(index)
     end
   end
 end
-if BuybackItem then hooksecurefunc("BuybackItem", onBuyback) end
+if BuybackItem then ns.Hook("BuybackItem", onBuyback) end
 
 -- Highest single sale, optionally only since time t.
 function Sales.Highest(kind, since)

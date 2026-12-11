@@ -46,6 +46,51 @@ function ns.LogError(err, where)
   passing = false
 end
 
+-- Wraps a function so an error in it is logged and cannot stop anything
+-- else: used for hooks on game functions and for tooltip lines.
+function ns.Guard(fn, where)
+  return function(...)
+    local ok, err = pcall(fn, ...)
+    if not ok then ns.LogError(err, where or "hook") end
+  end
+end
+function ns.Hook(a, b, c)
+  if type(a) == "table" then hooksecurefunc(a, b, ns.Guard(c, b)) else hooksecurefunc(a, ns.Guard(b, a)) end
+end
+
+-- Lines on item tooltips: fn(tooltip, itemID, link). One hook for the whole
+-- addon, each feature guarded on its own.
+local tipFns, tipHooked = {}, false
+local function runTips(tt, id, link)
+  if not ns.db then return end
+  for i = 1, #tipFns do tipFns[i](tt, id, link) end
+end
+function ns.OnItemTooltip(fn)
+  tipFns[#tipFns + 1] = ns.Guard(fn, "tooltip")
+  if tipHooked then return end
+  tipHooked = true
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+      local id = data and data.id
+      if not id or ns.IsSecret(id) then return end
+      local link
+      if tt.GetItem then
+        local ok, _, l = pcall(tt.GetItem, tt)
+        if ok and type(l) == "string" and not ns.IsSecret(l) then link = l end
+      end
+      runTips(tt, id, link)
+    end)
+  elseif GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
+      local ok, _, link = pcall(tt.GetItem, tt)
+      if not ok or type(link) ~= "string" then return end
+      local id = tonumber(link:match("item:(%d+)"))
+      if id then runTips(tt, id, link) end
+    end)
+  end
+end
+
 -- Also catch errors that happen outside our handlers (e.g. a file that fails
 -- to load, or a frame script): any Lua error or warning that names our folder.
 local function ours(msg) return type(msg) == "string" and msg:find("LedgerOfAzeroth", 1, true) end

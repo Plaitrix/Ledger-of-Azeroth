@@ -68,23 +68,4 @@ local function add(tt, link)
   if tt.Show then tt:Show() end
 end
 
-ns:Listen("READY", function()
-  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
-      local id = data and data.id
-      if ns.IsSecret(id) or not id then return end
-      local link
-      if tt.GetItem then
-        local ok, _, l = pcall(tt.GetItem, tt)
-        if ok and type(l) == "string" and not ns.IsSecret(l) then link = l end
-      end
-      add(tt, link or ns.Prices.LinkFor(id))
-    end)
-  elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
-      local _, link = tt:GetItem()
-      add(tt, link)
-    end)
-  end
-end)
+ns.OnItemTooltip(function(tt, id, link) add(tt, link or ns.Prices.LinkFor(id)) end)

@@ -44,6 +44,14 @@ local function snapshot()
   local day = ns.DayKey()
   c.goldDays[day] = gold
   c.worthDays[day] = gold + (c.bagValue or 0) + (c.bankValue or 0)
+  -- Keep about 13 months of daily values (the chart shows 30 days).
+  if c.daysPruned ~= day then
+    c.daysPruned = day
+    local cutoff = date("%Y-%m-%d", time() - 400 * 86400)
+    for _, t in ipairs({ c.goldDays, c.worthDays }) do
+      for key in pairs(t) do if type(key) == "string" and key < cutoff then t[key] = nil end end
+    end
+  end
   c.lastSeen = time()
 end
 

@@ -270,6 +270,8 @@ local function buildPages(parent)
           "At login, one chat line for each of your other characters whose mail expires within 3 days. The Wealth tab lists all waiting mail." },
         { "Say which cooldowns are ready", W.Toggle(p.c, function() return S().cooldownChat ~= false end, function(v) S().cooldownChat = v end),
           "At login, one chat line with the transmutes and other profession cooldowns that are ready on any character. The Crafting tab lists them all." })
+  p:Row({ "Alt item counts on tooltips", W.Toggle(p.c, function() return S().altTooltip ~= false end, function(v) S().altTooltip = v end),
+          "Item tooltips list which of your characters have the item, in bags or bank." })
   p:Section("Bank alts")
   p:Text("Gold you mail or trade to and from your own characters is a transfer, not profit. Mark your bank alts here, including ones on another account or that never run this addon.")
   local function bankToggle(key)

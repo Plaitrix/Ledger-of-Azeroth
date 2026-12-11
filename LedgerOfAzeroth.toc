@@ -1,8 +1,10 @@
 ## Interface: 16001, 120107
 ## Title: Ledger of Azeroth
-## Notes: Tracks gold, loot, XP, farms, runs and gathering, with TSM / Auctionator prices.
+## Notes: All-in-one tracker and gold-making companion: gold, loot, sales, farms, crafting, alts, node pins and farming routes. /loa
+## Category: Auction House & Vendors
+## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 0.11.0
+## Version: 0.12.0
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md

@@ -21,7 +21,7 @@
 ## Alts
 
 - **Send to alts:** a panel at the mailbox sends materials to the characters you choose. Ore to your miner, cloth to your tailor, recipes to the character with that profession (skipping ones they already know). Optional: send spare gold to a bank character, send automatically, and a never-send list per character.
-- **Item search:** find an item across every character's bags and bank.
+- **Item search:** find an item across every character's bags and bank, and see alt counts on item tooltips.
 - **Wanted list:** ask for an item on one character, and your other characters offer to mail it.
 - **Mail watch:** see mail waiting on each character and get a warning before it expires.
 - **Professions:** see which character has which profession and who can craft what.
@@ -46,6 +46,7 @@
 - **Subject to change:** everything in the addon may change based on testing and player feedback.
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
 - **Using another addon alongside this one?** Tell us which addons you would like Ledger of Azeroth to work with. It is not a promise, but requests show what players use and what to support first.
+- **Language:** English first. Other languages will come later, based on requests.
 - Planned next: gold goals, flip tracking, CSV export and Retail support.
 
 ## Credits
