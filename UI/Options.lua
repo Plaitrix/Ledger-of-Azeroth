@@ -301,6 +301,33 @@ local function buildPages(parent)
     p:Row({ k.label, W.Dropdown(p.c, 260, recips, function() return S().mailRules[k.key] or "" end,
       function(v) S().mailRules[k.key] = (v ~= "") and v or nil if ns.MailPanel then ns.MailPanel.Refresh() end end) })
   end
+  p:Section("Never send from this character")
+  p:Text("Items on this list stay on the character you are playing, whatever the rules say. Each character has its own list. You can also click an item in the Send to alts panel.")
+  local neverList = CreateFrame("Frame", nil, p.c)
+  neverList:SetSize(360, 30)
+  local nfs = W.Text(neverList, 11, 0.85, 0.85, 0.88, "RIGHT")
+  nfs:SetAllPoints()
+  nfs:SetWordWrap(true)
+  if nfs.SetMaxLines then nfs:SetMaxLines(2) end
+  neverList.Refresh = function()
+    local t = {}
+    for id in pairs(S().mailNever[ns.charKey] or {}) do
+      local name = ns.GetItemInfo(id)
+      t[#t + 1] = name or ("item " .. id)
+    end
+    table.sort(t)
+    nfs:SetText(#t > 0 and table.concat(t, ", ") or "|cff777777empty|r")
+  end
+  p:Row({ "Add an item (ID, link or name)", W.EditBox(p.c, 220, function() return "" end, function(v)
+            local id = Mailer.ItemFromText(v)
+            if not id then ns.Print("Item not found. Use its ID or a name the addon has seen.") return end
+            Mailer.SetNever(id, true)
+            ns.Print((ns.GetItemInfo(id) or ("item " .. id)) .. " is never sent from this character.")
+            neverList.Refresh()
+          end), "Type it and press Enter." })
+  p:Row({ "On the list", neverList })
+  p:Row({ "Empty this character's list", W.Button(p.c, 220, "Clear the list", function()
+            S().mailNever[ns.charKey] = nil neverList.Refresh() if ns.MailPanel then ns.MailPanel.Refresh() end end) })
   p:Section("Single items")
   p:Row({ "Items with their own target", W.Button(p.c, 220, "Clear item rules", function()
             wipe(S().mailItems) ns.Print("Item rules cleared.") if ns.MailPanel then ns.MailPanel.Refresh() end end),

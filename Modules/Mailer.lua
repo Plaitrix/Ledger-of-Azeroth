@@ -64,6 +64,7 @@ function M.Settings()
   local s = S()
   s.mailRules = s.mailRules or {}  -- [kind] = recipient
   s.mailItems = s.mailItems or {}  -- [itemID] = recipient, or false = never send
+  s.mailNever = s.mailNever or {}  -- [charKey] = { [itemID] = true }: never send from that character
   if s.mailKeepOwn == nil then s.mailKeepOwn = true end
   -- Off by default: send automatically when the Send Mail tab opens, and
   -- send gold above goldKeep (gold) to goldTo unless it holds goldCap.
@@ -154,8 +155,10 @@ end
 -- Who should get this item, and why: recipient, kind key (or "item").
 function M.TargetFor(id, classID, subID, quality, name)
   local s = M.Settings()
+  local never = s.mailNever[ns.charKey]
+  if never and never[id] then return nil, "never" end
   local rule = s.mailItems[id]
-  if rule == false then return nil, "item" end
+  if rule == false then return nil, "neverall" end
   if rule then return rule, "item" end
   for _, k in ipairs(M.KINDS) do
     if k.match(classID, subID, quality, id, name) then return s.mailRules[k.key], k.key end
@@ -182,7 +185,11 @@ function M.Plan()
         if ok then
           local to, why = M.TargetFor(id, classID, subID, info.quality, name)
           local count = info.stackCount or 1
-          if not to and why and why ~= "item" then
+          if why == "never" or why == "neverall" then
+            kept[id] = kept[id] or { link = link, qty = 0, why = why == "never" and "on this character's never-send list"
+              or "never sent from any character" }
+            kept[id].qty = kept[id].qty + count
+          elseif not to and why and why ~= "item" then
             local u = plan.__none or { stacks = {}, items = {} }
             plan.__none = u
             local it = u.items[id] or { link = link, qty = 0, kind = why }
@@ -239,6 +246,28 @@ function M.GoldPlan()
 end
 -- The character logged in: its real gold is known again.
 ns:Listen("READY", function() if ns.char then ns.char.goldIncoming = nil end end)
+
+-- Never-send list of this character: add or remove an item, and read it.
+function M.SetNever(id, on, charKey)
+  local s = M.Settings()
+  local k = charKey or ns.charKey
+  s.mailNever[k] = s.mailNever[k] or {}
+  s.mailNever[k][id] = on and true or nil
+  ns:Fire("MAILER_UPDATE")
+end
+function M.IsNever(id) local n = M.Settings().mailNever[ns.charKey] return n and n[id] or false end
+-- "12345", an item link, or a name the addon has seen -> itemID.
+function M.ItemFromText(text)
+  if type(text) ~= "string" then return end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local id = tonumber(text) or tonumber(text:match("item:(%d+)"))
+  if id then return id end
+  if ns.db.itemNames and ns.db.itemNames[text] then return ns.db.itemNames[text] end
+  if C_Item and C_Item.GetItemInfoInstant then
+    local ok, found = pcall(C_Item.GetItemInfoInstant, text)
+    if ok and type(found) == "number" then return found end
+  end
+end
 
 function M.MailCount(plan)
   local n = 0

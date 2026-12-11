@@ -30,7 +30,9 @@ local function openMenu(anchor, itemID, link)
   for _, r in ipairs(menu.rows) do r:Hide() end
   local opts = { { "__title" } }
   for _, r in ipairs(M.Recipients()) do if M.Reachable(r[1]) then opts[#opts + 1] = { r[1], "Send to " .. r[2] } end end
-  opts[#opts + 1] = { false, "|cffff8080Never send this item|r" }
+  opts[#opts + 1] = M.IsNever(itemID) and { "__unnever", "|cff80ff80Allow sending it from this character again|r" }
+    or { "__never", "|cffff8080Never send from this character|r" }
+  opts[#opts + 1] = { false, "|cffff8080Never send from any character|r" }
   if S().mailItems[itemID] ~= nil then opts[#opts + 1] = { "__clear", "|cffaaaaaaUse the rule for its kind|r" } end
   for i, o in ipairs(opts) do
     local b = menu.rows[i]
@@ -51,7 +53,10 @@ local function openMenu(anchor, itemID, link)
     b.text:SetText(o[1] == "__title" and ((link or "Item") .. "|cffaaaaaa goes to...|r") or o[2])
     b:SetScript("OnClick", function(self)
       if self.value == "__title" then return end
-      if self.value == "__clear" then S().mailItems[itemID] = nil else S().mailItems[itemID] = self.value end
+      if self.value == "__clear" then S().mailItems[itemID] = nil
+      elseif self.value == "__never" then M.SetNever(itemID, true)
+      elseif self.value == "__unnever" then M.SetNever(itemID, false)
+      else S().mailItems[itemID] = self.value end
       closeMenu()
       MP.Refresh()
     end)
@@ -248,8 +253,8 @@ function MP.Refresh()
   if next(kept) then
     local h = text(11, 0.7, 0.7, 0.7)
     h:SetPoint("TOPLEFT", PAD, y)
-    h:SetText("Kept |cff777777(this character's recipes use them)|r")
-    y = grid(kept, y - 18, true, function() return "Kept: this character's recipes use it. Click to send it anyway." end) - 8
+    h:SetText("Kept |cff777777(click to change)|r")
+    y = grid(kept, y - 18, true, function(_, it) return "Kept: " .. (it.why or "kept") .. "." end) - 8
   end
   panel.content:SetHeight(-y)
   local n = M.MailCount(plan)
