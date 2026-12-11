@@ -69,6 +69,10 @@ function Page:Row(left, right)
         ctl:SetParent(row)
         ctl:ClearAllPoints()
         ctl:SetPoint("RIGHT", row, "LEFT", x0 + half - 18, 0)
+        -- Keep the label left of its control: wrap to two lines if needed.
+        label:SetPoint("RIGHT", ctl, "LEFT", -12, 0)
+        label:SetWordWrap(true)
+        if label.SetMaxLines then label:SetMaxLines(2) end
         if ctl.Refresh then table.insert(self.widgets, ctl) end
       end
       if cell[3] then
@@ -243,13 +247,13 @@ local function buildPages(parent)
   p:Row({ "Add a bank alt by name", W.EditBox(p.c, 220, function() return "" end, function(v)
           S().bankAlts[ns.CharID(v)] = v ns.Print(v, "is now a bank alt.") end),
           (ns.isForever and "The character's name" or "Name or Name-Realm") .. ", then press Enter. Remove one with /loa bankalt remove <name>; list them with /loa bankalt." })
-  local function reset(label, kind) return W.Button(p.c, 170, label, function() ns.Data.Reset(kind) end) end
+  local function reset(label, kind) return W.Button(p.c, 140, label, function() ns.Data.Reset(kind) end) end
   p:Section("Clear data")
-  p:Row({ "Gold ledger of this character", reset("Clear ledger", "ledger") }, { "Current session", W.Button(p.c, 170, "New session", function() ns.Session.Reset() ns.Print("New session started.") end) })
+  p:Row({ "Gold ledger (this character)", reset("Clear ledger", "ledger") }, { "Current session", W.Button(p.c, 140, "New session", function() ns.Session.Reset() ns.Print("New session started.") end) })
   p:Row({ "Farm zones", reset("Clear farms", "farms") }, { "Runs", reset("Clear runs", "runs") })
   p:Row({ "Sales", reset("Clear sales", "sales") }, { "PvP matches", reset("Clear PvP", "pvp") })
-  p:Row({ "Recipes and craft times", reset("Clear crafting", "crafting") }, { "Your gathered node spots", reset("Clear nodes", "nodes") })
-  p:Row({ "Skinning records", reset("Clear skinning", "skinning") }, { "Everything about this character", reset("Delete character", "char") })
+  p:Row({ "Recipes and craft times", reset("Clear crafting", "crafting") }, { "Your gathered nodes", reset("Clear nodes", "nodes") })
+  p:Row({ "Skinning records", reset("Clear skinning", "skinning") }, { "All data of this character", reset("Delete character", "char") })
   p:Section("Everything")
   p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
           "Starts Ledger of Azeroth from scratch and reloads the UI." })
