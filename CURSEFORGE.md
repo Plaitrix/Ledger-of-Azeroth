@@ -43,6 +43,7 @@
 
 ## Good to know
 
+- **Subject to change:** everything in the addon may change based on testing and player feedback.
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
 - Planned next: gold goals, flip tracking, CSV export and Retail support.
 

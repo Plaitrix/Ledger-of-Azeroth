@@ -4,6 +4,8 @@
 
 First public release, for WoW Forever.
 
+Everything in the addon is subject to change based on testing and feedback.
+
 **Ledger**
 - Gold income and spending by source, with profit per day, week, month and lifetime.
 - Auction house sales read from mail, with the right stack sizes and fees.
