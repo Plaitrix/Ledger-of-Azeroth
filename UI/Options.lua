@@ -375,8 +375,12 @@ local function buildPages(parent)
   pages[#pages + 1] = p
 
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
+  p:Section("Version")
+  p:Text("Version " .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("LedgerOfAzeroth", "Version")) or "?")
+    .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
+    .. "|cffe8b860AltGlance|r by bizzal70 (MIT): the basis for the mailbox material sorting and the profession cooldown list.\n"
     .. "|cffe8b860Wowhead|r (wowhead.com): source of the known node spawn coordinates.\n"
     .. "|cffe8b860HereBeDragons|r by Nevcairiel (BSD): map positions and pins.\n"
     .. "|cffe8b860LibStub|r and |cffe8b860CallbackHandler|r (Ace3 team).")
@@ -395,8 +399,9 @@ local function buildPages(parent)
     { "/loa char <name> | me", "Show another character's data, or yours again" },
     { "/loa debug", "Open a copyable debug report for bug reports" },
     { "/loa bankalt add | remove <name>", "Mark a bank alt, also one on another account" },
-    { "/loa welcome", "Show the welcome page again" },
+    { "/loa welcome", "Start the guided tour again" },
     { "/loa mail", "Show the Send to alts panel" },
+    { "/loa routes", "Open the map with the Nodes & routes panel" },
     { "/loa help", "List every command in chat" },
   })
   pages[#pages + 1] = p
