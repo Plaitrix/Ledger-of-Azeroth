@@ -145,6 +145,7 @@ end
 local function whyText(id, it, to)
   local s = S()
   if it.kind == "item" then return "Item rule: goes to " .. M.Label(to) .. "." end
+  if it.note then return it.note .. ": goes to " .. M.Label(to) .. "." end
   return M.KindLabel(it.kind) .. " go to " .. M.Label(to) .. " (Options > Mail)."
 end
 
@@ -248,7 +249,7 @@ function MP.Refresh()
     h:SetPoint("TOPLEFT", PAD, y)
     h:SetText("Not sent |cff777777(no one picked; click to pick)|r")
     y = grid(plan.__none.items, y - 18, true, function(id, it)
-      return M.KindLabel(it.kind) .. ": no character picked." end) - 8
+      return it.note or (M.KindLabel(it.kind) .. ": no character picked.") end) - 8
   end
   if next(kept) then
     local h = text(11, 0.7, 0.7, 0.7)

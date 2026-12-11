@@ -305,8 +305,11 @@ local function buildPages(parent)
           "No gold is sent once the gold character has this much (0 = no limit). Their gold is what they had when you last logged in on them, plus what was sent since." })
   p:Section("Who gets what")
   p:Text("Pick a character for each kind of material. Characters show up after you log in on them once. Mail only goes to characters on the same faction.")
+  -- Recipes can also go to whoever has the profession they are for.
+  local recipsRecipe = { recips[1], { "@prof", "The character with that profession" } }
+  for i = 2, #recips do recipsRecipe[#recipsRecipe + 1] = recips[i] end
   for _, k in ipairs(Mailer.KINDS) do
-    p:Row({ k.label, W.Dropdown(p.c, 260, recips, function() return S().mailRules[k.key] or "" end,
+    p:Row({ k.label, W.Dropdown(p.c, 260, k.key == "recipes" and recipsRecipe or recips, function() return S().mailRules[k.key] or "" end,
       function(v) S().mailRules[k.key] = (v ~= "") and v or nil if ns.MailPanel then ns.MailPanel.Refresh() end end) })
   end
   p:Section("Never send from this character")

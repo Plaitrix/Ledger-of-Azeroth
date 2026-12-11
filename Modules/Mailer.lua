@@ -153,6 +153,40 @@ local function bags()
 end
 
 -- Who should get this item, and why: recipient, kind key (or "item").
+-- Recipe items say which profession they are for (item class Recipe,
+-- subclass = profession). Books (0) belong to none.
+local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
+  [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing",
+  [10] = "Jewelcrafting", [11] = "Inscription" }
+function M.RecipeProfession(classID, subID)
+  if classID ~= RECIPE or not RECIPE_PROF[subID] then return end
+  local english, localName = RECIPE_PROF[subID], nil
+  if C_Item and C_Item.GetItemSubClassInfo then
+    local ok, n = pcall(C_Item.GetItemSubClassInfo, classID, subID)
+    if ok and type(n) == "string" and n ~= "" then localName = n end
+  end
+  return localName or english, english
+end
+local function hasProfession(c, a, b)
+  for _, p in ipairs(c and c.professions or {}) do
+    if p.name == a or p.name == b then return p.level or 0 end
+  end
+end
+-- Who should get a recipe for this profession: nil + "self" when the
+-- character you are on has it, else your reachable character with the
+-- highest skill in it.
+function M.CrafterFor(a, b)
+  if hasProfession(ns.char, a, b) then return nil, "self" end
+  local best, bestLevel
+  for key, c in pairs(ns.db.chars) do
+    local level = not c.legacy and hasProfession(c, a, b)
+    if level and M.Reachable(key) and (not best or level > bestLevel or (level == bestLevel and key < best)) then
+      best, bestLevel = key, level
+    end
+  end
+  return best
+end
+
 function M.TargetFor(id, classID, subID, quality, name)
   local s = M.Settings()
   local never = s.mailNever[ns.charKey]
@@ -161,7 +195,18 @@ function M.TargetFor(id, classID, subID, quality, name)
   if rule == false then return nil, "neverall" end
   if rule then return rule, "item" end
   for _, k in ipairs(M.KINDS) do
-    if k.match(classID, subID, quality, id, name) then return s.mailRules[k.key], k.key end
+    if k.match(classID, subID, quality, id, name) then
+      local to = s.mailRules[k.key]
+      if to == "@prof" then
+        local prof, english = M.RecipeProfession(classID, subID)
+        if not prof then return nil, k.key, "Not for a profession, so no one to send it to." end
+        local who, why = M.CrafterFor(prof, english)
+        if why == "self" then return nil, "keepprof", "this character has " .. prof end
+        if not who then return nil, k.key, "None of your characters has " .. prof .. " (log in on them once)." end
+        return who, k.key, prof .. " recipe"
+      end
+      return to, k.key
+    end
   end
 end
 
@@ -183,16 +228,19 @@ function M.Plan()
         local link = ns.Safe(info.hyperlink)
         local name = type(link) == "string" and link:match("%[(.-)%]") or nil
         if ok then
-          local to, why = M.TargetFor(id, classID, subID, info.quality, name)
+          local to, why, note = M.TargetFor(id, classID, subID, info.quality, name)
           local count = info.stackCount or 1
-          if why == "never" or why == "neverall" then
+          if why == "keepprof" then
+            kept[id] = kept[id] or { link = link, qty = 0, why = note }
+            kept[id].qty = kept[id].qty + count
+          elseif why == "never" or why == "neverall" then
             kept[id] = kept[id] or { link = link, qty = 0, why = why == "never" and "on this character's never-send list"
               or "never sent from any character" }
             kept[id].qty = kept[id].qty + count
           elseif not to and why and why ~= "item" then
             local u = plan.__none or { stacks = {}, items = {} }
             plan.__none = u
-            local it = u.items[id] or { link = link, qty = 0, kind = why }
+            local it = u.items[id] or { link = link, qty = 0, kind = why, note = note }
             it.qty = it.qty + count
             u.items[id] = it
           elseif to and why ~= "item" and own[id] then
@@ -202,7 +250,7 @@ function M.Plan()
             local p = plan[to] or { stacks = {}, items = {} }
             plan[to] = p
             p.stacks[#p.stacks + 1] = { bag = bag, slot = slot, id = id, count = count }
-            local it = p.items[id] or { link = link, qty = 0, kind = why }
+            local it = p.items[id] or { link = link, qty = 0, kind = why, note = note }
             it.qty = it.qty + count
             p.items[id] = it
           end
