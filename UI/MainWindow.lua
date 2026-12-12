@@ -1275,8 +1275,8 @@ local function build()
       box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
       return box
     end
-    local amount = input(170, "Gold to reach, e.g. 5000")
-    local days = input(170, "Days (optional deadline)", amount)
+    local amount = input(170, "Gold goal, e.g. 5000")
+    local days = input(170, "Days (optional)", amount)
     local function add(scope)
       local n = tonumber(amount:GetText() or "")
       if not n or n <= 0 then ns.Print("Type the gold amount for the goal first.") return end
@@ -1290,6 +1290,13 @@ local function build()
     local mine = W.Button(bar, 170, "Add for this character", function() add(ns.charKey) end)
     mine:SetHeight(26)
     mine:SetPoint("LEFT", all, "RIGHT", 6, 0)
+    -- The four controls share the row, so they always fit the window.
+    function MW.LayoutGoalBar()
+      local w = math.floor(((win:GetWidth() or WIDTH) - LEFT - RIGHT - 3 * 6) / 4)
+      w = math.max(math.min(w, 200), 60)
+      amount:SetWidth(w) days:SetWidth(w) all:SetWidth(w) mine:SetWidth(w)
+    end
+    MW.LayoutGoalBar()
   end
 
   -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
@@ -1476,6 +1483,7 @@ local function build()
   win:SetScript("OnSizeChanged", function()
     layoutCards()
     fitList(list.child:GetHeight() or 0)
+    MW.LayoutGoalBar()
     layoutToolbar()
   end)
   layoutCards()
