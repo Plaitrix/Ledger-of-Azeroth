@@ -475,8 +475,8 @@ builders.Goals = function()
   local list = ns.Goals.List()
   if #list == 0 then
     out[#out + 1] = header("Gold goals")
-    out[#out + 1] = row("|cff888888No goals yet. Type a gold amount above (and a number of days if you want a deadline), then press one of the Add buttons.|r", "")
-    out[#out + 1] = row("|cff888888Example: 5000 and 30 means reach 5,000g within 30 days.|r", "")
+    out[#out + 1] = row("|cff888888No goals yet. Type a gold amount above, then press one of the Add buttons.|r", "")
+    out[#out + 1] = row("|cff888888Days are optional: 5000 and 30 means reach 5,000g within 30 days.|r", "")
     return out
   end
   for _, d in ipairs(list) do
@@ -913,6 +913,22 @@ local function getRow(i)
   return r
 end
 
+-- The rows run to the right edge, in line with the cards. The scrollbar
+-- only shows, and only takes its room, when the list is longer than the
+-- window.
+local function fitList(contentHeight)
+  -- Worked out from the window size: the list's own height is not known
+  -- yet on the first frame.
+  local space = (win:GetHeight() or HEIGHT) - (MW.listTop or TOP) - FOOT - 6
+  local overflow = contentHeight > space + 1
+  local room = overflow and 22 or 0
+  list:SetPoint("BOTTOMRIGHT", -(RIGHT + room), FOOT + 6)
+  list.child:SetWidth(math.max((win:GetWidth() or WIDTH) - LEFT - RIGHT - room, 1))
+  local bar = list.ScrollBar
+  if type(bar) == "table" and bar.SetShown then bar:SetShown(overflow) end
+  if not overflow then list:SetVerticalScroll(0) end
+end
+
 local function render()
   if not win or not win:IsShown() then return end
   local data = builders[activeTab]()
@@ -982,6 +998,7 @@ local function render()
   end
   for i = #data + 1, #rows do rows[i]:Hide() end
   list.child:SetHeight(math.max(#data * ROW_H, 1))
+  fitList(#data * ROW_H)
 
   if win.charPick and win.charPick.Refresh then win.charPick.Refresh() end
   -- Stat cards
@@ -1009,14 +1026,15 @@ local function selectTab(name)
   end
   local isCraft = name == "Crafting"
   if MW.toolbar then MW.toolbar:SetShown(isCraft) end
-  local tbH = MW.toolbarH or 24
+  local tbH = MW.toolbarH or 26
   local isWealth = name == "Wealth"
   local isItems = name == "Items"
   if MW.chart then MW.chart:SetShown(isWealth) end
   local isGoals = name == "Goals"
   if MW.itemBar then MW.itemBar:SetShown(isItems) end
   if MW.goalBar then MW.goalBar:SetShown(isGoals) end
-  list:SetPoint("TOPLEFT", LEFT, -(TOP + (isCraft and (tbH + 6) or isWealth and (120 + 8) or (isItems or isGoals) and (24 + 6) or 0)))
+  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals) and (26 + 8) or 0)
+  list:SetPoint("TOPLEFT", LEFT, -MW.listTop)
   list:SetVerticalScroll(0)
   render()
 end
@@ -1140,9 +1158,9 @@ local function build()
   -- List
   list = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
   list:SetPoint("TOPLEFT", LEFT, -TOP)
-  list:SetPoint("BOTTOMRIGHT", -(RIGHT + 22), FOOT + 6)
+  list:SetPoint("BOTTOMRIGHT", -RIGHT, FOOT + 6)
   list.child = CreateFrame("Frame", nil, list)
-  list.child:SetSize(win:GetWidth() - LEFT - RIGHT - 22, 1)
+  list.child:SetSize(win:GetWidth() - LEFT - RIGHT, 1)
   list:SetScrollChild(list.child)
 
   -- Wealth chart: account net worth per day (gold + items), last 30 days.
@@ -1206,11 +1224,11 @@ local function build()
     local bar = CreateFrame("Frame", nil, win)
     bar:SetPoint("TOPLEFT", LEFT, -TOP)
     bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
-    bar:SetHeight(24)
+    bar:SetHeight(26)
     bar:Hide()
     MW.itemBar = bar
     local box = CreateFrame("EditBox", nil, bar)
-    box:SetSize(260, 22)
+    box:SetSize(280, 26)
     box:SetPoint("LEFT", 0, 0)
     UI.W.Box(box)
     box:SetFontObject(GameFontHighlightSmall)
@@ -1234,12 +1252,12 @@ local function build()
     local bar = CreateFrame("Frame", nil, win)
     bar:SetPoint("TOPLEFT", LEFT, -TOP)
     bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
-    bar:SetHeight(24)
+    bar:SetHeight(26)
     bar:Hide()
     MW.goalBar = bar
     local function input(width, hintText, anchor)
       local box = CreateFrame("EditBox", nil, bar)
-      box:SetSize(width, 22)
+      box:SetSize(width, 26)
       if anchor then box:SetPoint("LEFT", anchor, "RIGHT", 6, 0) else box:SetPoint("LEFT", 0, 0) end
       W.Box(box)
       box:SetFontObject(GameFontHighlightSmall)
@@ -1257,8 +1275,8 @@ local function build()
       box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
       return box
     end
-    local amount = input(150, "Gold to reach, e.g. 5000")
-    local days = input(150, "Days (leave empty for none)", amount)
+    local amount = input(170, "Gold to reach, e.g. 5000")
+    local days = input(170, "Days (optional deadline)", amount)
     local function add(scope)
       local n = tonumber(amount:GetText() or "")
       if not n or n <= 0 then ns.Print("Type the gold amount for the goal first.") return end
@@ -1266,11 +1284,11 @@ local function build()
       amount:SetText("") days:SetText("") amount:ClearFocus() days:ClearFocus()
       render()
     end
-    local all = W.Button(bar, 150, "Add for all characters", function() add("account") end, true)
-    all:SetHeight(22)
-    all:SetPoint("LEFT", days, "RIGHT", 8, 0)
-    local mine = W.Button(bar, 150, "Add for this character", function() add(ns.charKey) end)
-    mine:SetHeight(22)
+    local all = W.Button(bar, 170, "Add for all characters", function() add("account") end, true)
+    all:SetHeight(26)
+    all:SetPoint("LEFT", days, "RIGHT", 6, 0)
+    local mine = W.Button(bar, 170, "Add for this character", function() add(ns.charKey) end)
+    mine:SetHeight(26)
     mine:SetPoint("LEFT", all, "RIGHT", 6, 0)
   end
 
@@ -1278,11 +1296,11 @@ local function build()
   local tb = CreateFrame("Frame", nil, win)
   tb:SetPoint("TOPLEFT", LEFT, -TOP)
   tb:SetPoint("TOPRIGHT", -RIGHT, -TOP)
-  tb:SetHeight(24)
+  tb:SetHeight(26)
   tb:Hide()
   MW.toolbar = tb
   local search = CreateFrame("EditBox", nil, tb)
-  search:SetSize(150, 22)
+  search:SetSize(170, 26)
   search:SetPoint("LEFT", 0, 0)
   W.Box(search)
   search:SetFontObject(GameFontHighlightSmall)
@@ -1321,7 +1339,7 @@ local function build()
   end
   local function chip(label, onClick)
     local c = CreateFrame("Button", nil, tb)
-    c:SetHeight(22)
+    c:SetHeight(26)
     W.Box(c, 0.6)
     c.text = W.Text(c, 11, 0.75, 0.75, 0.75, "CENTER")
     c.text:SetPoint("CENTER")
@@ -1353,14 +1371,14 @@ local function build()
     local x, y = 0, 0
     for i, f in ipairs(items) do
       local w = f:GetWidth()
-      if i > 1 and x + w > width then x, y = 0, y - 26 end
+      if i > 1 and x + w > width then x, y = 0, y - 30 end
       f:ClearAllPoints()
       f:SetPoint("TOPLEFT", tb, "TOPLEFT", x, y)
       x = x + w + (i == 1 and 8 or 4)
     end
-    MW.toolbarH = -y + 22
+    MW.toolbarH = -y + 26
     tb:SetHeight(MW.toolbarH)
-    if activeTab == "Crafting" then list:SetPoint("TOPLEFT", LEFT, -(TOP + MW.toolbarH + 6)) end
+    if activeTab == "Crafting" then MW.listTop = TOP + MW.toolbarH + 8 list:SetPoint("TOPLEFT", LEFT, -MW.listTop) end
   end
   MW.LayoutToolbar = layoutToolbar
 
@@ -1457,7 +1475,7 @@ local function build()
   end)
   win:SetScript("OnSizeChanged", function()
     layoutCards()
-    list.child:SetWidth(math.max(win:GetWidth() - LEFT - RIGHT - 22, 1))
+    fitList(list.child:GetHeight() or 0)
     layoutToolbar()
   end)
   layoutCards()
