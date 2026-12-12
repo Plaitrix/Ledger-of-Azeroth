@@ -13,16 +13,55 @@ local repairing = false
 local function open(name) return function() ctx[name] = true end end
 local function close(name) return function() ctx[name] = nil end end
 
-ns:On("MERCHANT_SHOW", open("vendor"))
+-- Only one NPC window (vendor, mailbox, auction house, flight map, trainer)
+-- can be open at a time. Opening one clears the others, so a window whose
+-- close event never arrived cannot claim later spending (a trainer bill was
+-- once filed under Mail this way).
+local NPC = { "vendor", "mail", "auction", "taxi", "trainer" }
+local function openNPC(name)
+  return function()
+    for i = 1, #NPC do ctx[NPC[i]] = nil end
+    ctx[name] = true
+  end
+end
+
+ns:On("MERCHANT_SHOW", openNPC("vendor"))
 ns:On("MERCHANT_CLOSED", close("vendor"))
-ns:On("MAIL_SHOW", open("mail"))
+ns:On("MAIL_SHOW", openNPC("mail"))
 ns:On("MAIL_CLOSED", close("mail"))
-ns:On("AUCTION_HOUSE_SHOW", open("auction"))
+ns:On("AUCTION_HOUSE_SHOW", openNPC("auction"))
 ns:On("AUCTION_HOUSE_CLOSED", close("auction"))
-ns:On("TAXIMAP_OPENED", open("taxi"))
+ns:On("TAXIMAP_OPENED", openNPC("taxi"))
 ns:On("TAXIMAP_CLOSED", function() C_Timer.After(1, function() ctx.taxi = nil end) end)
-ns:On("TRAINER_SHOW", open("trainer"))
+ns:On("TRAINER_SHOW", openNPC("trainer"))
 ns:On("TRAINER_CLOSED", close("trainer"))
+
+-- Second way to hear that a window closed, for clients where the old close
+-- event is skipped.
+do
+  local T = Enum and Enum.PlayerInteractionType
+  local byType = {}
+  if T then
+    if T.Merchant then byType[T.Merchant] = "vendor" end
+    if T.MailInfo then byType[T.MailInfo] = "mail" end
+    if T.Auctioneer then byType[T.Auctioneer] = "auction" end
+    if T.Trainer then byType[T.Trainer] = "trainer" end
+  end
+  ns:On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+    local name = byType[kind]
+    if name then ctx[name] = nil end
+  end)
+end
+
+-- A context only counts while its Blizzard window is really on screen.
+local FRAMES = { mail = "MailFrame", vendor = "MerchantFrame", auction = "AuctionHouseFrame", trainer = "ClassTrainerFrame" }
+local function live(name)
+  if not ctx[name] then return false end
+  local f = FRAMES[name] and _G[FRAMES[name]]
+  if f and f.IsShown and not f:IsShown() then ctx[name] = nil return false end
+  return true
+end
+
 ns:On("TRADE_SHOW", function()
   ctx.trade = true
   ctx.tradeAlt = ns.IsMyChar(ns.Safe(UnitName("NPC")))
@@ -105,14 +144,14 @@ local function categorize(delta)
     end
   end
   if ctx.loot then return "loot" end
-  if ctx.vendor then
+  if live("vendor") then
     if delta < 0 and repairing then return "repair" end
     return "vendor"
   end
-  if ctx.auction then return "auction" end
-  if ctx.mail then return "mail" end
+  if live("auction") then return "auction" end
+  if live("mail") then return "mail" end
   if ctx.taxi then return "taxi" end
-  if ctx.trainer then return "trainer" end
+  if live("trainer") then return "trainer" end
   if ctx.trade then return ctx.tradeAlt and "transfer" or "trade" end
   if ctx.quest then return "quest" end
   if GetTime() < lootGraceUntil then return "loot" end

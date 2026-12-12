@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Fixed: gold spent at a class or profession trainer could be filed under Mail when the mailbox had been used earlier. Spending is now only tied to a vendor, mailbox, auction house or trainer while that window is really open.
+
 ## 1.0.0
 
 First public release, for WoW Forever.
