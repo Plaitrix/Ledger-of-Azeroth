@@ -4,7 +4,7 @@
 ## Category: Auction House & Vendors
 ## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: LedgerOfAzerothDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
@@ -35,6 +35,9 @@ Modules\Mailer.lua
 Modules\SellHint.lua
 Modules\Cooldowns.lua
 Modules\Routes.lua
+Modules\Goals.lua
+Modules\Flips.lua
+Modules\Export.lua
 UI\Skin.lua
 UI\Widgets.lua
 UI\HUD.lua

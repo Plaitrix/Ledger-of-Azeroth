@@ -244,6 +244,9 @@ local function buildPages(parent)
         { "Show gold per hour of crafting", W.Toggle(p.c, function() return S().craftShowPerHour end,
           function(v) S().craftShowPerHour = v if ns.MainWindow then ns.MainWindow.Refresh() end end),
           "Adds a Per hour column to the Crafting tab. The verdict uses it either way." })
+  p:Section("Flips")
+  p:Row({ "Track auction house flips", W.Toggle(p.c, function() return S().flipTrack ~= false end, function(v) S().flipTrack = v end),
+          "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
   p:Section("Ledger")
   p:Text("Every gold change is sorted by source (loot, vendor, auction sales, AH deposits and purchases, mail, repairs, flights, quests, trades) and saved per character per day. Weeks start on Monday.")
   pages[#pages + 1] = p
@@ -299,6 +302,12 @@ local function buildPages(parent)
   p:Row({ "Sales", reset("Clear sales", "sales") }, { "PvP matches", reset("Clear PvP", "pvp") })
   p:Row({ "Recipes and craft times", reset("Clear crafting", "crafting") }, { "Your gathered nodes", reset("Clear nodes", "nodes") })
   p:Row({ "Skinning records", reset("Clear skinning", "skinning") }, { "All data of this character", reset("Delete character", "char") })
+  p:Row({ "Flips and bought items", reset("Clear flips", "flips") })
+  p:Section("Export")
+  local exportKind = "ledger"
+  p:Row({ "Export as CSV", W.Dropdown(p.c, 230, ns.Export.KINDS, function() return exportKind end, function(v) exportKind = v end),
+          "Pick what to export, then press the button. A window opens with the text selected: copy it with Ctrl+C and paste it into a spreadsheet or a .csv file. Money is in gold with decimals." },
+        { "", W.Button(p.c, 160, "Open export", function() ns.Export.Show(exportKind) end, true) })
   p:Section("Everything")
   p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
           "Starts Ledger of Azeroth from scratch and reloads the UI." })
@@ -381,6 +390,10 @@ local function buildPages(parent)
   p:Section("Version")
   p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
+  p:Section("New in 1.2.0")
+  p:Text("|cffe8b860Gold goals|r: set a gold target for all characters or one, with an optional deadline. The Goals tab shows progress, your pace and when you will get there.\n"
+    .. "|cffe8b860Flips|r: items bought on the auction house and sold there again are matched, with the profit per flip and the gold tied up in unsold buys.\n"
+    .. "|cffe8b860CSV export|r: copy your ledger, sales, flips, sessions, farms, runs or net worth into a spreadsheet, from Data > Export or /loa export.")
   p:Section("New in 1.1.0")
   p:Text("|cffe8b860New look|r: the ledger window now has the same design as this options window, with the tabs in a sidebar.\n"
     .. "|cffe8b860Farm sessions|r: farms only count while a farm session is running. Start and stop it at the bottom of the ledger window, with /loa farm, a key binding, or Shift-click on the gold-per-hour bar.\n"
@@ -402,6 +415,9 @@ local function buildPages(parent)
     { "/loa pause", "Pause or resume the session" },
     { "/loa reset", "Start a new session" },
     { "/loa farm", "Start or stop a farm session" },
+    { "/loa goals | flips", "Open the gold goals or the flips tab" },
+    { "/loa goal <gold> [days] [me]", "Add a gold goal; me = this character only" },
+    { "/loa export <what>", "Copyable CSV: ledger, sales, flips, sessions, farms, zones, runs, wealth" },
     { "/loa hud", "Show or hide the HUD bar" },
     { "/loa minimap", "Show or hide the minimap button" },
     { "/loa pins ...", "Map pin settings (see /loa help)" },

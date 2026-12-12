@@ -83,13 +83,27 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "craftgph" and tonumber(arg) then
     s.craftBenchmark, s.craftCustomGPH = "custom", tonumber(arg)
     ns.Print("Crafting must beat", arg .. "g per hour.")
+  elseif cmd == "goal" then
+    -- /loa goal 5000 [days] [me]
+    local amount, rest = arg:match("^(%d+)%s*(.*)$")
+    if not amount then
+      ns.Print("Use /loa goal <gold> [days] [me]. Example: /loa goal 5000 30 sets an account goal of 5,000g within 30 days; add me for this character only.")
+    else
+      local me = rest:find("me") ~= nil
+      local days = tonumber(rest:match("(%d+)"))
+      ns.Goals.Add(tonumber(amount), me and ns.charKey or "account", days)
+      ns.Print("Gold goal added:", ns.FormatMoney(tonumber(amount) * 10000, true), me and "on this character" or "across all characters", days and ("within " .. days .. " days.") or "")
+      if ns.MainWindow then ns.MainWindow.Show("Goals") end
+    end
+  elseif cmd == "export" then
+    ns.Export.Show(arg)
   elseif cmd == "farm" then
     ns.Segments.ToggleFarm()
     if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
   elseif cmd == "farmmin" and tonumber(arg) then
     s.minFarmMinutes = tonumber(arg)
     ns.Print("Farms need at least", arg, "minutes to rank.")
-  elseif ns.MainWindow and (cmd == "loot" or cmd == "profit" or cmd == "sales" or cmd == "farms" or cmd == "runs" or cmd == "gathering" or cmd == "crafting" or cmd == "stats" or cmd == "combat" or cmd == "wealth") then
+  elseif ns.MainWindow and (cmd == "loot" or cmd == "profit" or cmd == "sales" or cmd == "farms" or cmd == "runs" or cmd == "gathering" or cmd == "crafting" or cmd == "stats" or cmd == "combat" or cmd == "wealth" or cmd == "goals" or cmd == "flips" or cmd == "items" or cmd == "session") then
     ns.MainWindow.Show(cmd:sub(1, 1):upper() .. cmd:sub(2))
   else
     ns.Print("Commands:")
@@ -111,6 +125,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
+    print("  /loa goals | flips  - open the gold goals or the flips tab")
+    print("  /loa goal <gold> [days] [me]  - add a gold goal (me = this character only)")
+    print("  /loa export <ledger | sales | flips | sessions | farms | zones | runs | wealth>  - copyable CSV")
     print("  /loa farm  - start or stop a farm session (only that time counts toward farms)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
   end

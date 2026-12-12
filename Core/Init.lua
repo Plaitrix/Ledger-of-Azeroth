@@ -5,7 +5,7 @@ _G.LedgerOfAzeroth = ns
 ns.name = ADDON
 -- Kept here as well as in the TOC: the game can keep showing the old TOC
 -- version until the client restarts, a /reload always loads this line.
-ns.VERSION = "1.1.0"
+ns.VERSION = "1.2.0"
 
 ---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
@@ -163,6 +163,8 @@ local DEFAULTS = {
   sales = {},     -- newest first: { t, kind = auction|vendor, name, link, qty, gross, net, char }
   crafting = {},  -- [recipeID] = { name, profession, output, qtyMin, qtyMax, reagents = {{itemID, qty}}, castSecs, crafted, mCount, mSecs }
   pvp = {},
+  goals = {},        -- gold goals: { id, target, scope = "account" | char key, created, startGold, deadline, done }
+  flips = {},        -- { lots = { [item name] = { { t, qty, unit, char } } }, done = { newest first } }
   farmSessions = {}, -- newest first: farm sessions you started and stopped
   sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
   itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)

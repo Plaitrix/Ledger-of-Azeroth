@@ -5,7 +5,7 @@ local MW = {}
 ns.MainWindow = MW
 
 local WIDTH, HEIGHT, ROW_H = 960, 620, 24
-local MIN_W, MIN_H = 860, 540
+local MIN_W, MIN_H = 860, 590
 -- Same layout as the options window: a sidebar on the left, a big title
 -- with a subtitle, then the content.
 local SIDEBAR = 180
@@ -14,7 +14,7 @@ local TOP = 146                      -- first pixel under the stat cards
 local FOOT = 56
 local win, list, tabs, cards
 local activeTab = "Session"
-local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Items", "Sales", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
+local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
 -- name, icon, subtitle (shown under the title)
 local NAV = {
@@ -23,6 +23,8 @@ local NAV = {
   Profit = { "Interface\\Icons\\INV_Misc_Coin_01", "Income and spending by source, per day, week and month." },
   Stats = { "Interface\\Icons\\INV_Misc_Book_11", "Lifetime totals, records and your WoW statistics." },
   Wealth = { "Interface\\Icons\\INV_Misc_Coin_17", "Gold and item value on every character." },
+  Goals = { "Interface\\Icons\\Ability_Marksmanship", "Gold targets, how far along you are and when you will get there." },
+  Flips = { "Interface\\Icons\\INV_Misc_Coin_04", "Items bought on the auction house and sold there again." },
   Items = { "Interface\\Icons\\INV_Box_01", "Search bags and banks on all characters, and ask for items." },
   Sales = { "Interface\\Icons\\INV_Scroll_03", "Auction house and vendor sales." },
   Farms = { "Interface\\Icons\\Trade_Herbalism", "Gold per hour by zone, from the farm sessions you start." },
@@ -463,6 +465,95 @@ builders.Sales = function()
   return out
 end
 
+---------------------------------------------------------------------------
+-- Goals
+---------------------------------------------------------------------------
+local function perDay(copper) return ns.FormatMoney(copper, true) .. " per day" end
+
+builders.Goals = function()
+  local out = {}
+  local list = ns.Goals.List()
+  if #list == 0 then
+    out[#out + 1] = header("Gold goals")
+    out[#out + 1] = row("|cff888888No goals yet. Type a gold amount above (and a number of days if you want a deadline), then press one of the Add buttons.|r", "")
+    out[#out + 1] = row("|cff888888Example: 5000 and 30 means reach 5,000g within 30 days.|r", "")
+    return out
+  end
+  for _, d in ipairs(list) do
+    local g = d.goal
+    out[#out + 1] = header("Reach " .. ns.FormatMoney(g.target, true) .. "  |cff777777(" .. ns.Goals.ScopeLabel(g.scope) .. ")|r")
+    local bar = row(string.format("%d%%   %s of %s", math.floor(d.pct * 100), ns.FormatMoney(d.now, true), ns.FormatMoney(g.target, true)),
+      d.done and "|cff66dd66Reached|r" or (ns.FormatMoney(d.left, true) .. " to go"))
+    bar.bar, bar.barDone, bar.big = d.pct, d.done, true
+    out[#out + 1] = bar
+    if d.done then
+      out[#out + 1] = row("Reached on", g.done and date("%Y-%m-%d", g.done) or "today")
+    else
+      if d.pace == nil then
+        out[#out + 1] = row("Your pace", "|cff888888needs a day of history first|r")
+      elseif d.pace <= 0 then
+        out[#out + 1] = row("Your pace |cff777777(last " .. d.paceDays .. " days)|r", UI.SignedMoney(d.pace) .. " per day: no progress right now")
+      else
+        out[#out + 1] = row("Your pace |cff777777(last " .. d.paceDays .. " days)|r", "+" .. perDay(d.pace))
+        out[#out + 1] = row("At this pace you get there in", ns.FormatDuration(d.eta) .. "  |cff777777(" .. date("%b %d", time() + d.eta) .. ")|r")
+      end
+      if g.deadline then
+        if d.late then
+          out[#out + 1] = row("Deadline", "|cffff6060passed on " .. date("%b %d", g.deadline) .. "|r")
+        else
+          local c = d.onTrack and "|cff66dd66" or "|cffff6060"
+          out[#out + 1] = row("Deadline " .. date("%b %d", g.deadline) .. "  |cff777777(" .. math.ceil(d.daysLeft) .. " days left)|r",
+            "needs " .. perDay(d.needPerDay) .. "  " .. c .. (d.onTrack and "on track" or "behind") .. "|r")
+        end
+      end
+    end
+    local rm = row("|cff888888Remove this goal|r", "")
+    rm.onToggle = function() ns.Goals.Remove(g.id) end
+    out[#out + 1] = rm
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Flips
+---------------------------------------------------------------------------
+builders.Flips = function()
+  local out = {}
+  local F = ns.Flips
+  local monthStart = time({ year = tonumber(date("%Y")), month = tonumber(date("%m")), day = 1, hour = 0 })
+  local all, month = F.Summary(), F.Summary(monthStart)
+  out[#out + 1] = header("Flipping")
+  out[#out + 1] = row("Profit this month |cff777777(" .. month.count .. " flips)|r", UI.SignedMoney(month.profit))
+  out[#out + 1] = row("Profit all time |cff777777(" .. all.count .. " flips, " .. all.wins .. " with a profit)|r", UI.SignedMoney(all.profit))
+  out[#out + 1] = row("Gold tied up in items not sold yet", ns.FormatMoney(all.open, true))
+  local done = F.Done()
+  out[#out + 1] = { header = true, left = "Completed flips", cols = { "Qty", "Bought", "Sold", "Profit" } }
+  if #done == 0 then
+    out[#out + 1] = row("|cff888888Buy an item on the auction house and sell it there again: the profit shows up here.|r", "")
+    out[#out + 1] = row("|cff888888Buys are read when you take the item out of the Auction won mail, sales when you collect the gold.|r", "")
+  end
+  for i = 1, math.min(#done, 100) do
+    local d = done[i]
+    local link = d.link or (ns.Sales.Resolve(d.name)) or d.name
+    local icon = d.link and select(10, ns.GetItemInfo(d.link))
+    local r = row(date("%m-%d", d.t) .. "  " .. link, nil, icon, d.link)
+    r.cols = { "x" .. d.qty, ns.FormatMoney(d.cost, true), ns.FormatMoney(d.sold, true), UI.SignedMoney(d.profit) }
+    out[#out + 1] = r
+  end
+  local open = F.Open()
+  out[#out + 1] = { header = true, left = "Bought, not sold yet |cff777777(click a row to drop it from the list)|r", cols = { false, false, "Qty", "Paid" } }
+  if #open == 0 then out[#out + 1] = row("|cff888888Nothing waiting.|r", "") end
+  for i = 1, math.min(#open, 100) do
+    local o = open[i]
+    local icon = o.link and select(10, ns.GetItemInfo(o.link))
+    local r = row((o.link or o.name) .. "  |cff777777since " .. date("%m-%d", o.t) .. "|r", nil, icon, o.link)
+    r.cols = { false, false, "x" .. o.qty, ns.FormatMoney(o.cost, true) }
+    r.onToggle = function() ns.Flips.Forget(o.name) end
+    out[#out + 1] = r
+  end
+  return out
+end
+
 local function farmRows(out, list)
   for i, f in ipairs(list) do
     local label = (i == 1 and f.qualifies and "|cffffd700★|r " or "") .. f.zone ..
@@ -766,6 +857,12 @@ local function getRow(i)
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
   r.bg:SetTexture("Interface\\Buttons\\WHITE8x8")
+  -- Progress fill (gold goals).
+  r.prog = r:CreateTexture(nil, "BORDER")
+  r.prog:SetTexture("Interface\\Buttons\\WHITE8x8")
+  r.prog:SetPoint("TOPLEFT", 0, -2)
+  r.prog:SetPoint("BOTTOMLEFT", 0, 2)
+  r.prog:Hide()
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(16, 16)
   r.icon:SetPoint("LEFT", 10, 0)
@@ -854,6 +951,15 @@ local function render()
       r.baseColor = d.notice and { 1, 0.65, 0.1, 0.16 } or (stripe % 2 == 1) and { 1, 1, 1, 0.035 } or { 1, 1, 1, 0.02 }
     end
     r.bg:SetVertexColor(unpack(r.baseColor))
+    if d.bar then
+      local A = UI.W.ACCENT
+      local width = (list.child:GetWidth() or 0)
+      r.prog:SetWidth(math.max(width * math.min(math.max(d.bar, 0), 1), 1))
+      if d.barDone then r.prog:SetVertexColor(0.4, 0.87, 0.4, 0.3) else r.prog:SetVertexColor(A[1], A[2], A[3], 0.3) end
+      r.prog:Show()
+    else
+      r.prog:Hide()
+    end
     r.left:SetText(d.left or "")
     r.right:SetText(d.right or "")
     if d.cols then
@@ -907,8 +1013,10 @@ local function selectTab(name)
   local isWealth = name == "Wealth"
   local isItems = name == "Items"
   if MW.chart then MW.chart:SetShown(isWealth) end
+  local isGoals = name == "Goals"
   if MW.itemBar then MW.itemBar:SetShown(isItems) end
-  list:SetPoint("TOPLEFT", LEFT, -(TOP + (isCraft and (tbH + 6) or isWealth and (120 + 8) or isItems and (24 + 6) or 0)))
+  if MW.goalBar then MW.goalBar:SetShown(isGoals) end
+  list:SetPoint("TOPLEFT", LEFT, -(TOP + (isCraft and (tbH + 6) or isWealth and (120 + 8) or (isItems or isGoals) and (24 + 6) or 0)))
   list:SetVerticalScroll(0)
   render()
 end
@@ -1121,6 +1229,51 @@ local function build()
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   end
 
+  -- Goals tab: gold amount, optional days, and two Add buttons.
+  do
+    local bar = CreateFrame("Frame", nil, win)
+    bar:SetPoint("TOPLEFT", LEFT, -TOP)
+    bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
+    bar:SetHeight(24)
+    bar:Hide()
+    MW.goalBar = bar
+    local function input(width, hintText, anchor)
+      local box = CreateFrame("EditBox", nil, bar)
+      box:SetSize(width, 22)
+      if anchor then box:SetPoint("LEFT", anchor, "RIGHT", 6, 0) else box:SetPoint("LEFT", 0, 0) end
+      W.Box(box)
+      box:SetFontObject(GameFontHighlightSmall)
+      box:SetTextInsets(8, 8, 0, 0)
+      box:SetAutoFocus(false)
+      if box.SetNumeric then box:SetNumeric(true) end
+      if box.SetMaxLetters then box:SetMaxLetters(9) end
+      local hint = W.Text(box, 11, 0.5, 0.5, 0.55)
+      hint:SetPoint("LEFT", 8, 0)
+      hint:SetText(hintText)
+      box:SetScript("OnTextChanged", function(self) hint:SetShown((self:GetText() or "") == "") end)
+      box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+      box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+      box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9) end)
+      box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
+      return box
+    end
+    local amount = input(150, "Gold to reach, e.g. 5000")
+    local days = input(150, "Days (leave empty for none)", amount)
+    local function add(scope)
+      local n = tonumber(amount:GetText() or "")
+      if not n or n <= 0 then ns.Print("Type the gold amount for the goal first.") return end
+      ns.Goals.Add(n, scope, tonumber(days:GetText() or ""))
+      amount:SetText("") days:SetText("") amount:ClearFocus() days:ClearFocus()
+      render()
+    end
+    local all = W.Button(bar, 150, "Add for all characters", function() add("account") end, true)
+    all:SetHeight(22)
+    all:SetPoint("LEFT", days, "RIGHT", 8, 0)
+    local mine = W.Button(bar, 150, "Add for this character", function() add(ns.charKey) end)
+    mine:SetHeight(22)
+    mine:SetPoint("LEFT", all, "RIGHT", 6, 0)
+  end
+
   -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
   local tb = CreateFrame("Frame", nil, win)
   tb:SetPoint("TOPLEFT", LEFT, -TOP)
@@ -1331,7 +1484,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end

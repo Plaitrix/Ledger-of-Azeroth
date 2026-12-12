@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0
+
+**Gold goals**
+- New Goals tab: set a gold target for all your characters together or for one character, with an optional deadline. You see a progress bar, how much gold you gain per day (based on the last 7 days), when you will get there at that pace, and whether you are on track for the deadline.
+- Add goals in the tab or with `/loa goal <gold> [days] [me]`. You get a chat message when a goal is reached.
+
+**Flip tracking**
+- New Flips tab: items you buy on the auction house and sell there again are matched, oldest buy first. Each flip shows what you paid, what it sold for after the auction house cut, and the profit.
+- Also shows profit this month and all time, and the gold tied up in items you bought but have not sold yet. Click an unsold item to drop it from the list if it was not meant as a flip.
+- Buys are read when you take the item out of the "Auction won" mail, sales when you collect the gold. Tracking starts with this version and can be turned off in Options > Tracking.
+
+**CSV export**
+- Export the gold ledger, sales, flips, sessions, farm sessions, farm zones, runs or your net worth history as CSV text. Open it from Options > Data > Export or with `/loa export <what>`, copy with Ctrl+C and paste into a spreadsheet.
+
+**Other**
+- `/loa goals`, `/loa flips`, `/loa items` and `/loa session` open those tabs.
+- The window's smallest height is a little larger to fit the two new tabs.
+
 ## 1.1.0
 
 **New look**

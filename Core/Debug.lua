@@ -35,7 +35,8 @@ function D.Report()
   return table.concat(lines, "\n")
 end
 
-function D.Show()
+-- A window with selectable text: the debug report and the CSV exports.
+function D.ShowText(titleText, hintText, text)
   if not frame then
     local W = ns.UI.W
     frame = CreateFrame("Frame", "LedgerOfAzerothDebug", UIParent, "BackdropTemplate")
@@ -47,10 +48,10 @@ function D.Show()
     tinsert(UISpecialFrames, "LedgerOfAzerothDebug")
     local title = ns.UI.Text(frame, "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("Ledger of Azeroth: debug report")
+    frame.title = title
     local hint = ns.UI.Text(frame, "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-    hint:SetText("Press Ctrl+C to copy (the text is already selected), then paste it in your bug report.")
+    frame.hint = hint
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -65,10 +66,17 @@ function D.Show()
     scroll:SetScrollChild(box)
     frame.box = box
   end
-  frame.box:SetText(D.Report())
+  frame.title:SetText(titleText)
+  frame.hint:SetText(hintText)
+  frame.box:SetText(text)
   frame:Show()
   frame.box:SetFocus()
   frame.box:HighlightText()
+end
+
+function D.Show()
+  D.ShowText("Ledger of Azeroth: debug report",
+    "Press Ctrl+C to copy (the text is already selected), then paste it in your bug report.", D.Report())
 end
 
 ---------------------------------------------------------------------------
@@ -91,6 +99,7 @@ local RESETS = {
   ledger = { "Clear %s's gold ledger (all days, weeks and months)?", function()
     local c = ns.ViewChar() if c then wipe(c.days) end end },
   farms = { "Clear all farm zones and best farm (all characters)?", function() wipe(ns.db.farms) wipe(ns.db.farmSessions) end },
+  flips = { "Clear all flips and the list of bought items (all characters)?", function() wipe(ns.db.flips) ns:Fire("FLIPS") end },
   runs = { "Clear %s's dungeon, raid and PvP runs?", function() removeFor(ns.db.runs, ns.ViewKey()) end },
   sales = { "Clear %s's auction and vendor sales?", function() removeFor(ns.db.sales, ns.ViewKey()) end },
   pvp = { "Clear %s's PvP matches?", function() removeFor(ns.db.pvp, ns.ViewKey()) end },
