@@ -976,7 +976,7 @@ local function build()
     b:SetScript("OnClick", function() selectTab(name) end)
     tabs[i] = b
   end
-  local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("LedgerOfAzeroth", "Version")
+  local version = ns.VERSION
   local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
   ver:SetPoint("BOTTOMLEFT", 16, 12)
   ver:SetText("v" .. (version or "?"))

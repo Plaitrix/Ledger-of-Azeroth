@@ -10,7 +10,7 @@ local function count(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end ret
 function D.Report()
   local lines = {}
   local function add(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-  local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?"
+  local version = ns.VERSION
   local v, build, _, iface = GetBuildInfo()
   add("Ledger of Azeroth", version)
   add("Client:", v, build, iface, ns.isForever and "(Forever)" or ns.isRetail and "(Retail)" or "")

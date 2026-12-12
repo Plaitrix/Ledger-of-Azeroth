@@ -379,8 +379,13 @@ local function buildPages(parent)
 
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
   p:Section("Version")
-  p:Text("Version " .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("LedgerOfAzeroth", "Version")) or "?")
+  p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
+  p:Section("New in 1.1.0")
+  p:Text("|cffe8b860New look|r: the ledger window now has the same design as this options window, with the tabs in a sidebar.\n"
+    .. "|cffe8b860Farm sessions|r: farms only count while a farm session is running. Start and stop it at the bottom of the ledger window, with /loa farm, a key binding, or Shift-click on the gold-per-hour bar.\n"
+    .. "|cffe8b860Minimap|r: node pins fade out when you are close, so the Find Minerals or Find Herbs dot is easy to see. Set the distance under Map Pins.\n"
+    .. "|cffe8b860Fix|r: trainer costs are no longer filed under Mail.")
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
     .. "|cffe8b860AltGlance|r by bizzal70 (MIT): the basis for the mailbox material sorting and the profession cooldown list.\n"
@@ -396,6 +401,7 @@ local function buildPages(parent)
     { "/loa craftgph <gold>", "Gold per hour crafting must beat" },
     { "/loa pause", "Pause or resume the session" },
     { "/loa reset", "Start a new session" },
+    { "/loa farm", "Start or stop a farm session" },
     { "/loa hud", "Show or hide the HUD bar" },
     { "/loa minimap", "Show or hide the minimap button" },
     { "/loa pins ...", "Map pin settings (see /loa help)" },
@@ -511,7 +517,7 @@ local function build()
     navButtons[i] = b
   end
 
-  local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
+  local version = ns.VERSION
   local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
   ver:SetPoint("BOTTOMLEFT", 18, 14)
   ver:SetText("v" .. (version or "?"))

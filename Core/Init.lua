@@ -3,6 +3,9 @@ local ADDON, ns = ...
 _G.LedgerOfAzeroth = ns
 
 ns.name = ADDON
+-- Kept here as well as in the TOC: the game can keep showing the old TOC
+-- version until the client restarts, a /reload always loads this line.
+ns.VERSION = "1.1.0"
 
 ---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
