@@ -17,6 +17,8 @@
 **Other**
 - `/loa goals`, `/loa flips`, `/loa items` and `/loa session` open those tabs.
 - The window's smallest height is a little larger to fit the two new tabs.
+- The rows in the window now line up with the cards above them, and the scrollbar only shows when a list is longer than the window.
+- The search boxes, filter buttons and the new goal inputs all have the same height, and the goal inputs shrink with the window.
 
 ## 1.1.0
 
