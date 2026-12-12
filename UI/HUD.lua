@@ -22,7 +22,9 @@ local function build()
 
   hud:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   hud:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
+    if IsShiftKeyDown and IsShiftKeyDown() then
+      ns.Segments.ToggleFarm()
+    elseif button == "RightButton" then
       local paused = ns.Session.TogglePause()
       ns.Print(paused and "Session paused." or "Session resumed.")
     else
@@ -34,6 +36,7 @@ local function build()
     GameTooltip:AddLine("Ledger of Azeroth", 1, 0.82, 0)
     GameTooltip:AddLine("Left-click: open window", 1, 1, 1)
     GameTooltip:AddLine("Right-click: pause / resume session", 1, 1, 1)
+    GameTooltip:AddLine("Shift-click: start / stop a farm session", 1, 1, 1)
     GameTooltip:AddLine("Drag: move", 1, 1, 1)
     GameTooltip:Show()
   end)
@@ -61,6 +64,10 @@ local function update()
   local S = ns.Session
   local today = ns.Ledger.Totals("day", nil, true)
   local parts = { ns.FormatMoney(S.GoldPerHour(), true) .. "/h", ns.FormatDuration(S.Elapsed()), "Today " .. UI.SignedMoney(today.net) }
+  local farm = ns.Segments.Farm()
+  if farm then
+    parts[#parts + 1] = "|cff66dd66Farm|r " .. ns.FormatMoney(farm.gph, true) .. "/h  |cff888888" .. ns.FormatDuration(farm.time) .. "|r"
+  end
   if ns.db.settings.hudXP ~= false and not isMaxLevel() and not (IsXPUserDisabled and IsXPUserDisabled()) then
     local ttl = S.TimeToLevel()
     parts[#parts + 1] = "|cff9d7cff" .. short(S.XPPerHour()) .. " XP/h|r" ..

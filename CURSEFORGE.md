@@ -3,10 +3,10 @@
 ## What it tracks
 
 - **Gold:** income and spending by source (loot, vendor, auction sales, mail, repairs, flights, quests, trades), with profit or loss per day, week, month and lifetime. Gold moved between your own characters is not counted as profit.
-- **Sessions:** gold per hour, loot value and XP per hour for a farming session, with a summary when it ends. The session pauses by itself while you are AFK, in a capital city or on a flight path.
+- **Sessions:** gold per hour, loot value and XP per hour for your play session, with a summary when it ends. The session pauses by itself while you are AFK, in a capital city or on a flight path.
 - **Loot:** every item you loot, valued with TSM or Auctionator prices, or the vendor price.
 - **Sales:** auction house and vendor sales, with fees, and your best sales.
-- **Farms:** your best farming zones ranked by gold per hour.
+- **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it.
 - **Runs:** dungeons and raids, with time and loot per boss.
 - **Combat:** PvP matches and PvE statistics per day, week and month.
 - **Wealth:** gold and item worth on every character, account net worth and a 30-day chart.

@@ -90,7 +90,7 @@ end
 local RESETS = {
   ledger = { "Clear %s's gold ledger (all days, weeks and months)?", function()
     local c = ns.ViewChar() if c then wipe(c.days) end end },
-  farms = { "Clear all farm zones and best farm (all characters)?", function() wipe(ns.db.farms) end },
+  farms = { "Clear all farm zones and best farm (all characters)?", function() wipe(ns.db.farms) wipe(ns.db.farmSessions) end },
   runs = { "Clear %s's dungeon, raid and PvP runs?", function() removeFor(ns.db.runs, ns.ViewKey()) end },
   sales = { "Clear %s's auction and vendor sales?", function() removeFor(ns.db.sales, ns.ViewKey()) end },
   pvp = { "Clear %s's PvP matches?", function() removeFor(ns.db.pvp, ns.ViewKey()) end },
@@ -104,7 +104,7 @@ local RESETS = {
     local k = ns.ViewKey()
     if k == ns.charKey then wipe(ns.char.days) ns.char.statDays = nil ns.char.wowStats = nil
     else ns.db.chars[k] = nil ns.db.settings.viewChar = nil end
-    removeFor(ns.db.runs, k) removeFor(ns.db.sales, k) removeFor(ns.db.pvp, k) removeFor(ns.db.sessions, k)
+    removeFor(ns.db.runs, k) removeFor(ns.db.sales, k) removeFor(ns.db.pvp, k) removeFor(ns.db.sessions, k) removeFor(ns.db.farmSessions, k)
     for _, r in pairs(ns.db.crafting) do if r.known then r.known[k] = nil end end
   end },
   merge = { "Move the gold ledger, sales, runs, PvP matches and sessions of %s into the character you are playing now? The old entry is deleted afterwards.", function()
@@ -134,7 +134,7 @@ function Data.Merge(from, into)
       end
     end
   end
-  for _, list in ipairs({ ns.db.runs, ns.db.sales, ns.db.pvp, ns.db.sessions }) do
+  for _, list in ipairs({ ns.db.runs, ns.db.sales, ns.db.pvp, ns.db.sessions, ns.db.farmSessions }) do
     for _, r in ipairs(list) do if r.char == from then r.char = into end end
   end
   for _, r in pairs(ns.db.crafting) do if r.known then r.known[from] = nil end end

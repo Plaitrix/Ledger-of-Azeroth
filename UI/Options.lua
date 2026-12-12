@@ -220,6 +220,9 @@ local function buildPages(parent)
           function(v) S().pinSizeWorld, S().pinSizeMinimap = v, v afterPinChange() end) },
         { "Pin opacity", W.Slider(p.c, 10, 100, 5, function() return math.floor(S().pinAlpha * 100 + 0.5) end,
           function(v) S().pinAlpha = v / 100 afterPinChange() end, function(v) return v .. "%" end) })
+  p:Row({ "Hide minimap pins near you", W.Slider(p.c, 0, 150, 10, function() return S().pinHideYards or 0 end,
+          function(v) S().pinHideYards = v if ns.Pins then ns.Pins.HideNear() end end, function(v) return v == 0 and "Off" or (v .. " yd") end),
+          "Node pins on the minimap fade out when you are this close, so the dot from Find Minerals or Find Herbs is easy to see and tells you whether the node is really up. Routes stay visible. Off shows pins at any distance." })
   pages[#pages + 1] = p
 
   -- Tracking
@@ -227,7 +230,7 @@ local function buildPages(parent)
   p:Section("Farms")
   p:Row({ "Shortest visit for best farm", W.Slider(p.c, 1, 60, 1, function() return S().minFarmMinutes end,
           function(v) S().minFarmMinutes = v end, function(v) return v .. "m" end),
-          "A zone needs at least this much time before it can be ranked as your best farm." })
+          "A zone needs at least this much farm session time before it can be ranked as your best farm. Farms only count while a farm session is running (Start farm session in the ledger window, or /loa farm)." })
   p:Section("Crafting")
   p:Row({ "Crafting must beat", W.Dropdown(p.c, 220, {
             { "auto", "My best farm (or this session)" }, { "custom", "A gold per hour I set" }, { "none", "Nothing (gold only)" } },

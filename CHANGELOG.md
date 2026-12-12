@@ -1,8 +1,20 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
 
-- Fixed: gold spent at a class or profession trainer could be filed under Mail when the mailbox had been used earlier. Spending is now only tied to a vendor, mailbox, auction house or trainer while that window is really open.
+**New look**
+- The Ledger window now has the same design as the options window: tabs in a sidebar on the left with icons, a big title that says what each tab shows, flat buttons and cleaner rows. It is a bit larger by default and can still be resized.
+
+**Farm sessions**
+- Farms no longer count all the time. Press Start farm session (bottom of the window, `/loa farm`, a key binding, or Shift-click the gold-per-hour bar) when you begin farming and stop it when you are done. Only that time and loot count toward your farm zones and best farm, so questing and leveling no longer look like a farm.
+- The farm clock stops while the session is paused (AFK, flight paths, cities). Past farm sessions are listed on the Farms tab.
+- Your normal play session works as before. Farm zones recorded before this update are kept; clear them in Options > Data if they include leveling time.
+
+**Map**
+- Node pins on the minimap fade out when you are close to them (60 yards by default), so the dot from Find Minerals or Find Herbs is not covered. Routes stay visible. Change the distance or turn it off in Options > Map Pins.
+
+**Fixes**
+- Gold spent at a class or profession trainer could be filed under Mail when the mailbox had been used earlier. Spending is now only tied to a vendor, mailbox, auction house or trainer while that window is really open.
 
 ## 1.0.0
 

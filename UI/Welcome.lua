@@ -5,6 +5,7 @@ local UI = ns.UI
 BINDING_HEADER_LEDGEROFAZEROTH = "Ledger of Azeroth"
 BINDING_NAME_LEDGEROFAZEROTH_TOGGLE = "Open or close the ledger"
 BINDING_NAME_LEDGEROFAZEROTH_PAUSE = "Pause or resume the session"
+BINDING_NAME_LEDGEROFAZEROTH_FARM = "Start or stop a farm session"
 BINDING_NAME_LEDGEROFAZEROTH_OPTIONS = "Open the options"
 
 local frame
@@ -21,14 +22,14 @@ local STEPS = {
   { "Welcome to Ledger of Azeroth", "This short tour walks through every tab and the options, and opens each one as it goes. It takes about two minutes.\n\nPress Next to start, or Close to skip it. You can run it again any time with /loa welcome." },
   { "HUD bar and minimap button", "The small bar on your screen shows gold per hour, session time, today's profit and XP per hour.\n\nLeft-click it to open the ledger, right-click to pause the session, drag to move it. The minimap button does the same: left-click for the ledger, right-click for options." },
   { "The cards and the character picker", "The five cards at the top always show gold per hour and your profit for today, this week, this month and lifetime.\n\nTop right you pick which character the window shows. Every tab follows that pick. Drag the bottom right corner to resize the window.", ledger("Session") },
-  { "Session", "A session is for farming: time played, looted gold, item value, gold per hour and XP per hour.\n\nStart a new one or pause with the buttons at the bottom. Sessions of 5 minutes or longer are saved in the list below. Your daily, weekly and monthly profit keeps counting even while paused.", ledger("Session") },
+  { "Session", "A session is your play time: time played, looted gold, item value, gold per hour and XP per hour.\n\nStart a new one or pause with the buttons at the bottom. Sessions of 5 minutes or longer are saved in the list below. Your daily, weekly and monthly profit keeps counting even while paused.", ledger("Session") },
   { "Loot", "Everything you looted this session, sorted by value, and a log of recent loot. Values come from TradeSkillMaster or Auctionator when you have them, otherwise vendor prices.", ledger("Loot") },
   { "Profit", "Your income and expenses by source (loot, vendor, auction sales, mail, repairs, flights, AH fees and more) for today, this week, this month and lifetime.\n\nGold you move between your own characters is a transfer and is not counted as profit or loss.", ledger("Profit") },
   { "Stats", "Lifetime and yearly totals, your best and worst days, and WoW's own statistics, imported a few seconds after login.", ledger("Stats") },
   { "Wealth", "Gold and item worth on every character, your account net worth, a 30-day chart, and the mail waiting on each character with a warning before it expires.\n\nClick a character to see its most valuable items. Bank contents update when you open the bank on that character.", ledger("Wealth") },
   { "Items", "Search an item and see which character has it, in bags or bank. Item tooltips show the same counts.\n\nNeed something on this character? Add it to the wanted list, and your other characters offer to mail exactly that amount the next time they open a mailbox.", ledger("Items") },
   { "Sales", "What you sold on the auction house and to vendors: your highest sales and this month's sales per item.\n\nAuction sales are recorded when you collect the mail.", ledger("Sales") },
-  { "Farms", "Every zone you spent time in, ranked by gold per hour. The star marks your best farm. Zones need 10 minutes (changeable in options) before they count, and capital cities are left out.", ledger("Farms") },
+  { "Farms", "Press Start farm session at the bottom when you begin farming, and stop it when you are done. Only that time counts here, so questing and leveling never look like a farm.\n\nZones are ranked by gold per hour and the star marks your best farm. Zones need 10 minutes (changeable in options) before they rank, and capital cities are left out.", ledger("Farms") },
   { "Runs", "Dungeon, raid and battleground runs: averages per instance, and a history. Click a run to see the loot per boss.", ledger("Runs") },
   { "Gathering", "Node spots you found and how often you gathered them, plus skinning results by zone and creature.\n\nOre, herbs, chests and fishing pools also show as pins on the world map and minimap.", ledger("Gathering") },
   { "Crafting", "Open a profession window once and your recipes show up here with a verdict: Craft, Sell raw, or Farm instead. It compares the crafted value with the value of the mats, after the auction house cut.\n\nUse the search box and the profession buttons to filter. \"All characters\" shows which of your characters has which profession and who knows each recipe.", ledger("Crafting") },

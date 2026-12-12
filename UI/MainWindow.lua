@@ -4,11 +4,33 @@ local UI = ns.UI
 local MW = {}
 ns.MainWindow = MW
 
-local WIDTH, HEIGHT, ROW_H = 740, 500, 20
+local WIDTH, HEIGHT, ROW_H = 960, 620, 24
+local MIN_W, MIN_H = 860, 540
+-- Same layout as the options window: a sidebar on the left, a big title
+-- with a subtitle, then the content.
+local SIDEBAR = 180
+local LEFT, RIGHT = SIDEBAR + 16, 16 -- content margins
+local TOP = 146                      -- first pixel under the stat cards
+local FOOT = 56
 local win, list, tabs, cards
 local activeTab = "Session"
 local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Items", "Sales", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
+-- name, icon, subtitle (shown under the title)
+local NAV = {
+  Session = { "Interface\\Icons\\INV_Misc_PocketWatch_01", "Your play session: gold, loot value and XP per hour." },
+  Loot = { "Interface\\Icons\\INV_Misc_Bag_08", "Everything you looted this session, by value." },
+  Profit = { "Interface\\Icons\\INV_Misc_Coin_01", "Income and spending by source, per day, week and month." },
+  Stats = { "Interface\\Icons\\INV_Misc_Book_11", "Lifetime totals, records and your WoW statistics." },
+  Wealth = { "Interface\\Icons\\INV_Misc_Coin_17", "Gold and item value on every character." },
+  Items = { "Interface\\Icons\\INV_Box_01", "Search bags and banks on all characters, and ask for items." },
+  Sales = { "Interface\\Icons\\INV_Scroll_03", "Auction house and vendor sales." },
+  Farms = { "Interface\\Icons\\Trade_Herbalism", "Gold per hour by zone, from the farm sessions you start." },
+  Runs = { "Interface\\Icons\\INV_Misc_Key_03", "Dungeons, raids and battlegrounds, with loot per boss." },
+  Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
+  Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
+  Combat = { "Interface\\Icons\\INV_Sword_27", "PvP matches and PvE numbers." },
+}
 
 ---------------------------------------------------------------------------
 -- Row data helpers
@@ -57,6 +79,13 @@ builders.Session = function()
     out[#out + 1] = row("Time here", ns.FormatDuration(dur))
     out[#out + 1] = row("Gold + item value", ns.FormatMoney(seg.coin + segValue))
     out[#out + 1] = row("Gold per hour here", ns.FormatMoney(ns.PerHour(seg.coin + segValue, dur)))
+  end
+  local fs = ns.Segments.Farm()
+  if fs then
+    out[#out + 1] = header("Farm session")
+    out[#out + 1] = row("Time farming", ns.FormatDuration(fs.time))
+    out[#out + 1] = row("Gold + item value", ns.FormatMoney(fs.coin + fs.value))
+    out[#out + 1] = row("Gold per hour farming", ns.FormatMoney(fs.gph))
   end
   local best = ns.Segments.BestFarm()
   if best then
@@ -159,6 +188,13 @@ builders.Stats = function()
   if rec.bestMonth then out[#out + 1] = row("Best month |cff777777" .. rec.bestMonth.key .. "|r", UI.SignedMoney(rec.bestMonth.net)) end
   local sale = ns.Sales.Highest("auction")
   if sale then out[#out + 1] = row("Biggest auction sale: " .. (sale.link or sale.name), ns.FormatMoney(sale.gross), sale.link and select(10, ns.GetItemInfo(sale.link)), sale.link) end
+  local fs = ns.Segments.Farm()
+  if fs then
+    out[#out + 1] = header("Farm session")
+    out[#out + 1] = row("Time farming", ns.FormatDuration(fs.time))
+    out[#out + 1] = row("Gold + item value", ns.FormatMoney(fs.coin + fs.value))
+    out[#out + 1] = row("Gold per hour farming", ns.FormatMoney(fs.gph))
+  end
   local best = ns.Segments.BestFarm()
   if best then out[#out + 1] = row("Best farm: " .. best.zone, ns.FormatMoney(best.gph, true) .. "/h") end
   local crafts = 0
@@ -436,14 +472,40 @@ local function farmRows(out, list)
 end
 
 builders.Farms = function()
-  local out = { header("Zones by gold per hour |cff777777(" .. ns.CharLabel(ns.ViewKey()) .. ")|r") }
+  local out = {}
+  -- Farm session: click the row (or the button below) to start or stop.
+  local fs = ns.Segments.Farm()
+  if fs then
+    local d = row("|cff66dd66Farm session running|r  " .. (fs.zone or "") .. (fs.paused and "  |cffff6060(" .. ns.Session.PauseText() .. ")|r" or "") ..
+      "  |cff777777click to stop|r", ns.FormatDuration(fs.time) .. "   " .. ns.FormatMoney(fs.coin + fs.value, true) .. "   " .. ns.FormatMoney(fs.gph, true) .. "/h")
+    d.notice, d.onToggle = true, function() ns.Segments.ToggleFarm() end
+    out[#out + 1] = d
+  else
+    local d = row("No farm session running. Click here to start one.", "")
+    d.notice, d.onToggle = true, function() ns.Segments.ToggleFarm() end
+    out[#out + 1] = d
+    out[#out + 1] = row("|cff888888Only time and loot inside a farm session count toward the zones below, so questing and leveling stay out.|r", "")
+  end
+  out[#out + 1] = header("Zones by gold per hour |cff777777(" .. ns.CharLabel(ns.ViewKey()) .. ")|r")
   local mine = ns.Segments.FarmList(ns.ViewKey())
-  if #mine == 0 then out[#out + 1] = row("|cff888888Spend a few minutes in a zone to see it here.|r", "") end
+  if #mine == 0 then out[#out + 1] = row("|cff888888Run a farm session for a few minutes in a zone to see it here.|r", "") end
   farmRows(out, mine)
   out[#out + 1] = header("All characters |cff777777(used for best farm)|r")
   local all = ns.Segments.FarmList()
   if #all == 0 then out[#out + 1] = row("|cff888888Nothing yet.|r", "") end
   farmRows(out, all)
+  out[#out + 1] = { header = true, left = "Past farm sessions", cols = { false, "Time", "Gold + items", "Gold / h" } }
+  local shown = 0
+  for _, ps in ipairs(ns.db.farmSessions or {}) do
+    if ps.char == ns.ViewKey() then
+      shown = shown + 1
+      local d = row(date("%m-%d %H:%M", ps.t) .. "  " .. (ps.zone or "?"))
+      d.cols = { false, ns.FormatDuration(ps.duration), ns.FormatMoney(ps.coin + ps.value, true), ns.FormatMoney(ps.gph, true) }
+      out[#out + 1] = d
+      if shown >= 20 then break end
+    end
+  end
+  if shown == 0 then out[#out + 1] = row("|cff888888Farm sessions are saved here when you stop them.|r", "") end
   return out
 end
 
@@ -706,26 +768,23 @@ local function getRow(i)
   r.bg:SetTexture("Interface\\Buttons\\WHITE8x8")
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(16, 16)
-  r.icon:SetPoint("LEFT", 4, 0)
+  r.icon:SetPoint("LEFT", 10, 0)
   r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  r.left = UI.Text(r)
-  r.right = UI.Text(r, nil, "RIGHT")
-  r.right:SetPoint("RIGHT", -6, 0)
+  r.left = UI.W.Text(r, 12)
+  r.right = UI.W.Text(r, 12, 0.92, 0.92, 0.92, "RIGHT")
+  r.right:SetPoint("RIGHT", -10, 0)
   r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
   -- Optional right-aligned columns (Crafting tab).
   r.cols = {}
   local COL_W = { 46, 70, 70, 80 }
-  local x = -6
+  local x = -10
   for c = 4, 1, -1 do
-    local fs = UI.Text(r, nil, "RIGHT")
+    local fs = UI.W.Text(r, 11, 0.92, 0.92, 0.92, "RIGHT")
     fs:SetWidth(COL_W[c])
     fs:SetPoint("RIGHT", x, 0)
     x = x - COL_W[c] - 8
     r.cols[c] = fs
   end
-  r.line = UI.Line(r)
-  r.line:SetPoint("BOTTOMLEFT", 4, 0)
-  r.line:SetPoint("BOTTOMRIGHT", -4, 0)
   r:SetScript("OnEnter", function(self)
     if not self.data or self.data.header then return end
     local c = UI.colors.bgHover
@@ -760,28 +819,39 @@ end
 local function render()
   if not win or not win:IsShown() then return end
   local data = builders[activeTab]()
-  if win.pause then win.pause:SetText(ns.Session.paused and "Resume" or "Pause") end
+  if win.pause then win.pause.text:SetText(ns.Session.paused and "Resume" or "Pause") end
+  if win.farm then
+    local on = ns.Segments.Farming()
+    win.farm.text:SetText(on and "Stop farm session" or "Start farm session")
+    local A = UI.W.ACCENT
+    if on then win.farm:SetBackdropBorderColor(0.4, 0.87, 0.4, 0.9) else win.farm:SetBackdropBorderColor(A[1], A[2], A[3], 0.8) end
+  end
+  local stripe = 0
   for i, d in ipairs(data) do
     local r = getRow(i)
     r.data = d
     r:Show()
+    local A = UI.W.ACCENT
     if d.header then
-      r.left:SetFontObject("GameFontNormal")
-      r.left:SetPoint("LEFT", 4, 0)
+      -- Section header: accent text on a slightly lighter band.
+      UI.W.Font(r.left, 12)
+      r.left:SetTextColor(A[1], A[2], A[3])
+      r.left:SetPoint("LEFT", 10, 0)
       r.icon:Hide()
-      r.line:Show()
-      r.baseColor = { 0, 0, 0, 0 }
+      r.baseColor = { 1, 1, 1, 0.07 }
+      stripe = 0
     else
-      r.left:SetFontObject(d.notice and "GameFontNormal" or d.big and "GameFontHighlight" or "GameFontHighlightSmall")
-      r.line:Hide()
+      stripe = stripe + 1
+      UI.W.Font(r.left, (d.notice or d.big) and 13 or 12)
+      if d.notice then r.left:SetTextColor(A[1], A[2], A[3]) else r.left:SetTextColor(0.92, 0.92, 0.92) end
       if d.icon then
         r.icon:SetTexture(d.icon) r.icon:Show()
         r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
       else
         r.icon:Hide()
-        r.left:SetPoint("LEFT", 8, 0)
+        r.left:SetPoint("LEFT", 12, 0)
       end
-      r.baseColor = d.notice and { 1, 0.65, 0.1, 0.16 } or (i % 2 == 0) and UI.colors.bgRow or { 0, 0, 0, 0 }
+      r.baseColor = d.notice and { 1, 0.65, 0.1, 0.16 } or (stripe % 2 == 1) and { 1, 1, 1, 0.035 } or { 1, 1, 1, 0.02 }
     end
     r.bg:SetVertexColor(unpack(r.baseColor))
     r.left:SetText(d.left or "")
@@ -791,7 +861,7 @@ local function render()
       for c = 1, 4 do
         if d.cols[c] then
           r.cols[c]:SetText(d.cols[c])
-          r.cols[c]:SetFontObject(d.header and "GameFontDisableSmall" or "GameFontHighlightSmall")
+          if d.header then r.cols[c]:SetTextColor(0.62, 0.62, 0.66) else r.cols[c]:SetTextColor(0.92, 0.92, 0.92) end
           r.cols[c]:Show()
           first = first or r.cols[c]
         else
@@ -823,67 +893,116 @@ local function selectTab(name)
   activeTab = name
   for _, t in ipairs(tabs) do
     local on = t.name == name
-    t.text:SetFontObject(on and "GameFontNormal" or "GameFontDisableSmall")
-    t.underline:SetShown(on)
+    t.sel:SetShown(on)
+    t.bar:SetShown(on)
+    t.text:SetTextColor(on and 1 or 0.82, on and 1 or 0.82, on and 1 or 0.84)
+  end
+  if win.title then
+    win.title:SetText(name)
+    win.subtitle:SetText(NAV[name] and NAV[name][2] or "")
   end
   local isCraft = name == "Crafting"
   if MW.toolbar then MW.toolbar:SetShown(isCraft) end
-  local tbH = MW.toolbarH or 22
+  local tbH = MW.toolbarH or 24
   local isWealth = name == "Wealth"
   local isItems = name == "Items"
   if MW.chart then MW.chart:SetShown(isWealth) end
   if MW.itemBar then MW.itemBar:SetShown(isItems) end
-  list:SetPoint("TOPLEFT", 10, isCraft and (-133 - tbH - 6) or isWealth and (-133 - 120 - 8) or isItems and (-133 - 22 - 6) or -134)
+  list:SetPoint("TOPLEFT", LEFT, -(TOP + (isCraft and (tbH + 6) or isWealth and (120 + 8) or isItems and (24 + 6) or 0)))
   list:SetVerticalScroll(0)
   render()
 end
 
 local function build()
   win = CreateFrame("Frame", "LedgerOfAzerothWindow", UIParent, "BackdropTemplate")
+  local W = UI.W
   local size = ns.db.winSize
-  win:SetSize(size and size[1] or WIDTH, size and size[2] or HEIGHT)
+  win:SetSize(math.max(size and size[1] or WIDTH, MIN_W), math.max(size and size[2] or HEIGHT, MIN_H))
   win:SetFrameStrata("HIGH")
   win:SetToplevel(true)
-  UI.Panel(win)
+  W.Box(win, 0.97)
+  win:SetBackdropColor(0.055, 0.055, 0.065, 0.97)
+  win:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.35)
   UI.MakeMovable(win, "winPos")
   UI.RestorePos(win, "winPos", { "CENTER", "CENTER", 0, 40 })
   tinsert(UISpecialFrames, "LedgerOfAzerothWindow") -- Escape closes it
 
-  local icon = win:CreateTexture(nil, "ARTWORK")
-  icon:SetSize(22, 22)
-  icon:SetPoint("TOPLEFT", 12, -10)
-  icon:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
-  local title = UI.Text(win, "GameFontNormalLarge")
-  title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-  title:SetText("Ledger of Azeroth")
-  local sub = UI.Text(win, "GameFontDisableSmall")
-  sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
-  local prices = {}
-  if ns.Prices.HasTSM() then prices[#prices + 1] = "TSM" end
-  if ns.Prices.HasAuctionator() then prices[#prices + 1] = "Auctionator" end
-  sub:SetText(#prices > 0 and ("prices: " .. table.concat(prices, ", ")) or "prices: vendor only")
+  -- Sidebar: logo, then one button per tab.
+  local side = W.Flat(win, "BACKGROUND", 0.03, 0.03, 0.04, 0.85)
+  side:SetPoint("TOPLEFT", 1, -1)
+  side:SetPoint("BOTTOMLEFT", 1, 1)
+  side:SetWidth(SIDEBAR)
+  local sideLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  sideLine:SetWidth(1)
+  sideLine:SetPoint("TOPLEFT", SIDEBAR, -1)
+  sideLine:SetPoint("BOTTOMLEFT", SIDEBAR, 1)
+  local logo = win:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(40, 40)
+  logo:SetPoint("TOPLEFT", 16, -16)
+  logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  local l1 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  l1:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -2)
+  l1:SetText("Ledger of")
+  local l2 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
+  l2:SetText("Azeroth")
+  local sideTop = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  sideTop:SetHeight(1)
+  sideTop:SetPoint("TOPLEFT", 1, -72)
+  sideTop:SetWidth(SIDEBAR - 1)
 
-  local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", 2, 2)
-  local gear = CreateFrame("Button", nil, win)
-  gear:SetSize(18, 18)
-  gear:SetPoint("RIGHT", close, "LEFT", -2, 0)
-  gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-  gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
-  gear:SetScript("OnClick", function() ns.Options.Open() end)
-  gear:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Options", 1, 0.82, 0)
-    GameTooltip:Show()
-  end)
-  gear:SetScript("OnLeave", GameTooltip_Hide)
+  tabs = {}
+  for i, name in ipairs(TAB_ORDER) do
+    local b = CreateFrame("Button", nil, win)
+    b.name = name
+    b:SetSize(SIDEBAR - 1, 32)
+    b:SetPoint("TOPLEFT", 1, -80 - (i - 1) * 33)
+    b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
+    b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
+    b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
+    b.bar:SetWidth(3) b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(18, 18)
+    ic:SetPoint("LEFT", 20, 0)
+    ic:SetTexture(NAV[name][1])
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetDesaturated(true)
+    ic:SetAlpha(0.85)
+    b.text = W.Text(b, 13)
+    b.text:SetPoint("LEFT", ic, "RIGHT", 12, 0)
+    b.text:SetText(name)
+    b:SetScript("OnEnter", function(self) self.hl:Show() end)
+    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    b:SetScript("OnClick", function() selectTab(name) end)
+    tabs[i] = b
+  end
+  local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("LedgerOfAzeroth", "Version")
+  local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
+  ver:SetPoint("BOTTOMLEFT", 16, 12)
+  ver:SetText("v" .. (version or "?"))
+
+  -- Header: tab name, what the tab shows, and the window controls.
+  win.title = W.Text(win, 24, 1, 1, 1)
+  win.title:SetPoint("TOPLEFT", SIDEBAR + 20, -20)
+  win.subtitle = W.Text(win, 12, 0.7, 0.7, 0.74)
+  win.subtitle:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 1, -6)
+  local headLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  headLine:SetHeight(1)
+  headLine:SetPoint("TOPLEFT", SIDEBAR + 1, -78)
+  headLine:SetPoint("TOPRIGHT", -1, -78)
+
+  local close = W.Button(win, 30, "X", function() win:Hide() end)
+  close:SetPoint("TOPRIGHT", -14, -14)
+  local gear = W.Button(win, 84, "Options", function() ns.Options.Open() end)
+  gear:SetPoint("RIGHT", close, "LEFT", -6, 0)
 
   -- Which character's data the window shows.
-  win.charPick = UI.W.Dropdown(win, 210, ns.Data.Characters(), function() return ns.ViewKey() end, function(v)
+  win.charPick = W.Dropdown(win, 200, ns.Data.Characters(), function() return ns.ViewKey() end, function(v)
     ns.db.settings.viewChar = (v ~= ns.charKey) and v or nil
     MW.Refresh()
   end)
-  win.charPick:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+  win.charPick:SetHeight(30)
+  win.charPick:SetPoint("RIGHT", gear, "LEFT", -6, 0)
   win.charPick:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Character", 1, 0.82, 0)
@@ -892,75 +1011,46 @@ local function build()
   end)
   win.charPick:SetScript("OnLeave", GameTooltip_Hide)
 
-  local line = UI.Line(win)
-  line:SetPoint("TOPLEFT", 10, -40)
-  line:SetPoint("TOPRIGHT", -10, -40)
-
   -- Stat cards
   cards = {}
   local labels = { "Gold / hour", "Today", "This week", "This month", "Lifetime" }
   for i, label in ipairs(labels) do
     local c = CreateFrame("Frame", nil, win, "BackdropTemplate")
-    c:SetHeight(44)
-    UI.Panel(c, { 1, 1, 1, 0.03 })
+    c:SetHeight(48)
+    W.Box(c, 0.5)
+    c:SetBackdropColor(1, 1, 1, 0.03)
     c:SetBackdropBorderColor(1, 1, 1, 0.08)
-    c.label = UI.Text(c, "GameFontDisableSmall")
-    c.label:SetPoint("TOPLEFT", 8, -7)
+    c.label = W.Text(c, 10, 0.62, 0.62, 0.66)
+    c.label:SetPoint("TOPLEFT", 10, -8)
     c.label:SetText(label:upper())
-    c.value = UI.Text(c, "GameFontHighlight")
-    c.value:SetPoint("BOTTOMLEFT", 8, 7)
+    c.value = W.Text(c, 14, 1, 1, 1)
+    c.value:SetPoint("BOTTOMLEFT", 10, 8)
     c.value:SetPoint("RIGHT", -6, 0)
     cards[i] = c
   end
 
-  -- Tabs
-  tabs = {}
-  local x = 12
-  for _, name in ipairs(TAB_ORDER) do
-    local t = CreateFrame("Button", nil, win)
-    t.name = name
-    t.text = UI.Text(t, "GameFontDisableSmall", "CENTER")
-    t.text:SetPoint("CENTER")
-    t.text:SetText(name)
-    local w = math.max(40, math.ceil((t.text.GetStringWidth and t.text:GetStringWidth()) or 44) + 14)
-    t:SetSize(w, 22)
-    t:SetPoint("TOPLEFT", x, -104)
-    x = x + w + 2
-    t.underline = UI.Line(t, 2)
-    t.underline:SetPoint("BOTTOMLEFT", 6, 0)
-    t.underline:SetPoint("BOTTOMRIGHT", -6, 0)
-    t.underline:SetVertexColor(1, 0.82, 0, 1)
-    t:SetScript("OnClick", function() selectTab(name) end)
-    t:SetScript("OnEnter", function(self) if activeTab ~= name then self.text:SetFontObject("GameFontHighlightSmall") end end)
-    t:SetScript("OnLeave", function(self) if activeTab ~= name then self.text:SetFontObject("GameFontDisableSmall") end end)
-    tabs[#tabs + 1] = t
-  end
-  local tabLine = UI.Line(win)
-  tabLine:SetPoint("TOPLEFT", 10, -127)
-  tabLine:SetPoint("TOPRIGHT", -10, -127)
-  tabLine:SetVertexColor(1, 1, 1, 0.08)
-
   -- List
   list = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
-  list:SetPoint("TOPLEFT", 10, -134)
-  list:SetPoint("BOTTOMRIGHT", -30, 34)
+  list:SetPoint("TOPLEFT", LEFT, -TOP)
+  list:SetPoint("BOTTOMRIGHT", -(RIGHT + 22), FOOT + 6)
   list.child = CreateFrame("Frame", nil, list)
-  list.child:SetSize(win:GetWidth() - 40, 1)
+  list.child:SetSize(win:GetWidth() - LEFT - RIGHT - 22, 1)
   list:SetScrollChild(list.child)
 
   -- Wealth chart: account net worth per day (gold + items), last 30 days.
   local chart = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  chart:SetPoint("TOPLEFT", 10, -133)
-  chart:SetPoint("TOPRIGHT", -10, -133)
+  chart:SetPoint("TOPLEFT", LEFT, -TOP)
+  chart:SetPoint("TOPRIGHT", -RIGHT, -TOP)
   chart:SetHeight(120)
-  UI.Panel(chart, { 1, 1, 1, 0.02 })
+  UI.W.Box(chart, 0.5)
+  chart:SetBackdropColor(1, 1, 1, 0.02)
   chart:SetBackdropBorderColor(1, 1, 1, 0.08)
   chart:Hide()
   chart.bars = {}
-  chart.label = UI.Text(chart, "GameFontDisableSmall")
+  chart.label = UI.W.Text(chart, 10, 0.62, 0.62, 0.66)
   chart.label:SetPoint("TOPLEFT", 8, -6)
   chart.label:SetText("NET WORTH, LAST 30 DAYS  |cffffd700gold|r + |cff6fa8dcitems|r")
-  chart.maxText = UI.Text(chart, "GameFontDisableSmall", "RIGHT")
+  chart.maxText = UI.W.Text(chart, 10, 0.62, 0.62, 0.66, "RIGHT")
   chart.maxText:SetPoint("TOPRIGHT", -8, -6)
   MW.chart = chart
   function MW.DrawChart()
@@ -1006,8 +1096,8 @@ local function build()
   -- Items tab: one search box.
   do
     local bar = CreateFrame("Frame", nil, win)
-    bar:SetPoint("TOPLEFT", 10, -133)
-    bar:SetPoint("TOPRIGHT", -10, -133)
+    bar:SetPoint("TOPLEFT", LEFT, -TOP)
+    bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
     bar:SetHeight(24)
     bar:Hide()
     MW.itemBar = bar
@@ -1033,12 +1123,11 @@ local function build()
 
   -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
   local tb = CreateFrame("Frame", nil, win)
-  tb:SetPoint("TOPLEFT", 10, -133)
-  tb:SetPoint("TOPRIGHT", -10, -133)
+  tb:SetPoint("TOPLEFT", LEFT, -TOP)
+  tb:SetPoint("TOPRIGHT", -RIGHT, -TOP)
   tb:SetHeight(24)
   tb:Hide()
   MW.toolbar = tb
-  local W = UI.W
   local search = CreateFrame("EditBox", nil, tb)
   search:SetSize(150, 22)
   search:SetPoint("LEFT", 0, 0)
@@ -1103,7 +1192,7 @@ local function build()
 
   -- Flow layout: search box, then chips; wrap to a new line when full.
   local function layoutToolbar()
-    local width = win:GetWidth() - 20
+    local width = win:GetWidth() - LEFT - RIGHT
     local items = { search }
     for _, c in ipairs(chips) do items[#items + 1] = c end
     items[#items + 1] = good
@@ -1118,7 +1207,7 @@ local function build()
     end
     MW.toolbarH = -y + 22
     tb:SetHeight(MW.toolbarH)
-    if activeTab == "Crafting" then list:SetPoint("TOPLEFT", 10, -133 - MW.toolbarH - 6) end
+    if activeTab == "Crafting" then list:SetPoint("TOPLEFT", LEFT, -(TOP + MW.toolbarH + 6)) end
   end
   MW.LayoutToolbar = layoutToolbar
 
@@ -1148,36 +1237,45 @@ local function build()
   end
 
   -- Footer
-  local reset = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-  reset:SetSize(110, 20)
-  reset:SetPoint("BOTTOMLEFT", 10, 8)
-  reset:SetText("New session")
-  reset:SetScript("OnClick", function() ns.Session.Reset() render() end)
-  local pause = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-  pause:SetSize(90, 20)
+  local footLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
+  footLine:SetHeight(1)
+  footLine:SetPoint("BOTTOMLEFT", SIDEBAR + 1, FOOT)
+  footLine:SetPoint("BOTTOMRIGHT", -1, FOOT)
+  local reset = W.Button(win, 120, "New session", function() ns.Session.Reset() render() end)
+  reset:SetPoint("BOTTOMLEFT", LEFT, 13)
+  local pause = W.Button(win, 100, "Pause", function() ns.Session.TogglePause() render() end)
   pause:SetPoint("LEFT", reset, "RIGHT", 6, 0)
-  pause:SetText("Pause")
   win.pause = pause
-  pause:SetScript("OnClick", function(self)
-    self:SetText(ns.Session.TogglePause() and "Resume" or "Pause")
-    render()
+  -- Only time inside a farm session counts toward the Farms tab.
+  local farm = W.Button(win, 160, "Start farm session", function() ns.Segments.ToggleFarm() render() end, true)
+  farm:SetPoint("LEFT", pause, "RIGHT", 6, 0)
+  win.farm = farm
+  farm:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Farm session", 1, 0.82, 0)
+    GameTooltip:AddLine("Start one when you begin farming and stop it when you are done. Only that time and loot count toward your farms and best farm, so questing and leveling stay out of it.", 1, 1, 1, true)
+    GameTooltip:AddLine("Your normal session keeps running either way.", 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
   end)
-  local hint = UI.Text(win, "GameFontDisableSmall", "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", -12, 12)
-  hint:SetText("/loa help")
+  farm:HookScript("OnLeave", GameTooltip_Hide)
+  local hint = W.Text(win, 11, 0.5, 0.5, 0.55, "RIGHT")
+  local prices = {}
+  if ns.Prices.HasTSM() then prices[#prices + 1] = "TSM" end
+  if ns.Prices.HasAuctionator() then prices[#prices + 1] = "Auctionator" end
+  hint:SetText((#prices > 0 and ("Prices: " .. table.concat(prices, ", ")) or "Prices: vendor only") .. "   /loa help")
 
   -- Resizing: drag the bottom-right corner.
   local function layoutCards()
-    local cardW = (win:GetWidth() - 20 - (#cards - 1) * 8) / #cards
+    local cardW = (win:GetWidth() - LEFT - RIGHT - (#cards - 1) * 8) / #cards
     for i, c in ipairs(cards) do
       c:SetWidth(cardW)
       c:ClearAllPoints()
-      c:SetPoint("TOPLEFT", 10 + (i - 1) * (cardW + 8), -50)
+      c:SetPoint("TOPLEFT", LEFT + (i - 1) * (cardW + 8), -88)
     end
   end
   win:SetResizable(true)
-  if win.SetResizeBounds then win:SetResizeBounds(730, 400, 1500, 1200)
-  elseif win.SetMinResize then win:SetMinResize(730, 400) win:SetMaxResize(1400, 1200) end
+  if win.SetResizeBounds then win:SetResizeBounds(MIN_W, MIN_H, 1600, 1200)
+  elseif win.SetMinResize then win:SetMinResize(MIN_W, MIN_H) win:SetMaxResize(1600, 1200) end
   local grip = CreateFrame("Button", nil, win)
   grip:SetSize(16, 16)
   grip:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -1206,13 +1304,13 @@ local function build()
   end)
   win:SetScript("OnSizeChanged", function()
     layoutCards()
-    list.child:SetWidth(math.max(win:GetWidth() - 40, 1))
+    list.child:SetWidth(math.max(win:GetWidth() - LEFT - RIGHT - 22, 1))
     layoutToolbar()
   end)
   layoutCards()
   layoutToolbar()
   hint:ClearAllPoints()
-  hint:SetPoint("BOTTOMRIGHT", -22, 12)
+  hint:SetPoint("BOTTOMRIGHT", -26, 22)
 
   win:SetScript("OnShow", render)
   win:Hide()

@@ -1,11 +1,14 @@
 -- Farms and runs. Play time is split into segments: one per zone visit, or
--- one per dungeon / raid / battleground. Zone visits add up into "farms"
--- (gold per hour per zone, best farm). Instances are saved as "runs".
+-- one per dungeon / raid / battleground. Instances are saved as "runs".
+-- Zone visits add up into "farms" (gold per hour per zone, best farm), but
+-- only while a farm session is running: you start and stop that yourself,
+-- so questing and leveling never show up as a farm.
 local _, ns = ...
 local Seg = {}
 ns.Segments = Seg
 
 local cur
+local farm -- the running farm session: { startTime, time, coin, value, zones = { [zone] = seconds } }
 
 local RUN_TYPES = { party = "Dungeon", raid = "Raid", pvp = "Battleground", arena = "Arena", scenario = "Scenario" }
 
@@ -17,7 +20,11 @@ local function newSegment()
     start = GetTime(), startTime = time(),
     coin = 0, xp = 0, items = {}, kills = 0, bosses = {},
     bossLoot = {}, -- [boss name] = { at = seconds into the run, guid, items = { [itemID] = { link, qty } } }
+    farm = farm and true or nil,
+    pausedTotal = 0,
   }
+  -- A farm segment stops its clock while the session is paused.
+  if cur.farm and ns.Session and ns.Session.paused then cur.pausedAt = GetTime() end
   if RUN_TYPES[instType] then
     cur.run = RUN_TYPES[instType]
     cur.instance = name
@@ -27,11 +34,18 @@ local function newSegment()
   ns:Fire("SEGMENT_START", cur)
 end
 
+-- Seconds a segment has really been running (farm segments skip pauses).
+local function activeTime(s)
+  local dur = GetTime() - s.start - (s.pausedTotal or 0)
+  if s.pausedAt then dur = dur - (GetTime() - s.pausedAt) end
+  return math.max(dur, 0)
+end
+
 local function closeSegment()
   if not cur then return end
   local s = cur
   cur = nil
-  local dur = GetTime() - s.start
+  local dur = activeTime(s)
   local value = ns.Prices.ValueOfItems(s.items)
   if s.run then
     if dur < 60 then return end
@@ -43,7 +57,13 @@ local function closeSegment()
       bossLoot = s.bossLoot, zone = s.zone,
     })
     while #runs > 300 do table.remove(runs) end
-  else
+  elseif s.farm then
+    -- The farm session's own totals count every second; a zone needs a
+    -- minute before it is written to the farm list.
+    if farm then
+      farm.time, farm.coin, farm.value = farm.time + dur, farm.coin + s.coin, farm.value + value
+      if s.zone then farm.zones[s.zone] = (farm.zones[s.zone] or 0) + dur end
+    end
     if dur < 60 then return end
     local f = ns.db.farms[s.zone]
     if not f then f = { time = 0, coin = 0, value = 0, xp = 0, visits = 0, items = {} } ns.db.farms[s.zone] = f end
@@ -66,6 +86,81 @@ local function closeSegment()
 end
 
 function Seg.Current() return cur end
+
+---------------------------------------------------------------------------
+-- Farm sessions
+---------------------------------------------------------------------------
+function Seg.Farming() return farm ~= nil end
+
+-- Live totals of the running farm session, or nil.
+function Seg.Farm()
+  if not farm then return nil end
+  local t, coin, value = farm.time, farm.coin, farm.value
+  if cur and cur.farm and not cur.run then
+    t, coin, value = t + activeTime(cur), coin + cur.coin, value + ns.Prices.ValueOfItems(cur.items)
+  end
+  return { time = t, coin = coin, value = value, gph = ns.PerHour(coin + value, t), startTime = farm.startTime,
+    zone = cur and cur.zone, paused = cur and cur.pausedAt ~= nil }
+end
+
+function Seg.StartFarm()
+  if farm then return false end
+  closeSegment()
+  farm = { startTime = time(), time = 0, coin = 0, value = 0, zones = {} }
+  newSegment()
+  ns:Fire("FARM_SESSION", true)
+  return true
+end
+
+local function archiveFarm(f)
+  if not (f and (f.time or 0) >= 60) then return nil end
+  local best, bestT = nil, 0
+  for z, t in pairs(f.zones or {}) do if t > bestT then best, bestT = z, t end end
+  local rec = { t = f.startTime or time(), char = f.char or ns.charKey, duration = f.time, zone = best,
+    coin = f.coin or 0, value = f.value or 0, gph = ns.PerHour((f.coin or 0) + (f.value or 0), f.time) }
+  ns.db.farmSessions = ns.db.farmSessions or {}
+  table.insert(ns.db.farmSessions, 1, rec)
+  while #ns.db.farmSessions > 200 do table.remove(ns.db.farmSessions) end
+  return rec
+end
+
+-- Returns the saved record (nil when the session was under a minute).
+function Seg.StopFarm()
+  if not farm then return nil end
+  closeSegment()
+  local f = farm
+  farm = nil
+  newSegment()
+  local rec = archiveFarm(f)
+  ns:Fire("FARM_SESSION", false, rec)
+  return rec
+end
+
+function Seg.ToggleFarm()
+  if farm then
+    local rec = Seg.StopFarm()
+    if rec then
+      ns.Print("Farm session ended:", ns.FormatDuration(rec.duration) .. ",", ns.FormatMoney(rec.coin + rec.value, true) .. ",", ns.FormatMoney(rec.gph, true) .. "/h" .. (rec.zone and (" (" .. rec.zone .. ")") or ""))
+    else
+      ns.Print("Farm session ended. It was under a minute, so nothing was saved.")
+    end
+    return false
+  end
+  Seg.StartFarm()
+  ns.Print("Farm session started. Time and loot now count toward your farms until you stop it.")
+  return true
+end
+
+-- The session pausing (by hand, AFK, flight path, city) stops the farm clock.
+function Seg.SetPaused(on)
+  if not (cur and cur.farm) then return end
+  if on and not cur.pausedAt then
+    cur.pausedAt = GetTime()
+  elseif not on and cur.pausedAt then
+    cur.pausedTotal = (cur.pausedTotal or 0) + (GetTime() - cur.pausedAt)
+    cur.pausedAt = nil
+  end
+end
 
 -- Runs grouped by instance (and difficulty): count, average time and value.
 function Seg.RunSummary(charKey)
@@ -97,17 +192,33 @@ local function refresh()
   newSegment()
 end
 
+-- A farm session survives /reload and short relogs, like the play session.
+local RESUME_WINDOW = 15 * 60
 ns:Listen("READY", function()
+  local saved = ns.char and ns.char.farmSession
+  if ns.char then ns.char.farmSession = nil end
+  if saved and saved.saved and time() - saved.saved < RESUME_WINDOW then
+    farm = { startTime = saved.startTime, time = saved.time or 0, coin = saved.coin or 0, value = saved.value or 0, zones = saved.zones or {} }
+  elseif saved then
+    archiveFarm(saved)
+  end
   ns:On("PLAYER_ENTERING_WORLD", refresh)
   ns:On("ZONE_CHANGED_NEW_AREA", refresh)
   refresh()
 end)
-ns:On("PLAYER_LOGOUT", closeSegment)
-
-ns:Listen("MONEY", function(delta, cat)
-  if cur and cat == "loot" and delta > 0 then cur.coin = cur.coin + delta end
+ns:On("PLAYER_LOGOUT", function()
+  closeSegment()
+  if farm and ns.char then
+    ns.char.farmSession = { saved = time(), char = ns.charKey, startTime = farm.startTime, time = farm.time, coin = farm.coin, value = farm.value, zones = farm.zones }
+  end
 end)
-ns:Listen("XP", function(delta) if cur then cur.xp = cur.xp + delta end end)
+
+-- A paused farm segment ignores loot, like the paused session does.
+local function counting() return cur and not (cur.farm and cur.pausedAt) end
+ns:Listen("MONEY", function(delta, cat)
+  if counting() and cat == "loot" and delta > 0 then cur.coin = cur.coin + delta end
+end)
+ns:Listen("XP", function(delta) if counting() then cur.xp = cur.xp + delta end end)
 -- Loot per boss: after a boss dies, the first corpse or chest looted within
 -- a few minutes is the boss; everything from that source (and boss loot
 -- handed out directly) goes under that boss. The rest is trash.
@@ -118,7 +229,7 @@ local function addTo(items, entry)
 end
 
 ns:Listen("LOOT_ITEM", function(entry)
-  if not cur or not entry.itemID then return end
+  if not counting() or not entry.itemID then return end
   addTo(cur.items, entry)
   if not cur.run then return end
   local boss

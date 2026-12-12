@@ -142,6 +142,7 @@ local DEFAULTS = {
     pinsOnlyMyProfessions = true, -- hide mining/herb/fishing pins for professions this character lacks
     pinSizeWorld = 8,
     pinSizeMinimap = 8,
+    pinHideYards = 60,          -- minimap pins this close to you fade out (0 = never)
     pinAlpha = 0.85,            -- known spawns are drawn at 75% of this
     seedNodes = true,           -- show known spawns (Wowhead data) as well as your own
     pinFilter = { Mining = true, Herbalism = true, Fishing = true, Container = true },
@@ -159,6 +160,7 @@ local DEFAULTS = {
   sales = {},     -- newest first: { t, kind = auction|vendor, name, link, qty, gross, net, char }
   crafting = {},  -- [recipeID] = { name, profession, output, qtyMin, qtyMax, reagents = {{itemID, qty}}, castSecs, crafted, mCount, mSecs }
   pvp = {},
+  farmSessions = {}, -- newest first: farm sessions you started and stopped
   sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
   itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)
   itemNamesById = {}, -- [itemID] = name, for searching every character's items

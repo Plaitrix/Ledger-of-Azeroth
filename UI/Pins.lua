@@ -166,6 +166,7 @@ local function fill(which, mapID, add)
     end
   end
   for j = i + 1, #pools[which] do pools[which][j]:Hide() end
+  return i
 end
 
 -- World map: only the map being viewed (there are ~40,000 known spawns).
@@ -187,10 +188,49 @@ function Pins.RefreshMinimap(force)
   if mapID == miniMap and not force then return end
   miniMap = mapID
   HBDPins:RemoveAllMinimapIcons(REF)
+  Pins.miniCount = 0
   if not ns.db.settings.pinsMinimap or not mapID then return end
-  fill("mini", mapID, function(f, n)
+  Pins.miniCount = fill("mini", mapID, function(f, n)
+    f.near = nil
+    f:EnableMouse(true)
     HBDPins:AddMinimapIconMap(REF, f, mapID, n.x, n.y, false, false)
   end)
+  Pins.HideNear()
+end
+
+-- Minimap pins close to you fade out, so the game's own tracking dot (Find
+-- Minerals, Find Herbs) is not covered and you can see whether the node is
+-- really up. settings.pinHideYards = 0 turns this off. Routes are not pins
+-- and stay.
+function Pins.HideNear()
+  local n = Pins.miniCount or 0
+  if n == 0 or not HBD or not ns.db then return end
+  local yards = ns.db.settings.pinHideYards or 0
+  local pool = pools.mini
+  local px, py, w, h
+  if yards > 0 and miniMap then
+    px, py = HBD:GetPlayerZonePosition()
+    w, h = HBD:GetZoneSize(miniMap)
+  end
+  local active = px and py and w and h and w > 0 and h > 0
+  local limit = yards * yards
+  local alpha = ns.db.settings.pinAlpha
+  for i = 1, n do
+    local f = pool[i]
+    local node = f.node
+    if node and (f.near or f:IsShown()) then
+      local near = false
+      if active then
+        local dx, dy = (node.x - px) * w, (node.y - py) * h
+        near = dx * dx + dy * dy < limit
+      end
+      if near ~= (f.near or false) then
+        f.near = near or nil
+        f:SetAlpha(near and 0 or (node.seed and alpha * 0.75 or alpha))
+        f:EnableMouse(not near)
+      end
+    end
+  end
 end
 
 function Pins.Refresh()
@@ -228,5 +268,5 @@ ns:On("SKILL_LINES_CHANGED", onSkills)
 ns:On("LEARNED_SPELL_IN_TAB", onSkills)
 ns:On("SPELLS_CHANGED", onSkills)
 
-ns:Listen("READY", function() hookWorldMap() updateProfessions() C_Timer.After(1, function() updateProfessions() Pins.Refresh() end) end)
+ns:Listen("READY", function() C_Timer.NewTicker(0.25, Pins.HideNear) hookWorldMap() updateProfessions() C_Timer.After(1, function() updateProfessions() Pins.Refresh() end) end)
 ns:Listen("NODE_ADDED", queueRefresh)

@@ -83,6 +83,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "craftgph" and tonumber(arg) then
     s.craftBenchmark, s.craftCustomGPH = "custom", tonumber(arg)
     ns.Print("Crafting must beat", arg .. "g per hour.")
+  elseif cmd == "farm" then
+    ns.Segments.ToggleFarm()
+    if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
   elseif cmd == "farmmin" and tonumber(arg) then
     s.minFarmMinutes = tonumber(arg)
     ns.Print("Farms need at least", arg, "minutes to rank.")
@@ -108,6 +111,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
+    print("  /loa farm  - start or stop a farm session (only that time counts toward farms)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
   end
 end

@@ -50,6 +50,7 @@ function S.Reset(quiet)
   S.start = GetTime()
   S.startTime = time()
   S.paused = nil
+  if ns.Segments and ns.Segments.SetPaused then ns.Segments.SetPaused(false) end
   S.pausedTotal = 0
   S.coinLooted = 0      -- raw gold picked up from loot
   S.moneyNet = 0        -- every money change, all sources
@@ -76,6 +77,7 @@ local function setPaused(on)
     S.pausedTotal = S.pausedTotal + (GetTime() - S.paused)
     S.paused = nil
   end
+  if ns.Segments and ns.Segments.SetPaused then ns.Segments.SetPaused(S.paused ~= nil) end
 end
 
 -- Why the session should pause by itself right now: "afk", "taxi" (on a
@@ -183,6 +185,7 @@ ns:Listen("READY", function()
   S.startTime = saved.startTime or time()
   S.pausedTotal = 0
   S.paused = saved.paused and GetTime() or nil
+  if ns.Segments and ns.Segments.SetPaused then ns.Segments.SetPaused(S.paused ~= nil) end
   S.coinLooted, S.moneyNet = saved.coinLooted or 0, saved.moneyNet or 0
   S.items, S.lootLog = saved.items or {}, saved.lootLog or {}
   S.xp, S.levelsGained = saved.xp or 0, saved.levelsGained or 0
