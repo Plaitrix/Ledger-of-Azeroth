@@ -35,8 +35,10 @@ function D.Report()
   return table.concat(lines, "\n")
 end
 
--- A window with selectable text: the debug report and the CSV exports.
-function D.ShowText(titleText, hintText, text)
+-- A window with selectable text: the debug report, CSV exports and share
+-- texts. With accept = { label, fn }, it is a paste box instead: the button
+-- hands the text to fn, which returns ok and a message.
+function D.ShowText(titleText, hintText, text, accept)
   if not frame then
     local W = ns.UI.W
     frame = CreateFrame("Frame", "LedgerOfAzerothDebug", UIParent, "BackdropTemplate")
@@ -57,21 +59,41 @@ function D.ShowText(titleText, hintText, text)
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 14, -52)
     scroll:SetPoint("BOTTOMRIGHT", -34, 14)
+    frame.scroll = scroll
     local box = CreateFrame("EditBox", nil, scroll)
     box:SetMultiLine(true)
     box:SetAutoFocus(true)
     box:SetFontObject(GameFontHighlightSmall)
     box:SetWidth(560)
+    if box.SetMaxLetters then box:SetMaxLetters(0) end
+    if box.SetMaxBytes then box:SetMaxBytes(0) end
     box:SetScript("OnEscapePressed", function() frame:Hide() end)
     scroll:SetScrollChild(box)
     frame.box = box
+    frame.accept = W.Button(frame, 120, "", function()
+      local fn = frame.acceptFn
+      if not fn then return end
+      local ok, msg = fn(frame.box:GetText() or "")
+      if msg then ns.Print((ok and "" or "|cffff8080") .. msg .. (ok and "" or "|r")) end
+      if ok then frame:Hide() end
+    end, true)
+    frame.accept:SetPoint("BOTTOMRIGHT", -14, 12)
+    frame.note = W.Text(frame, 11, 0.6, 0.6, 0.65)
+    frame.note:SetPoint("BOTTOMLEFT", 14, 22)
+    frame.note:SetPoint("RIGHT", frame.accept, "LEFT", -10, 0)
   end
   frame.title:SetText(titleText)
   frame.hint:SetText(hintText)
-  frame.box:SetText(text)
+  frame.box:SetText(text or "")
+  frame.acceptFn = accept and accept[2] or nil
+  frame.accept:SetShown(accept ~= nil)
+  frame.note:SetShown(accept ~= nil and accept[3] ~= nil)
+  frame.note:SetText(accept and accept[3] or "")
+  if accept then frame.accept.text:SetText(accept[1]) end
+  frame.scroll:SetPoint("BOTTOMRIGHT", -34, accept and 52 or 14)
   frame:Show()
   frame.box:SetFocus()
-  frame.box:HighlightText()
+  if not accept then frame.box:HighlightText() end
 end
 
 function D.Show()

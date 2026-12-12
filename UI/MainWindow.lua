@@ -14,7 +14,7 @@ local TOP = 146                      -- first pixel under the stat cards
 local FOOT = 56
 local win, list, tabs, cards
 local activeTab = "Session"
-local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Runs", "Gathering", "Crafting", "Combat" }
+local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Guides", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
 -- name, icon, subtitle (shown under the title)
 local NAV = {
@@ -28,6 +28,7 @@ local NAV = {
   Items = { "Interface\\Icons\\INV_Box_01", "Search bags and banks on all characters, and ask for items." },
   Sales = { "Interface\\Icons\\INV_Scroll_03", "Auction house and vendor sales." },
   Farms = { "Interface\\Icons\\Trade_Herbalism", "Gold per hour by zone, from the farm sessions you start." },
+  Guides = { "Interface\\Icons\\INV_Misc_Map_01", "Where to farm, measured in gold per hour at today's prices. Beta." },
   Runs = { "Interface\\Icons\\INV_Misc_Key_03", "Dungeons, raids and battlegrounds, with loot per boss." },
   Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
   Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
@@ -65,6 +66,11 @@ builders.Session = function()
   out[#out + 1] = row("Time played", ns.FormatDuration(S.Elapsed()) .. (S.paused and (" (" .. S.PauseText() .. ")") or ""))
   out[#out + 1] = row("Looted gold", ns.FormatMoney(S.coinLooted))
   out[#out + 1] = row("Looted item value", ns.FormatMoney(value))
+  local best = ns.Tracker and ns.Tracker.best
+  if best then
+    out[#out + 1] = row("Best drop: " .. best.link .. (best.qty > 1 and ("  |cffaaaaaax" .. best.qty .. "|r") or ""), ns.FormatMoney(best.value),
+      select(10, ns.GetItemInfo(best.link)), best.link)
+  end
   out[#out + 1] = row("Gold per hour |cff777777(looted gold + item value)|r", ns.FormatMoney(S.GoldPerHour()))
   out[#out + 1] = row("Net gold change (all sources)", UI.SignedMoney(S.moneyNet))
   out[#out + 1] = row("Net gold per hour (all sources)", UI.SignedMoney(S.CashPerHour()))
@@ -113,7 +119,7 @@ end
 
 builders.Loot = function()
   local S, out = ns.Session, {}
-  out[#out + 1] = header("Looted this session (by value)")
+  out[#out + 1] = header("Looted this session (by value)  |cff777777Alt-click an item to watch it on the HUD|r")
   local items = sortedItems(S.items)
   if #items == 0 then out[#out + 1] = row("|cff888888Nothing looted yet.|r", "") end
   for _, it in ipairs(items) do out[#out + 1] = itemRow(it.link, it.qty) end
@@ -571,6 +577,16 @@ builders.Farms = function()
       "  |cff777777click to stop|r", ns.FormatDuration(fs.time) .. "   " .. ns.FormatMoney(fs.coin + fs.value, true) .. "   " .. ns.FormatMoney(fs.gph, true) .. "/h")
     d.notice, d.onToggle = true, function() ns.Segments.ToggleFarm() end
     out[#out + 1] = d
+    local pct, text = ns.Tracker.TargetProgress(fs)
+    local t = row(pct and ("Target: " .. text .. "  |cff777777click to change|r") or "|cff888888No target for this farm session. Click to set one: gold (200g) or time (45m).|r",
+      pct and (math.floor(pct * 100) .. "%") or "")
+    if pct then t.bar, t.barDone = pct, pct >= 1 end
+    t.onToggle = function() StaticPopup_Show("LEDGEROFAZEROTH_FARM_TARGET") end
+    out[#out + 1] = t
+    if fs.guide then
+      local g = ns.Guides.Get(fs.guide)
+      out[#out + 1] = row("Guide: " .. (g and g.name or "?") .. "  |cff777777(stop the farm session to save your result)|r", "")
+    end
   else
     local d = row("No farm session running. Click here to start one.", "")
     d.notice, d.onToggle = true, function() ns.Segments.ToggleFarm() end
@@ -585,18 +601,253 @@ builders.Farms = function()
   local all = ns.Segments.FarmList()
   if #all == 0 then out[#out + 1] = row("|cff888888Nothing yet.|r", "") end
   farmRows(out, all)
-  out[#out + 1] = { header = true, left = "Past farm sessions", cols = { false, "Time", "Gold + items", "Gold / h" } }
+  -- Routes followed during farm sessions.
+  local routes = {}
+  for _, r in ipairs(ns.Routes.All()) do
+    local st = ns.Routes.Stats(r)
+    if st then routes[#routes + 1] = { r = r, st = st } end
+  end
+  if #ns.Routes.All() > 0 then
+    out[#out + 1] = { header = true, left = "Routes |cff777777(while you follow one in a farm session)|r", cols = { false, "Laps", "Avg lap", "Gold / h" } }
+    table.sort(routes, function(a, b) return a.st.gph > b.st.gph end)
+    if #routes == 0 then out[#out + 1] = row("|cff888888Follow a route that shows on your map during a farm session: laps, lap times and gold per hour show up here.|r", "") end
+    for _, e in ipairs(routes) do
+      local d = row(e.r.name .. "  |cff777777" .. ns.Routes.MapName(e.r.map) .. ", " .. ns.FormatDuration(e.st.time) ..
+        (e.st.bestLap and (", best lap " .. ns.FormatDuration(e.st.bestLap)) or "") .. "|r")
+      d.cols = { false, tostring(e.st.laps), e.st.avgLap and ns.FormatDuration(e.st.avgLap) or "-", ns.FormatMoney(e.st.gph, true) }
+      out[#out + 1] = d
+    end
+  end
+  out[#out + 1] = { header = true, left = "Past farm sessions |cff777777(click one to make a guide from it)|r", cols = { false, "Time", "Gold + items", "Gold / h" } }
   local shown = 0
   for _, ps in ipairs(ns.db.farmSessions or {}) do
     if ps.char == ns.ViewKey() then
       shown = shown + 1
-      local d = row(date("%m-%d %H:%M", ps.t) .. "  " .. (ps.zone or "?"))
+      local g = ps.guide and ns.Guides.Get(ps.guide)
+      local d = row(date("%m-%d %H:%M", ps.t) .. "  " .. (ps.zone or "?") .. (g and ("  |cff777777guide: " .. g.name .. "|r") or "") ..
+        ((ps.gathers or 0) > 0 and ("  |cff777777" .. ps.gathers .. " gathered|r") or ""))
       d.cols = { false, ns.FormatDuration(ps.duration), ns.FormatMoney(ps.coin + ps.value, true), ns.FormatMoney(ps.gph, true) }
+      d.onToggle = function() ns.GuideEditor.FromFarm(ps) end
       out[#out + 1] = d
       if shown >= 20 then break end
     end
   end
   if shown == 0 then out[#out + 1] = row("|cff888888Farm sessions are saved here when you stop them.|r", "") end
+  return out
+end
+
+StaticPopupDialogs["LEDGEROFAZEROTH_FARM_TARGET"] = {
+  text = "Target for this farm session: gold (200 or 200g) or time (45m, 1h30m). Type off to clear it.",
+  button1 = OKAY or "Okay", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 12,
+  OnAccept = function(self)
+    local b = self.editBox or self.EditBox
+    local _, msg = ns.Tracker.SetFarmTarget(b and b:GetText() or "")
+    ns.Print(msg)
+    MW.Refresh()
+  end,
+  EditBoxOnEnterPressed = function(self)
+    local _, msg = ns.Tracker.SetFarmTarget(self:GetText() or "")
+    ns.Print(msg)
+    self:GetParent():Hide()
+    MW.Refresh()
+  end,
+  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+---------------------------------------------------------------------------
+-- Guides (beta)
+---------------------------------------------------------------------------
+local guideOpen = {}
+local guideUI = { search = "", fits = true }
+MW.guideFilter = guideUI
+MW.guideOpen = guideOpen
+
+-- Long text cut into lines that fit a row.
+local function wrap(text, width)
+  local out = {}
+  for para in ((text or "") .. "\n"):gmatch("(.-)\n") do
+    local line = ""
+    for word in para:gmatch("%S+") do
+      if line ~= "" and #line + #word + 1 > width then out[#out + 1] = line line = word
+      else line = (line == "" and word) or (line .. " " .. word) end
+    end
+    out[#out + 1] = line
+  end
+  while #out > 0 and out[#out] == "" do out[#out] = nil end
+  return out
+end
+
+local function guideIcon(g)
+  local id = g.items and g.items[1]
+  local icon = id and select(10, ns.GetItemInfo(id))
+  if icon then return icon end
+  local PROF_ICONS = { Mining = "Interface\\Icons\\Trade_Mining", Herbalism = "Interface\\Icons\\Trade_Herbalism",
+    Skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", Fishing = "Interface\\Icons\\Trade_Fishing" }
+  return PROF_ICONS[g.prof] or "Interface\\Icons\\INV_Misc_Map_01"
+end
+
+local function action(text, fn)
+  local d = row("      " .. text, "")
+  d.action, d.onToggle = true, fn
+  return d
+end
+
+local function guideDetails(out, g, running)
+  local G = ns.Guides
+  local width = math.max(math.floor(((list and list.child:GetWidth() or 700) - 60) / 6.4), 40)
+  local function line(text, right) out[#out + 1] = row("      " .. text, right or "") end
+  -- What it is
+  local text = g.text
+  if g.starter then
+    text = "Every known spawn point of " .. g.nodes[1] .. " in " .. g.zone .. " (" .. g.spawns .. "), with a route through all of them. " ..
+      "Start it, follow the line on your map and minimap, and gather what is up. Nodes respawn while you go around, so keep looping."
+  end
+  for _, l in ipairs(wrap(text, width)) do line("|cffd8d8d8" .. l .. "|r") end
+  local needs = {}
+  if g.prof then needs[#needs + 1] = g.prof .. (g.skill and (" " .. g.skill) or "") end
+  if g.levelMin or g.levelMax then needs[#needs + 1] = "level " .. (g.levelMin or 1) .. (g.levelMax and ("-" .. g.levelMax) or "+") end
+  if g.faction then needs[#needs + 1] = g.faction end
+  local lo, hi = G.MapLevels(g.map)
+  local where = g.zone or (g.map and G.MapName(g.map))
+  if where or #needs > 0 then
+    line("|cff999999" .. (where and ("Zone: " .. where .. (lo and (" (level " .. lo .. "-" .. hi .. ")") or "") .. "   ") or "") ..
+      (#needs > 0 and ("Needs: " .. table.concat(needs, ", ")) or "") .. (g.author and ("   By " .. g.author) or "") .. "|r")
+  end
+  local fits, why = G.Fits(g)
+  if not fits then line("|cffff6060Not for this character yet: " .. why .. ".|r") end
+  -- Measured
+  local m = G.Measured(g)
+  if m.mine then
+    line("Your runs: " .. m.mine.runs .. ", " .. ns.FormatDuration(m.mine.time) ..
+      ((m.mine.gathers or 0) > 0 and (", " .. m.mine.gathers .. " gathered") or ""), ns.FormatMoney(m.mineGPH or 0, true) .. "/h")
+  end
+  if m.others then
+    line("Other players: " .. m.others.testers .. " sent results, " .. m.others.runs .. " runs, " .. ns.FormatDuration(m.others.time),
+      ns.FormatMoney(m.othersGPH or 0, true) .. "/h")
+  end
+  if m.authorGPH then line("The author's run: " .. ns.FormatDuration(g.rate.time), ns.FormatMoney(m.authorGPH, true) .. "/h") end
+  if not m.best then line("|cff888888Not measured yet. Start it and farm for a while: your result is saved when you stop.|r") end
+  -- Route
+  local r = G.RouteOf(g.id)
+  if r then
+    local yards = ns.Routes.Yards(r)
+    local st = ns.Routes.Stats(r)
+    line("Route: " .. ns.Routes.Points(r) .. " stops" .. (yards and (", " .. BreakUpLargeNumbers(math.floor(yards)) .. " yards") or "") ..
+      (st and (", " .. st.laps .. " laps" .. (st.avgLap and (", " .. ns.FormatDuration(st.avgLap) .. " a lap") or "")) or ""),
+      st and (ns.FormatMoney(st.gph, true) .. "/h on it") or "")
+  elseif g.route or (g.map and g.nodes) then
+    line("|cff999999Route: made when you start the guide.|r")
+  end
+  -- Items it is about, at today's prices
+  for _, id in ipairs(g.items or {}) do
+    local link = ns.Prices.LinkFor(id)
+    local ir = itemRow(link, 1)
+    ir.left = "      " .. ir.left:gsub("  |cffaaaaaax1|r", "  |cff777777each|r")
+    out[#out + 1] = ir
+  end
+  -- What you can do
+  if running then
+    local d = action("|cff66dd66Stop this guide|r  |cff777777(saves your result)|r", function() G.Stop() end)
+    out[#out + 1] = d
+  else
+    out[#out + 1] = action("Start this guide", function() G.Start(g.id) end)
+  end
+  if g.map and WorldMapFrame then
+    out[#out + 1] = action("Show the zone on the world map", function()
+      if not WorldMapFrame:IsShown() then if ToggleWorldMap then ToggleWorldMap() else WorldMapFrame:Show() end end
+      if WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, g.map) end
+    end)
+  end
+  if m.mine then out[#out + 1] = action("Send my result to the author  |cff777777(copy a line of text)|r", function() ns.GuideEditor.ShareResult(g.id) end) end
+  if not g.starter then out[#out + 1] = action("Share this guide  |cff777777(copy a line of text)|r", function() ns.GuideEditor.Share(g) end) end
+  if g.mine then out[#out + 1] = action("Change this guide", function() ns.GuideEditor.Open(g) end)
+  else out[#out + 1] = action("Make my own copy to change", function() ns.GuideEditor.CopyOf(g) end) end
+  for _, o in ipairs(G.Others(g.id)) do
+    local d = row("      |cff888888Result " .. (o.at and date("%m-%d", o.at) or "") .. ": " .. ns.FormatDuration(o.t) .. ", " .. (o.runs or 1) .. " runs" ..
+      (o.lv and (", level " .. o.lv) or "") .. "  (click to remove it)|r", ns.FormatMoney(G.PerHour({ time = o.t, coin = o.c, items = o.i }) or 0, true) .. "/h")
+    d.onToggle = function() G.ForgetOther(g.id, o.k) end
+    out[#out + 1] = d
+  end
+  if m.mine then out[#out + 1] = action("|cffff8080Forget my results|r", function()
+    StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", "Forget your results for \"" .. g.name .. "\"?", nil, function() G.ClearMine(g.id) end)
+  end) end
+  if not g.starter then out[#out + 1] = action("|cffff8080Delete this guide|r", function()
+    StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", "Delete the guide \"" .. g.name .. "\" and your results for it?", nil, function() G.Delete(g.id, true) end)
+  end) end
+end
+
+local function guideRows(out, list_, runId)
+  local G = ns.Guides
+  local items = {}
+  for _, g in ipairs(list_) do
+    local fits = G.Fits(g)
+    local hay = ((g.name or "") .. " " .. (g.zone or "")):lower()
+    if (not guideUI.fits or fits or g.id == runId) and (guideUI.search == "" or hay:find(guideUI.search, 1, true)) then
+      local m = G.Measured(g)
+      local _, _, price = G.MainItem(g)
+      items[#items + 1] = { g = g, m = m, price = price or 0, fits = fits }
+    end
+  end
+  table.sort(items, function(a, b)
+    if (a.m.best ~= nil) ~= (b.m.best ~= nil) then return a.m.best ~= nil end
+    if a.m.best and b.m.best and a.m.best ~= b.m.best then return a.m.best > b.m.best end
+    if a.price ~= b.price then return a.price > b.price end
+    return a.g.name < b.g.name
+  end)
+  for _, e in ipairs(items) do
+    local g, m = e.g, e.m
+    local open = guideOpen[g.id]
+    local running = g.id == runId
+    local sub = {}
+    if g.prof then sub[#sub + 1] = g.prof .. (g.skill and (" " .. g.skill) or "") end
+    if g.spawns then sub[#sub + 1] = g.spawns .. " spawns" end
+    if not g.starter and not g.mine then sub[#sub + 1] = "shared" end
+    local d = row((open and minus() or plus()) .. (running and "|cff66dd66" or (e.fits and "" or "|cff999999")) .. g.name .. "|r" ..
+      (#sub > 0 and ("  |cff777777" .. table.concat(sub, ", ") .. "|r") or "") .. (running and "  |cff66dd66running|r" or ""), nil, guideIcon(g))
+    local who = m.from == "others" and " |cff6fa8dc*|r" or m.from == "author" and " |cff999999*|r" or ""
+    d.cols = { false, false, e.price > 0 and ns.FormatMoney(e.price, true) or "-", m.best and (ns.FormatMoney(m.best, true) .. who) or "|cff777777-|r" }
+    d.onToggle = function() guideOpen[g.id] = not open end
+    out[#out + 1] = d
+    if open then guideDetails(out, g, running) end
+  end
+  return #items
+end
+
+builders.Guides = function()
+  local out, G = {}, ns.Guides
+  local g, run = G.Running()
+  if g and run.waiting then
+    local d = row("|cffe8b860Ready:|r " .. g.name .. "  |cff777777the farm session starts when you get to " .. (g.zone or "the zone") .. "; click to cancel|r", "")
+    d.notice, d.onToggle = true, function() G.Stop() end
+    out[#out + 1] = d
+  elseif g then
+    local fs = ns.Segments.Farm()
+    local d = row("|cff66dd66Running:|r " .. g.name .. "  |cff777777click to stop and save your result|r",
+      fs and (ns.FormatDuration(fs.time) .. "   " .. ns.FormatMoney(fs.coin + fs.value, true) .. "   " .. ns.FormatMoney(fs.gph, true) .. "/h") or "")
+    d.notice, d.onToggle = true, function() G.Stop() end
+    out[#out + 1] = d
+  else
+    local d = row("Beta: pick a guide, press Start and farm. What you make is saved under the guide when you stop.", "")
+    d.notice = true
+    out[#out + 1] = d
+  end
+  local cols = { false, false, "Item price", "Gold / h" }
+  out[#out + 1] = { header = true, left = "Your guides |cff777777(made by you or shared with you)|r", cols = cols }
+  local own = G.Own()
+  local n = guideRows(out, own, run and run.id)
+  if #own == 0 then
+    out[#out + 1] = row("|cff888888None yet. Make one from a farm session (Farms tab, click a past session), press New guide, or Import one.|r", "")
+  elseif n == 0 then
+    out[#out + 1] = row("|cff888888None match. Turn off \"Fits this character\" or clear the search to see all.|r", "")
+  end
+  out[#out + 1] = { header = true, left = "Starter gathering guides |cff777777(every known spawn of a node in a zone)|r", cols = cols }
+  n = guideRows(out, G.Starters(), run and run.id)
+  if n == 0 then
+    out[#out + 1] = row(guideUI.fits and "|cff888888None fit this character: they are for Mining and Herbalism. Turn off \"Fits this character\" to see them all.|r"
+      or "|cff888888None match the search.|r", "")
+  end
+  out[#out + 1] = row("|cff777777Gold / h is measured, at today's prices: white = your runs, |cff6fa8dcblue*|r|cff777777 = other players' results, grey* = the author's run.|r", "")
   return out
 end
 
@@ -666,7 +917,17 @@ builders.Runs = function()
 end
 
 builders.Gathering = function()
-  local out = { header("Node spawns found (spots / times gathered)") }
+  local out = {}
+  local ylds = ns.Gathering.Yields()
+  if #ylds > 0 then
+    out[#out + 1] = { header = true, left = "Value per gather |cff777777(what one node gives on average, at today's prices)|r", cols = { false, false, "Gathered", "Each" } }
+    for _, y in ipairs(ylds) do
+      local d = row(y.name .. " |cff777777" .. (y.kind or "") .. "|r")
+      d.cols = { false, false, tostring(y.n), ns.FormatMoney(y.value, true) }
+      out[#out + 1] = d
+    end
+  end
+  out[#out + 1] = header("Node spawns found (spots / times gathered)")
   local nodes = ns.Gathering.NodeCounts()
   if #nodes == 0 then out[#out + 1] = row("|cff888888Mine, pick herbs or fish to start mapping.|r", "") end
   local lastZone
@@ -897,6 +1158,15 @@ local function getRow(i)
     GameTooltip:Hide()
   end)
   r:SetScript("OnClick", function(self)
+    if self.data and self.data.link and IsAltKeyDown and IsAltKeyDown() and ns.Tracker then
+      local id = ns.ItemIDFromLink(self.data.link)
+      if id then
+        local on = ns.Tracker.Toggle(id)
+        if on ~= nil then ns.Print((on and "Watching " or "Stopped watching ") .. self.data.link .. (on and " on the HUD bar." or ".")) end
+      end
+      MW.Refresh()
+      return
+    end
     if self.data and self.data.onToggle then
       self.data.onToggle()
       MW.Refresh()
@@ -956,7 +1226,7 @@ local function render()
     else
       stripe = stripe + 1
       UI.W.Font(r.left, (d.notice or d.big) and 13 or 12)
-      if d.notice then r.left:SetTextColor(A[1], A[2], A[3]) else r.left:SetTextColor(0.92, 0.92, 0.92) end
+      if d.notice or d.action then r.left:SetTextColor(A[1], A[2], A[3]) else r.left:SetTextColor(0.92, 0.92, 0.92) end
       if d.icon then
         r.icon:SetTexture(d.icon) r.icon:Show()
         r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
@@ -1031,9 +1301,11 @@ local function selectTab(name)
   local isItems = name == "Items"
   if MW.chart then MW.chart:SetShown(isWealth) end
   local isGoals = name == "Goals"
+  local isGuides = name == "Guides"
   if MW.itemBar then MW.itemBar:SetShown(isItems) end
   if MW.goalBar then MW.goalBar:SetShown(isGoals) end
-  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals) and (26 + 8) or 0)
+  if MW.guideBar then MW.guideBar:SetShown(isGuides) end
+  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals or isGuides) and (26 + 8) or 0)
   list:SetPoint("TOPLEFT", LEFT, -MW.listTop)
   list:SetVerticalScroll(0)
   render()
@@ -1081,8 +1353,8 @@ local function build()
   for i, name in ipairs(TAB_ORDER) do
     local b = CreateFrame("Button", nil, win)
     b.name = name
-    b:SetSize(SIDEBAR - 1, 32)
-    b:SetPoint("TOPLEFT", 1, -80 - (i - 1) * 33)
+    b:SetSize(SIDEBAR - 1, 30)
+    b:SetPoint("TOPLEFT", 1, -80 - (i - 1) * 31)
     b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
     b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
     b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
@@ -1097,6 +1369,11 @@ local function build()
     b.text = W.Text(b, 13)
     b.text:SetPoint("LEFT", ic, "RIGHT", 12, 0)
     b.text:SetText(name)
+    if name == "Guides" then
+      local beta = W.Text(b, 9, 0.6, 0.6, 0.65)
+      beta:SetPoint("LEFT", b.text, "RIGHT", 6, 0)
+      beta:SetText("BETA")
+    end
     b:SetScript("OnEnter", function(self) self.hl:Show() end)
     b:SetScript("OnLeave", function(self) self.hl:Hide() end)
     b:SetScript("OnClick", function() selectTab(name) end)
@@ -1297,6 +1574,66 @@ local function build()
       amount:SetWidth(w) days:SetWidth(w) all:SetWidth(w) mine:SetWidth(w)
     end
     MW.LayoutGoalBar()
+  end
+
+  -- Guides tab: search, "fits this character", New guide, Import.
+  do
+    local bar = CreateFrame("Frame", nil, win)
+    bar:SetPoint("TOPLEFT", LEFT, -TOP)
+    bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
+    bar:SetHeight(26)
+    bar:Hide()
+    MW.guideBar = bar
+    local box = CreateFrame("EditBox", nil, bar)
+    box:SetSize(220, 26)
+    box:SetPoint("LEFT", 0, 0)
+    W.Box(box)
+    box:SetFontObject(GameFontHighlightSmall)
+    box:SetTextInsets(8, 8, 0, 0)
+    box:SetAutoFocus(false)
+    local hint = W.Text(box, 11, 0.5, 0.5, 0.55)
+    hint:SetPoint("LEFT", 8, 0)
+    hint:SetText("Search guides or zones")
+    box:SetScript("OnTextChanged", function(self)
+      local t = self:GetText() or ""
+      hint:SetShown(t == "")
+      guideUI.search = t:lower():gsub("^%s+", ""):gsub("%s+$", "")
+      render()
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9) end)
+    box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
+    local fits = CreateFrame("Button", nil, bar)
+    fits:SetHeight(26)
+    W.Box(fits, 0.6)
+    fits.text = W.Text(fits, 11, 0.75, 0.75, 0.75, "CENTER")
+    fits.text:SetPoint("CENTER")
+    fits.text:SetText("Fits this character")
+    fits:SetWidth((fits.text:GetStringWidth() or 100) + 22)
+    fits:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    local function paint()
+      if guideUI.fits then
+        fits:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.22)
+        fits:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
+        fits.text:SetTextColor(1, 0.9, 0.7)
+      else
+        fits:SetBackdropColor(0.07, 0.07, 0.08, 0.6)
+        fits:SetBackdropBorderColor(1, 1, 1, 0.14)
+        fits.text:SetTextColor(0.75, 0.75, 0.75)
+      end
+    end
+    fits:SetScript("OnClick", function() guideUI.fits = not guideUI.fits paint() render() end)
+    paint()
+    local import = W.Button(bar, 90, "Import", function() ns.GuideEditor.Import() end)
+    import:SetHeight(26)
+    import:SetPoint("RIGHT", 0, 0)
+    local new = W.Button(bar, 110, "New guide", function()
+      local map = C_Map and C_Map.GetBestMapForUnit and ns.Safe(C_Map.GetBestMapForUnit("player"))
+      ns.GuideEditor.Open({ kind = "farm", map = map })
+    end, true)
+    new:SetHeight(26)
+    new:SetPoint("RIGHT", import, "LEFT", -6, 0)
   end
 
   -- Crafting toolbar: search box, profession chips, "worth crafting" chip.
@@ -1510,7 +1847,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end

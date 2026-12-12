@@ -244,6 +244,17 @@ local function buildPages(parent)
         { "Show gold per hour of crafting", W.Toggle(p.c, function() return S().craftShowPerHour end,
           function(v) S().craftShowPerHour = v if ns.MainWindow then ns.MainWindow.Refresh() end end),
           "Adds a Per hour column to the Crafting tab. The verdict uses it either way." })
+  p:Section("Alerts")
+  p:Row({ "Big drop alert", W.Slider(p.c, 0, 500, 5, function() return S().dropAlert or 0 end,
+          function(v) S().dropAlert = v end, function(v) return v == 0 and "off" or (v .. "g") end),
+          "A drop worth at least this much (at your auction prices) pops up at the top of the screen. Off at 0. The Session tab always shows your best drop." })
+  p:Row({ "Sound with alerts", W.Toggle(p.c, function() return S().alertSound ~= false end, function(v) S().alertSound = v end),
+          "Big drops, watched items reaching their target, and farm session targets." },
+        { "Chat line for each lap", W.Toggle(p.c, function() return S().lapAlert ~= false end, function(v) S().lapAlert = v end),
+          "When you finish a lap of a route during a farm session, the lap time is printed in chat." })
+  p:Section("Guides (beta)")
+  p:Text("Starting a guide shows its route and only its nodes, watches its items on the HUD bar and starts a farm session; stopping it puts everything back and saves your result under the guide. "
+    .. "A result you send to an author holds your time, gold, items looted and level, plus a random number so a newer result replaces the older one. No names.")
   p:Section("Flips")
   p:Row({ "Track auction house flips", W.Toggle(p.c, function() return S().flipTrack ~= false end, function(v) S().flipTrack = v end),
           "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
@@ -390,6 +401,12 @@ local function buildPages(parent)
   p:Section("Version")
   p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
+  p:Section("New in 1.3.0")
+  p:Text("|cffe8b860Guides (beta)|r: a new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices.\n"
+    .. "|cffe8b860Starter gathering guides|r for every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text.\n"
+    .. "|cffe8b860Watch items|r on the HUD bar, with an optional target: Alt-click an item in the ledger window, or /loa track.\n"
+    .. "|cffe8b860Big drop alert|r and your best drop of the session. |cffe8b860Farm targets|r: set gold or time for a farm session and get an alert when you reach it.\n"
+    .. "|cffe8b860Value per gather|r for every node type (Gathering tab and pin tooltips), and |cffe8b860route stats|r: laps, lap times and gold per hour on each route you follow.")
   p:Section("New in 1.2.0")
   p:Text("|cffe8b860Gold goals|r: set a gold target for all characters or one, with an optional deadline. The Goals tab shows progress, your pace and when you will get there.\n"
     .. "|cffe8b860Flips|r: items bought on the auction house and sold there again are matched, with the profit per flip and the gold tied up in unsold buys.\n"
@@ -409,7 +426,7 @@ local function buildPages(parent)
   p:Commands({
     { "/loa", "Open or close the ledger window" },
     { "/loa options", "Open this options window" },
-    { "/loa loot | profit | stats | sales | farms | runs | gathering | crafting | combat | wealth", "Open the ledger on that tab" },
+    { "/loa loot | profit | stats | sales | farms | guides | runs | gathering | crafting | combat | wealth", "Open the ledger on that tab" },
     { "/loa stats import", "Re-read your character statistics from WoW" },
     { "/loa craftgph <gold>", "Gold per hour crafting must beat" },
     { "/loa pause", "Pause or resume the session" },
@@ -427,6 +444,11 @@ local function buildPages(parent)
     { "/loa welcome", "Start the guided tour again" },
     { "/loa mail", "Show the Send to alts panel" },
     { "/loa routes", "Open the map with the Nodes & routes panel" },
+    { "/loa guides", "Open the Guides tab (beta)" },
+    { "/loa guide stop | import", "Stop the running guide, or paste a guide or result" },
+    { "/loa track <item> [how many]", "Watch an item on the HUD bar" },
+    { "/loa untrack <item> | all", "Stop watching an item, or all of them" },
+    { "/loa target <200g | 45m | off>", "Target for the running farm session" },
     { "/loa help", "List every command in chat" },
   })
   pages[#pages + 1] = p

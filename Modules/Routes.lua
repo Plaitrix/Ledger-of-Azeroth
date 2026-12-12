@@ -156,8 +156,9 @@ function R.Export(r)
   return table.concat({ "LOA1", r.map, r.loop and 1 or 0, clean(r.name), table.concat(nodes, ","), table.concat(data) }, "!")
 end
 
--- Returns the new route, or nil and what is wrong with the text.
-function R.Import(text)
+-- Reads a route text without adding it: returns { map, loop, name, nodes,
+-- pts }, or nil and what is wrong with the text.
+function R.Parse(text)
   text = (text or ""):gsub("%s+$", ""):gsub("^%s+", "")
   local tag, map, loop, name, nodes, data = text:match("^(LOA%d+)!(%d+)!([01])!([^!]*)!([^!]*)!(%w+)$")
   if not tag then return nil, "That is not a Ledger of Azeroth route." end
@@ -172,12 +173,21 @@ function R.Import(text)
     pts[#pts + 1] = v
   end
   name = clean(name):sub(1, 40)
-  local r = R.New(tonumber(map), name ~= "" and name or "Imported route", pts)
-  r.loop = loop == "1"
+  local out = { map = tonumber(map), loop = loop == "1", name = name ~= "" and name or "Imported route", pts = pts }
   if nodes ~= "" then
-    r.nodes = {}
-    for n in nodes:gmatch("[^,]+") do r.nodes[#r.nodes + 1] = n:sub(1, 40) end
+    out.nodes = {}
+    for n in nodes:gmatch("[^,]+") do out.nodes[#out.nodes + 1] = n:sub(1, 40) end
   end
+  return out
+end
+
+-- Returns the new route, or nil and what is wrong with the text.
+function R.Import(text)
+  local p, err = R.Parse(text)
+  if not p then return nil, err end
+  local r = R.New(p.map, p.name, p.pts)
+  r.loop = p.loop
+  r.nodes = p.nodes
   ns:Fire("ROUTES")
   return r
 end
@@ -186,3 +196,120 @@ function R.MapName(mapID)
   local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
   return info and info.name or ("map " .. tostring(mapID))
 end
+
+---------------------------------------------------------------------------
+-- Route stats. While a farm session runs and you follow a route that is
+-- showing on your map, the time and loot count toward that route. Coming
+-- back to where you joined it, after passing most of its points, is a lap.
+---------------------------------------------------------------------------
+local ON_ROUTE = 150   -- yards from the line: still following it
+local NEAR = 45        -- yards from a point: passed it
+local LAP_SHARE = 0.6  -- share of the points to pass for a lap
+local follow           -- { r, map, visited = {}, seen, start, lapStart, last }
+local lastTotal
+
+local function stats(r)
+  r.stats = r.stats or { time = 0, value = 0, laps = 0, lapTime = 0, gathers = 0 }
+  return r.stats
+end
+
+-- Laps, average and best lap, time and gold per hour on a route (or nil).
+function R.Stats(r)
+  local s = r and r.stats
+  if not (s and (s.time or 0) > 0) then return nil end
+  return { time = s.time, value = s.value, gph = ns.PerHour(s.value, s.time), laps = s.laps or 0,
+    avgLap = (s.laps or 0) > 0 and (s.lapTime / s.laps) or nil, bestLap = s.best, gathers = s.gathers or 0 }
+end
+
+-- The route you are following, how far into the lap (0..1), and lap time so far.
+function R.Following()
+  if not follow then return nil end
+  local n = R.Points(follow.r)
+  return follow.r, n > 0 and math.min(follow.seen / math.max(math.ceil(n * LAP_SHARE), 1), 1) or 0, GetTime() - follow.lapStart
+end
+
+local function segDist(px, py, ax, ay, bx, by)
+  local dx, dy = bx - ax, by - ay
+  local len = dx * dx + dy * dy
+  local t = len > 0 and math.max(0, math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) or 0
+  local x, y = ax + t * dx - px, ay + t * dy - py
+  return math.sqrt(x * x + y * y)
+end
+
+function R.Tick()
+  local fs = ns.Segments and ns.Segments.Farm()
+  if not fs then follow, lastTotal = nil, nil return end
+  local total = fs.coin + fs.value
+  local delta = lastTotal and math.max(total - lastTotal, 0) or 0
+  lastTotal = total
+  if fs.paused then if follow then follow.last = GetTime() end return end
+  local HBD = LibStub and LibStub("HereBeDragons-2.0", true)
+  if not HBD then return end
+  local x, y, map = HBD:GetPlayerZonePosition()
+  if not (x and y and map) then return end
+  local w, h = HBD:GetZoneSize(map)
+  if not (w and h and w > 0 and h > 0) then return end
+  local px, py = x * w, y * h
+  -- The showing route on this map closest to you, if you are on it.
+  local best, bestD
+  for _, r in ipairs(R.List(map)) do
+    local n = R.Points(r)
+    if r.show ~= false and n >= 2 then
+      local p, d = r.pts, nil
+      local last = (r.loop and n > 2) and n or n - 1
+      for i = 1, last do
+        local j = i % n + 1
+        local dd = segDist(px, py, p[i * 2 - 1] * w, p[i * 2] * h, p[j * 2 - 1] * w, p[j * 2] * h)
+        if not d or dd < d then d = dd end
+      end
+      if d and d <= ON_ROUTE then
+        -- Keep the route you are on where two routes overlap.
+        if follow and follow.r == r then d = -1 end
+        if not bestD or d < bestD then best, bestD = r, d end
+      end
+    end
+  end
+  local now = GetTime()
+  if not best then
+    -- Off the route for a while: the lap starts over when you come back.
+    if follow and now - follow.last > 120 then follow = nil end
+    return
+  end
+  if not follow or follow.r ~= best then
+    follow = { r = best, map = map, visited = {}, seen = 0, lapStart = now, last = now }
+  end
+  local st = stats(best)
+  st.time = st.time + math.min(now - follow.last, 5)
+  st.value = st.value + delta
+  follow.last = now
+  -- Points passed; the first one you pass is where the lap starts and ends.
+  local p, n = best.pts, R.Points(best)
+  for i = 1, n do
+    local dx, dy = p[i * 2 - 1] * w - px, p[i * 2] * h - py
+    if dx * dx + dy * dy <= NEAR * NEAR then
+      if not follow.start then follow.start = i end
+      if not follow.visited[i] then follow.visited[i] = true follow.seen = follow.seen + 1 end
+    end
+  end
+  local s = follow.start
+  if s and follow.seen >= math.max(math.ceil(n * LAP_SHARE), 2) and now - follow.lapStart >= 60 then
+    local dx, dy = p[s * 2 - 1] * w - px, p[s * 2] * h - py
+    if dx * dx + dy * dy <= NEAR * NEAR then
+      local lap = now - follow.lapStart
+      st.laps = (st.laps or 0) + 1
+      st.lapTime = (st.lapTime or 0) + lap
+      if not st.best or lap < st.best then st.best = lap end
+      follow.visited, follow.seen, follow.lapStart = { [s] = true }, 1, now
+      ns:Fire("ROUTE_LAP", best, lap)
+    end
+  end
+end
+
+ns:Listen("NODE_GATHERED", function()
+  if follow and ns.Segments.Farming() then local st = stats(follow.r) st.gathers = (st.gathers or 0) + 1 end
+end)
+ns:Listen("FARM_SESSION", function() follow, lastTotal = nil, nil end)
+ns:Listen("READY", function() C_Timer.NewTicker(1, function()
+  local ok, err = pcall(R.Tick)
+  if not ok then ns.LogError(err, "route stats") end
+end) end)

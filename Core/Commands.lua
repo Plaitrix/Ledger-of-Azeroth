@@ -100,6 +100,42 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "farm" then
     ns.Segments.ToggleFarm()
     if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
+  elseif cmd == "guides" or cmd == "guide" then
+    local sub = arg:lower()
+    if sub == "stop" then
+      if not ns.Guides.Stop() and not ns.Guides.Running() then ns.Print("No guide is running.") end
+    elseif sub == "import" then
+      ns.GuideEditor.Import()
+    else
+      ns.MainWindow.Show("Guides")
+    end
+  elseif cmd == "track" then
+    -- /loa track <item link or ID> [how many]
+    if arg == "" then
+      local list = ns.Tracker.List()
+      if #list == 0 then ns.Print("You watch no items. Use /loa track <item> [how many], or Alt-click an item in the ledger window.") end
+      for _, e in ipairs(list) do
+        ns.Print(ns.Prices.LinkFor(e.id), ns.Tracker.Count(e.id) .. (e.target and ("/" .. e.target) or ""))
+      end
+    else
+      local id = ns.ItemIDFromLink(arg) or tonumber(arg:match("^(%d+)"))
+      local target = tonumber(arg:match("|h|r%s+(%d+)%s*$") or arg:match("^%d+%s+(%d+)%s*$") or "")
+      if not id then ns.Print("Use /loa track <item link or item ID> [how many]. Shift-click an item to put its link in chat.")
+      else
+        ns.Tracker.Add(id, target)
+        ns.Print("Watching", ns.Prices.LinkFor(id), target and ("(target " .. target .. ")") or "", "on the HUD bar.")
+      end
+    end
+  elseif cmd == "untrack" then
+    if arg == "all" then ns.Tracker.Clear() ns.Print("Stopped watching all items.")
+    else
+      local id = ns.ItemIDFromLink(arg) or tonumber(arg:match("^(%d+)"))
+      if id then ns.Tracker.Remove(id) ns.Print("Stopped watching", ns.Prices.LinkFor(id) .. ".")
+      else ns.Print("Use /loa untrack <item link or item ID>, or /loa untrack all.") end
+    end
+  elseif cmd == "target" then
+    local _, msg = ns.Tracker.SetFarmTarget(arg)
+    ns.Print(msg)
   elseif cmd == "farmmin" and tonumber(arg) then
     s.minFarmMinutes = tonumber(arg)
     ns.Print("Farms need at least", arg, "minutes to rank.")
@@ -130,5 +166,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa export <ledger | sales | flips | sessions | farms | zones | runs | wealth>  - copyable CSV")
     print("  /loa farm  - start or stop a farm session (only that time counts toward farms)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
+    print("  /loa guides  - open the Guides tab (beta); /loa guide stop | import")
+    print("  /loa track <item> [how many]  - watch an item on the HUD bar; /loa untrack <item> | all")
+    print("  /loa target <200g | 45m | off>  - target for the running farm session")
   end
 end

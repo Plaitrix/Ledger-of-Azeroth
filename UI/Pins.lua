@@ -106,6 +106,10 @@ local function onEnter(self)
   else
     GameTooltip:AddLine(string.format("You gathered here %d time%s", n.count, n.count == 1 and "" or "s"), 1, 1, 1)
   end
+  local avg, gathered = ns.Gathering.Yield(n.name)
+  if avg then
+    GameTooltip:AddLine(string.format("Worth %s a gather on average (%d gathered)", ns.FormatMoney(avg, true), gathered), 1, 1, 1)
+  end
   if n.last then GameTooltip:AddLine("Last seen " .. date("%Y-%m-%d %H:%M", n.last), 0.6, 0.6, 0.6) end
   GameTooltip:AddLine("Ledger of Azeroth", 0.5, 0.5, 0.5)
   GameTooltip:Show()

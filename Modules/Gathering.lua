@@ -142,8 +142,20 @@ function G.OnNodeLooted(c, slots)
     byType[c.creatureName] = rec
     rec.count = rec.count + 1
     c.record = rec
+    ns:Fire("NODE_GATHERED", { kind = c.kind, name = c.creatureName, zone = c.zone })
   else
     addNode(c)
+    -- What one gather of this node type gives on average (Gathering tab,
+    -- pin tooltips): count the gathers here, the items as they are looted.
+    local name = c.target or c.nodeName or c.kind
+    if name then
+      ns.db.nodeYield = ns.db.nodeYield or {}
+      local y = ns.db.nodeYield[name]
+      if not y then y = { kind = c.kind, n = 0, items = {} } ns.db.nodeYield[name] = y end
+      y.n = y.n + 1
+      c.yield = y
+    end
+    ns:Fire("NODE_GATHERED", { kind = c.kind, name = name, mapID = c.mapID, x = c.x, y = c.y, zone = c.zone })
   end
 end
 
@@ -161,6 +173,7 @@ ns:Listen("LOOT_ITEM", function(entry, c)
     local it = items[entry.itemID]
     if it then it.qty = it.qty + entry.qty else items[entry.itemID] = { link = entry.link, qty = entry.qty } end
   end
+  if c.yield and entry.itemID then c.yield.items[entry.itemID] = (c.yield.items[entry.itemID] or 0) + entry.qty end
   -- The first item from a node becomes its map icon.
   if c.node and not c.node.itemID and entry.itemID then
     c.node.itemID = entry.itemID
@@ -224,4 +237,27 @@ function G.NodeCounts()
   for _, r in pairs(out) do arr[#arr + 1] = r end
   table.sort(arr, function(a, b) if a.zone ~= b.zone then return a.zone < b.zone end return a.visits > b.visits end)
   return arr
+end
+
+-- Value per gather by node type, at today's prices: { name, kind, n, value }
+-- (value = average per gather), most valuable first.
+function G.Yields()
+  local out = {}
+  for name, y in pairs(ns.db.nodeYield or {}) do
+    if y.n > 0 then
+      local total = 0
+      for id, q in pairs(y.items) do total = total + (ns.Prices.Value(ns.Prices.LinkFor(id), q)) end
+      out[#out + 1] = { name = name, kind = y.kind, n = y.n, value = total / y.n, items = y.items }
+    end
+  end
+  table.sort(out, function(a, b) return a.value > b.value end)
+  return out
+end
+
+function G.Yield(name)
+  local y = name and ns.db.nodeYield and ns.db.nodeYield[name]
+  if not (y and y.n > 0) then return nil end
+  local total = 0
+  for id, q in pairs(y.items) do total = total + (ns.Prices.Value(ns.Prices.LinkFor(id), q)) end
+  return total / y.n, y.n
 end

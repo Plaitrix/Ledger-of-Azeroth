@@ -1,0 +1,75 @@
+-- Small alerts at the top of the screen (big drops, targets reached):
+-- an icon, a gold title and one line, gone after a few seconds. Click to
+-- dismiss. Up to three show at once, newest on top.
+local _, ns = ...
+local UI = ns.UI
+
+local SHOW_SECS, FADE_SECS, MAX = 6, 1, 3
+local toasts, anchor = {}, nil
+
+local function layout()
+  for i, t in ipairs(toasts) do
+    t:ClearAllPoints()
+    t:SetPoint("TOP", anchor, "TOP", 0, -(i - 1) * 50)
+  end
+end
+
+local function remove(t)
+  for i, x in ipairs(toasts) do
+    if x == t then table.remove(toasts, i) break end
+  end
+  t:Hide()
+  t.free = true
+  layout()
+end
+
+local pool = {}
+local function get()
+  for _, t in ipairs(pool) do
+    if t.free then t.free = false return t end
+  end
+  local W = UI.W
+  local t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
+  t:SetSize(320, 44)
+  t:SetFrameStrata("HIGH")
+  W.Box(t, 0.94)
+  t:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.7)
+  t.icon = t:CreateTexture(nil, "ARTWORK")
+  t.icon:SetSize(30, 30)
+  t.icon:SetPoint("LEFT", 8, 0)
+  t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  t.title = W.Text(t, 12, W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
+  t.title:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 10, -1)
+  t.title:SetPoint("RIGHT", -10, 0)
+  t.text = W.Text(t, 12)
+  t.text:SetPoint("BOTTOMLEFT", t.icon, "BOTTOMRIGHT", 10, 1)
+  t.text:SetPoint("RIGHT", -10, 0)
+  t:SetScript("OnClick", function(self) remove(self) end)
+  t:SetScript("OnUpdate", function(self)
+    local age = GetTime() - self.born
+    if age > SHOW_SECS + FADE_SECS then remove(self)
+    elseif age > SHOW_SECS then self:SetAlpha(1 - (age - SHOW_SECS) / FADE_SECS) end
+  end)
+  pool[#pool + 1] = t
+  return t
+end
+
+function ns.Toast(icon, title, text)
+  if not anchor then
+    anchor = CreateFrame("Frame", nil, UIParent)
+    anchor:SetSize(1, 1)
+    anchor:SetPoint("TOP", UIParent, "TOP", 0, -190)
+  end
+  if #toasts >= MAX then remove(toasts[#toasts]) end
+  local t = get()
+  t.icon:SetTexture(icon or "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  t.title:SetText(title or "")
+  t.text:SetText(text or "")
+  local w = math.max(t.title:GetStringWidth() or 0, t.text:GetStringWidth() or 0)
+  t:SetWidth(math.min(math.max(w + 64, 220), 460))
+  t.born = GetTime()
+  t:SetAlpha(1)
+  table.insert(toasts, 1, t)
+  layout()
+  t:Show()
+end

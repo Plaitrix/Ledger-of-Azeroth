@@ -5,7 +5,7 @@ _G.LedgerOfAzeroth = ns
 ns.name = ADDON
 -- Kept here as well as in the TOC: the game can keep showing the old TOC
 -- version until the client restarts, a /reload always loads this line.
-ns.VERSION = "1.2.0"
+ns.VERSION = "1.3.0"
 
 ---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
@@ -154,6 +154,10 @@ local DEFAULTS = {
     craftCustomGPH = 10,        -- gold per hour, used when craftBenchmark = custom
     craftTooltip = true,
     craftShowPerHour = false,   -- "Per hour" column on the Crafting tab        -- craft vs sell raw line on item tooltips
+    dropAlert = 25,             -- gold: alert for a drop worth at least this much (0 = off)
+    alertSound = true,          -- play a sound with alerts
+    lapAlert = true,            -- chat line for each finished lap of a route
+    track = {},                 -- items watched on the HUD: { id, target, src }
   },
   chars = {},     -- [Name-Realm] = { days = { ["YYYY-MM-DD"] = { inc = {cat=copper}, exp = {cat=copper} } } }
   farms = {},     -- [zoneName] = { time, coin, value, xp, visits, items = { [itemID] = { link, qty } } }
@@ -166,6 +170,9 @@ local DEFAULTS = {
   goals = {},        -- gold goals: { id, target, scope = "account" | char key, created, startGold, deadline, done }
   flips = {},        -- { lots = { [item name] = { { t, qty, unit, char } } }, done = { newest first } }
   farmSessions = {}, -- newest first: farm sessions you started and stopped
+  guides = {},       -- [id] = guide (your own and shared ones; starter guides are not saved)
+  guideResults = {}, -- [guide id] = { mine = { runs, time, coin, items, gathers }, others = { [tester] = result } }
+  nodeYield = {},    -- [node name] = { kind, n = gathers, items = { [itemID] = qty } }
   sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
   itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)
   itemNamesById = {}, -- [itemID] = name, for searching every character's items

@@ -9,11 +9,19 @@
 - **Gold goals:** set a gold target with an optional deadline and see your progress, your pace per day and when you will get there.
 - **Flips:** auction house buys are matched with your later sales of the same item, with the profit per flip.
 - **CSV export:** copy your ledger, sales, flips, sessions, runs and net worth into a spreadsheet.
-- **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it.
+- **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it. Set a gold or time target for a session and get an alert when you reach it.
 - **Runs:** dungeons and raids, with time and loot per boss.
 - **Combat:** PvP matches and PvE statistics per day, week and month.
 - **Wealth:** gold and item worth on every character, account net worth and a 30-day chart.
 - **Stats:** lifetime totals and records.
+
+## Guides (beta)
+
+- **Farming guides, measured:** a Guides tab ranks farming guides by gold per hour at today's TSM or Auctionator prices. Each guide shows what you really made on it, and what other players made when they send you their results.
+- **One click to start:** starting a guide shows its route, pins only its nodes, watches its items on the HUD bar and starts a farm session when you reach the zone. Stopping it puts everything back and saves your result.
+- **Starter gathering guides** for every ore and herb zone with enough known spawn points, filtered to what fits your character.
+- **Make and share your own:** turn a farm session into a guide, then share it, or your result, as a line of text.
+- The guides are a beta and will grow over time as players test them and send in results.
 
 ## Gold-making help
 
@@ -35,12 +43,15 @@
 - **Show only what you farm:** pick node types, such as Gold Vein, and hide the rest.
 - **Routes:** draw a farming route on the map, or let the addon lay one through the nodes you are showing. Routes show on the world map and the minimap.
 - **Share routes:** export a route as a line of text and send it to a friend, who imports it with one paste.
+- **Route stats:** laps, lap times and gold per hour for each route you follow.
+- **Value per gather:** what each node type is worth on average, in the pin tooltips and on the Gathering tab.
 - Skinning results by creature and zone.
 
 ## Using it
 
 - Open the window with `/loa` or `/ledger`, or the minimap button. A guided tour walks you through every tab the first time.
-- A small HUD bar shows gold per hour, session time and today's profit.
+- A small HUD bar shows gold per hour, session time and today's profit, plus the items you watch (Alt-click any item in the window) with a target count.
+- **Big drop alert:** a small popup when a single drop is worth more than the amount you choose.
 - Options for everything, in a window you can drag to resize. Key bindings are available.
 - Works with **TradeSkillMaster** and **Auctionator** for prices. Neither is required.
 
@@ -50,7 +61,7 @@
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
 - **Using another addon alongside this one?** Tell us which addons you would like Ledger of Azeroth to work with. It is not a promise, but requests show what players use and what to support first.
 - **Language:** English first. Other languages will come later, based on requests.
-- Planned next: gold goals, flip tracking, CSV export and Retail support.
+- Planned next: more guides built from player results, and Retail support.
 
 ## Credits
 

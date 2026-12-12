@@ -385,11 +385,12 @@ local function row(y)
     b.label:SetPoint("LEFT", 40, 0)
     b.right = W.Text(b, 10, 0.62, 0.62, 0.62, "RIGHT")
     b.right:SetPoint("RIGHT", -2, 0)
-    b:SetScript("OnEnter", function(self) self.hl:SetAlpha(0.14) end)
-    b:SetScript("OnLeave", function(self) self.hl:SetAlpha(0) end)
+    b:SetScript("OnEnter", function(self) self.hl:SetAlpha(0.14) if self.tip then self.tip(self) end end)
+    b:SetScript("OnLeave", function(self) self.hl:SetAlpha(0) if self.tip then GameTooltip:Hide() end end)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     rows[rUsed] = b
   end
+  b.tip = nil
   b:ClearAllPoints()
   b:SetPoint("TOPLEFT", PAD, y)
   b:SetPoint("TOPRIGHT", -PAD, y)
@@ -587,10 +588,31 @@ function RP.Refresh()
     b.icon:Hide()
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", 18, 0)
-    b.label:SetText((r == editing and "|cffffd040" or "") .. r.name)
+    b.label:SetText((r == editing and "|cffffd040" or "") .. r.name .. (r.guide and " |cff777777(guide)|r" or ""))
     b.label:SetTextColor(r.show ~= false and 0.92 or 0.5, r.show ~= false and 0.92 or 0.5, r.show ~= false and 0.92 or 0.5)
     local yards = R.Yards(r)
     b.right:SetText(R.Points(r) .. " pts" .. (yards and (", " .. math.floor(yards + 0.5) .. " yd") or ""))
+    b.tip = function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(r.name, 1, 0.82, 0)
+      GameTooltip:AddLine(R.Points(r) .. " stops" .. (yards and (", " .. math.floor(yards + 0.5) .. " yards") or "") ..
+        (r.loop and ", a loop" or ", one way"), 1, 1, 1)
+      if r.nodes then GameTooltip:AddLine("For: " .. table.concat(r.nodes, ", "), 0.8, 0.8, 0.8, true) end
+      if r.guide then GameTooltip:AddLine("This route belongs to a guide and shows while the guide runs.", 0.7, 0.7, 0.7, true) end
+      local st = R.Stats(r)
+      if st then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Followed in farm sessions", ns.FormatDuration(st.time), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Gold per hour on it", ns.FormatMoney(st.gph, true), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Laps", st.laps .. (st.avgLap and ("  (" .. ns.FormatDuration(st.avgLap) .. " average)") or ""), 0.8, 0.8, 0.8, 1, 1, 1)
+        if st.bestLap then GameTooltip:AddDoubleLine("Best lap", ns.FormatDuration(st.bestLap), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if st.gathers > 0 then GameTooltip:AddDoubleLine("Nodes gathered on it", st.gathers, 0.8, 0.8, 0.8, 1, 1, 1) end
+      else
+        GameTooltip:AddLine("Follow it during a farm session for laps and gold per hour.", 0.7, 0.7, 0.7, true)
+      end
+      GameTooltip:AddLine("Click: options. Right-click: hide or show.", 0.5, 0.5, 0.5)
+      GameTooltip:Show()
+    end
     b:SetScript("OnClick", function(self, mouse)
       if mouse == "RightButton" then r.show = r.show == false ns:Fire("ROUTES") else openMenu(self, r) end
     end)

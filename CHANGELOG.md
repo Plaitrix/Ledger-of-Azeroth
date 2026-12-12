@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0
+
+**Guides (beta)**
+- New Guides tab with farming guides, ranked by gold per hour at today's TSM or Auctionator prices. This part is a beta: the guides will grow over time as players test them and send in results.
+- Start a guide and Ledger sets it up for you: its route is shown on the map, only its nodes are pinned, its items are watched on the HUD bar, and a farm session starts as soon as you get to the zone (travel time does not count). Stop it with the same button or `/loa guide stop` and everything is put back.
+- Every run is saved under the guide, so each guide shows the gold per hour you really made, next to the numbers from other players or from the author when you have them.
+- Starter gathering guides for every ore and herb zone with enough known spawn points, filtered by your level, faction and profession skill ("Fits this character").
+- Make your own guide from a past farm session (click it on the Farms tab), or start a new one from scratch. You can set the route, nodes, items, level range, skill and a description.
+- Share a guide or your result with other players as a line of text, and import theirs with the Import button or `/loa guide import`. A result holds only time, gold, items, level and a random number, no names.
+
+**Farming**
+- Watch items on the HUD bar, with an optional target ("20 of 20"). Alt-click an item in the ledger window, or use `/loa track <item> [how many]` and `/loa untrack`.
+- Big drop alert: a small popup and sound when a single drop is worth 25g or more. Change the amount, or turn it and the sound off, in Options > Tracking. The Session tab shows your best drop.
+- Farm targets: set a gold or time target for a farm session ("200g", "45m", "1h30m") on the Farms tab or with `/loa target`, and get an alert when you reach it.
+- Value per gather: what each node type is worth on average, on the Gathering tab and in the pin tooltips.
+- Route stats: laps, average and best lap time, and gold per hour for each route you follow during a farm session, on the Farms tab and in the route list. A chat line for each lap can be turned off in Options > Tracking.
+
+**Other**
+- The welcome tour and the About page include the Guides tab and the new commands.
+
 ## 1.2.0
 
 **Gold goals**

@@ -153,28 +153,42 @@ function W.Dropdown(parent, width, options, get, set)
   menu:SetFrameStrata("FULLSCREEN_DIALOG")
   menu:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
   menu:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
-  menu:SetHeight(#options * 22 + 6)
   W.Box(menu, 0.98)
   menu:Hide()
-  for i, opt in ipairs(options) do
-    local b = CreateFrame("Button", nil, menu)
-    b:SetHeight(22)
-    b:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 22)
-    b:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 22)
-    local hl = W.Flat(b, "BACKGROUND", A[1], A[2], A[3], 0)
-    hl:SetAllPoints()
-    local t = W.Text(b, 11)
-    t:SetPoint("LEFT", 8, 0)
-    t:SetText(opt[2])
-    b:SetScript("OnEnter", function() hl:SetAlpha(0.18) end)
-    b:SetScript("OnLeave", function() hl:SetAlpha(0) end)
-    b:SetScript("OnClick", function()
-      set(opt[1])
-      menu:Hide()
-      openMenu = nil
-      f.Refresh()
-    end)
+  local buttons = {}
+  -- The choices can change later (f.SetOptions), e.g. the routes you have.
+  local function fill(opts)
+    options = opts
+    menu:SetHeight(#options * 22 + 6)
+    for _, b in ipairs(buttons) do b:Hide() end
+    for i, opt in ipairs(options) do
+      local b = buttons[i]
+      if not b then
+        b = CreateFrame("Button", nil, menu)
+        b:SetHeight(22)
+        b:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 22)
+        b:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 22)
+        local hl = W.Flat(b, "BACKGROUND", A[1], A[2], A[3], 0)
+        hl:SetAllPoints()
+        b.t = W.Text(b, 11)
+        b.t:SetPoint("LEFT", 8, 0)
+        b.t:SetPoint("RIGHT", -8, 0)
+        b:SetScript("OnEnter", function() hl:SetAlpha(0.18) end)
+        b:SetScript("OnLeave", function() hl:SetAlpha(0) end)
+        buttons[i] = b
+      end
+      b.t:SetText(opt[2])
+      b:SetScript("OnClick", function()
+        set(opt[1])
+        menu:Hide()
+        openMenu = nil
+        f.Refresh()
+      end)
+      b:Show()
+    end
   end
+  fill(options)
+  f.SetOptions = function(opts) fill(opts) f.Refresh() end
   f:SetScript("OnClick", function()
     if openMenu and openMenu ~= menu then openMenu:Hide() end
     menu:SetShown(not menu:IsShown())

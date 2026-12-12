@@ -8,7 +8,11 @@ local Seg = {}
 ns.Segments = Seg
 
 local cur
-local farm -- the running farm session: { startTime, time, coin, value, zones = { [zone] = seconds } }
+-- The running farm session: { startTime, time, coin, value, zones = { [zone] = seconds },
+-- maps = { [mapID] = seconds }, items = { [itemID] = qty }, gathers, spots = { {map, x, y, name} },
+-- guide (id of the guide it runs for), target = { gold = copper } or { secs = seconds } }
+local farm
+local MAX_SPOTS = 400
 
 local RUN_TYPES = { party = "Dungeon", raid = "Raid", pvp = "Battleground", arena = "Arena", scenario = "Scenario" }
 
@@ -63,6 +67,8 @@ local function closeSegment()
     if farm then
       farm.time, farm.coin, farm.value = farm.time + dur, farm.coin + s.coin, farm.value + value
       if s.zone then farm.zones[s.zone] = (farm.zones[s.zone] or 0) + dur end
+      if s.mapID then farm.maps[s.mapID] = (farm.maps[s.mapID] or 0) + dur end
+      for id, it in pairs(s.items) do farm.items[id] = (farm.items[id] or 0) + it.qty end
     end
     if dur < 60 then return end
     local f = ns.db.farms[s.zone]
@@ -100,27 +106,62 @@ function Seg.Farm()
     t, coin, value = t + activeTime(cur), coin + cur.coin, value + ns.Prices.ValueOfItems(cur.items)
   end
   return { time = t, coin = coin, value = value, gph = ns.PerHour(coin + value, t), startTime = farm.startTime,
-    zone = cur and cur.zone, paused = cur and cur.pausedAt ~= nil }
+    zone = cur and cur.zone, paused = cur and cur.pausedAt ~= nil, guide = farm.guide, target = farm.target,
+    gathers = farm.gathers or 0 }
 end
 
-function Seg.StartFarm()
+-- Items looted in the running farm session so far: { [itemID] = qty }.
+function Seg.FarmItems()
+  if not farm then return nil end
+  local out = {}
+  for id, q in pairs(farm.items) do out[id] = q end
+  if cur and cur.farm and not cur.run then
+    for id, it in pairs(cur.items) do out[id] = (out[id] or 0) + it.qty end
+  end
+  return out
+end
+
+local function newFarm(guide)
+  return { startTime = time(), time = 0, coin = 0, value = 0, zones = {}, maps = {}, items = {}, gathers = 0, spots = {}, guide = guide }
+end
+
+-- guide: the id of the guide this farm session runs for (optional).
+function Seg.StartFarm(guide)
   if farm then return false end
   closeSegment()
-  farm = { startTime = time(), time = 0, coin = 0, value = 0, zones = {} }
+  farm = newFarm(guide)
   newSegment()
-  ns:Fire("FARM_SESSION", true)
+  ns:Fire("FARM_SESSION", true, nil, guide)
   return true
 end
 
+-- A goal for the running farm session: { gold = copper } or { secs = seconds }, or nil.
+function Seg.SetTarget(target)
+  if not farm then return false end
+  farm.target = target
+  ns:Fire("FARM_TARGET", target)
+  return true
+end
+
+local KEEP_SPOTS = 10 -- only the newest sessions keep where you gathered (for "save as guide")
 local function archiveFarm(f)
   if not (f and (f.time or 0) >= 60) then return nil end
   local best, bestT = nil, 0
   for z, t in pairs(f.zones or {}) do if t > bestT then best, bestT = z, t end end
-  local rec = { t = f.startTime or time(), char = f.char or ns.charKey, duration = f.time, zone = best,
-    coin = f.coin or 0, value = f.value or 0, gph = ns.PerHour((f.coin or 0) + (f.value or 0), f.time) }
+  local map, mapT = nil, 0
+  for m, t in pairs(f.maps or {}) do if t > mapT then map, mapT = m, t end end
+  local items = {}
+  for id, q in pairs(f.items or {}) do items[id] = q end
+  local rec = { t = f.startTime or time(), char = f.char or ns.charKey, duration = f.time, zone = best, map = map,
+    coin = f.coin or 0, value = f.value or 0, gph = ns.PerHour((f.coin or 0) + (f.value or 0), f.time),
+    items = items, gathers = f.gathers or 0, guide = f.guide,
+    spots = (f.spots and #f.spots > 0) and f.spots or nil }
   ns.db.farmSessions = ns.db.farmSessions or {}
-  table.insert(ns.db.farmSessions, 1, rec)
-  while #ns.db.farmSessions > 200 do table.remove(ns.db.farmSessions) end
+  local list = ns.db.farmSessions
+  table.insert(list, 1, rec)
+  while #list > 200 do table.remove(list) end
+  for i = KEEP_SPOTS + 1, #list do list[i].spots = nil end
+  ns:Fire("FARM_ARCHIVED", rec)
   return rec
 end
 
@@ -132,7 +173,7 @@ function Seg.StopFarm()
   farm = nil
   newSegment()
   local rec = archiveFarm(f)
-  ns:Fire("FARM_SESSION", false, rec)
+  ns:Fire("FARM_SESSION", false, rec, f.guide)
   return rec
 end
 
@@ -198,7 +239,10 @@ ns:Listen("READY", function()
   local saved = ns.char and ns.char.farmSession
   if ns.char then ns.char.farmSession = nil end
   if saved and saved.saved and time() - saved.saved < RESUME_WINDOW then
-    farm = { startTime = saved.startTime, time = saved.time or 0, coin = saved.coin or 0, value = saved.value or 0, zones = saved.zones or {} }
+    farm = newFarm(saved.guide)
+    farm.startTime, farm.time, farm.coin, farm.value = saved.startTime, saved.time or 0, saved.coin or 0, saved.value or 0
+    farm.zones, farm.maps, farm.items = saved.zones or {}, saved.maps or {}, saved.items or {}
+    farm.gathers, farm.spots, farm.target = saved.gathers or 0, saved.spots or {}, saved.target
   elseif saved then
     archiveFarm(saved)
   end
@@ -209,7 +253,8 @@ end)
 ns:On("PLAYER_LOGOUT", function()
   closeSegment()
   if farm and ns.char then
-    ns.char.farmSession = { saved = time(), char = ns.charKey, startTime = farm.startTime, time = farm.time, coin = farm.coin, value = farm.value, zones = farm.zones }
+    ns.char.farmSession = { saved = time(), char = ns.charKey, startTime = farm.startTime, time = farm.time, coin = farm.coin, value = farm.value,
+      zones = farm.zones, maps = farm.maps, items = farm.items, gathers = farm.gathers, spots = farm.spots, guide = farm.guide, target = farm.target }
   end
 end)
 
@@ -219,6 +264,15 @@ ns:Listen("MONEY", function(delta, cat)
   if counting() and cat == "loot" and delta > 0 then cur.coin = cur.coin + delta end
 end)
 ns:Listen("XP", function(delta) if counting() then cur.xp = cur.xp + delta end end)
+-- Nodes gathered in a farm session: how many, and where (a guide's route
+-- can be laid through them later).
+ns:Listen("NODE_GATHERED", function(c)
+  if not (farm and counting() and cur.farm) then return end
+  farm.gathers = (farm.gathers or 0) + 1
+  if c.kind ~= "Skinning" and c.mapID and c.x and c.y and #farm.spots < MAX_SPOTS then
+    farm.spots[#farm.spots + 1] = { c.mapID, math.floor(c.x * 10000 + 0.5) / 10000, math.floor(c.y * 10000 + 0.5) / 10000, c.name }
+  end
+end)
 -- Loot per boss: after a boss dies, the first corpse or chest looted within
 -- a few minutes is the boss; everything from that source (and boss loot
 -- handed out directly) goes under that boss. The rest is trash.
