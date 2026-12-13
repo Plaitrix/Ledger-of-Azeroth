@@ -20,7 +20,9 @@
 --   expired    AUCTION_HOUSE_AUCTIONS_EXPIRED or the expired notice while
 --              online, the "Auction expired" mail, or the auction's time
 --              running out
---   cancelled  AUCTION_CANCELED, or the CancelAuction call
+--   cancelled  your CancelAuction call and the AUCTION_CANCELED that answers
+--              it (in Forever that event also comes for every auction that
+--              sold or expired), or the "Auction cancelled" mail
 local _, ns = ...
 local A = {}
 ns.Auctions = A
@@ -137,6 +139,7 @@ end
 
 -- The game created an auction: the oldest waiting post becomes a record.
 function A.Created(aid)
+  if aid == 0 then aid = nil end
   prune()
   local p = queue[1]
   if not p then return end
@@ -192,6 +195,7 @@ end
 -- Auctions whose time ran out are called expired (a sale mail can still
 -- turn them into sold later, if the item sold just before the end).
 function A.Refresh()
+  if A.Settle then A.Settle() end
   local now = time()
   for _, r in ipairs(store()) do
     if r.status == "active" and now > endOf(r) + GRACE then
@@ -208,13 +212,15 @@ end
 local function isOpen(r) return r.left > 0 and (r.status == "active" or (r.status == "expired" and r.guess)) end
 
 ---------------------------------------------------------------------------
--- Sold, gold on its way. The game's notice while you are online ("A buyer
--- has been found for your auction of X") or your auction list says an
--- auction sold before its gold reaches the mail. Those items count as sold
--- right away: pend of them, pendNet about what they bring after the cut.
--- The sale mail then brings the real amount. When the notice cannot say
--- how many of a stack sold, all of it is counted (pendGuess) and the mail,
--- the expired mail or your auction list settles it.
+-- Sold, gold on its way. The game tells you an auction sold before its
+-- gold reaches the mail. Those items count as sold right away: pend of
+-- them, pendNet about what they bring after the cut. The sale mail then
+-- brings the real amount.
+--   pendMin    the notice only said that some of a stack sold: at least
+--              pend items, the mail says how many.
+--   pendGuess  the sale was worked out, not told (the auction left your
+--              list with no notice): a sale, expired or cancelled mail
+--              settles it.
 ---------------------------------------------------------------------------
 local function cut() return ns.SellHint and ns.SellHint.Cut() or 0.05 end
 
@@ -229,36 +235,24 @@ local function addPend(r, n)
 end
 
 -- n of those items (nil: all) did not sell after all: they are still up,
--- or came back in an expired mail. Only items whose gold has not come yet
--- can go back.
+-- or came back in an expired or cancelled mail. Only items whose gold has
+-- not come yet can go back.
 local function putBack(r, n)
   local pend = r.pend or 0
   n = math.min(n or pend, pend)
   if n <= 0 then return 0 end
   r.pendNet = math.max(math.floor((r.pendNet or 0) * (pend - n) / pend + 0.5), 0)
   r.pend = pend - n
-  if r.pend <= 0 then r.pend, r.pendNet, r.pendGuess = nil, nil, nil end
+  if r.pend <= 0 then r.pend, r.pendNet, r.pendGuess, r.pendMin = nil, nil, nil, nil end
   r.left, r.sold = r.left + n, math.max((r.sold or 0) - n, 0)
   return n
 end
 
--- After items went back: up again, or expired once its time is over (a
--- sale mail can still claim those).
-local function reopen(r)
-  if r.left <= 0 then return end
-  if time() > endOf(r) + GRACE then
-    r.status, r.guess, r.ended = "expired", true, endOf(r)
-  else
-    r.status, r.guess, r.ended = "active", nil, nil
-  end
-end
-
--- The game says n items of auction r sold (nil: it did not say how many).
-local function markSold(r, n)
-  local guessed = not n and r.left > 1
+-- n items of auction r sold (nil: all that is left); atLeast: maybe more.
+local function markSold(r, n, atLeast)
   if addPend(r, n) <= 0 then return end
   r.soldAt, r.guess = time(), nil
-  if guessed then r.pendGuess = true end
+  if atLeast then r.pendMin, r.partial = true, true end
   if r.left == 0 then
     r.status, r.ended = "sold", r.soldAt
   elseif r.status == "expired" then
@@ -282,22 +276,30 @@ function A.Sold(sale)
   local when = sale.soldAt or sale.t or time()
   local list = store()
   local matched = 0
+  local function take(r, n)
+    r.net = (r.net or 0) + math.floor(each * n + 0.5)
+    qty, matched = qty - n, matched + n
+  end
   for exact = 1, 2 do
     for i = #list, 1, -1 do
       if qty <= 0 then break end
       local r = list[i]
       if r.char == char and (r.pend or 0) > 0 and sameItem(r, sale.name, id) and (exact == 2 or r.pend == qty) then
-        local take = math.min(r.pend, qty)
-        r.pendNet = math.max(math.floor((r.pendNet or 0) * (r.pend - take) / r.pend + 0.5), 0)
-        r.pend = r.pend - take
-        if r.pend <= 0 then r.pend, r.pendNet = nil, nil end
-        r.net = (r.net or 0) + math.floor(each * take + 0.5)
+        local n = math.min(r.pend, qty)
+        r.pendNet = math.max(math.floor((r.pendNet or 0) * (r.pend - n) / r.pend + 0.5), 0)
+        r.pend = r.pend - n
+        if r.pend <= 0 then r.pend, r.pendNet, r.pendGuess = nil, nil, nil end
         r.soldAt = r.soldAt or math.min(math.max(when, r.t), endOf(r))
-        qty, matched = qty - take, matched + take
-        if r.pendGuess then
-          -- The notice could not say how many sold: this mail is what sold.
-          r.pendGuess = nil
-          if putBack(r) > 0 then reopen(r) end
+        take(r, n)
+        if r.pendMin then
+          -- The notice only knew that some sold: the mail says how many.
+          r.pendMin = nil
+          local more = math.min(r.left, qty)
+          if more > 0 then
+            r.left, r.sold = r.left - more, r.sold + more
+            take(r, more)
+            if r.left == 0 then r.status, r.guess, r.ended = "sold", nil, r.ended or r.soldAt end
+          end
         end
       end
     end
@@ -312,9 +314,9 @@ function A.Sold(sale)
       if r.char == char and isOpen(r) and sameItem(r, sale.name, id)
         and ((pass == 1 and (r.imported or r.t <= when + 300) and when <= endOf(r) + 7200)
           or (pass == 2 and (r.imported or r.t <= when + 86400))) then
-        local take = math.min(r.left, qty)
-        r.left, r.sold, qty, matched = r.left - take, r.sold + take, qty - take, matched + take
-        r.net = (r.net or 0) + math.floor(each * take + 0.5)
+        local n = math.min(r.left, qty)
+        r.left, r.sold = r.left - n, r.sold + n
+        take(r, n)
         r.soldAt = math.min(math.max(when, r.t), endOf(r))
         if r.left == 0 then r.status, r.guess, r.ended = "sold", nil, r.soldAt end
       end
@@ -328,9 +330,8 @@ ns:Listen("SALE", function(sale) A.Sold(sale) end)
 -- The mail for an auction that ended without selling (the rest of it, for
 -- a partly sold one). n is how many items came back, when the mail says.
 -- Which auction: one already ended that way, then one still up, each with
--- exactly n items left first; for an expired mail, a stack the game's
--- notice called sold without saying how many comes next; then the oldest
--- one ended that way, then the oldest one still up.
+-- exactly n items left first; then one counted as sold without the game
+-- saying so; then the oldest one ended that way, then the oldest one up.
 function A.Ended(name, status, when, id, n)
   local list = store()
   when = when and math.min(when, time()) or nil
@@ -345,12 +346,12 @@ function A.Ended(name, status, when, id, n)
   local function exact(r) return not n or r.left == n end
   local r = find(function(x) return ended(x) and exact(x) end)
     or find(function(x) return up(x) and exact(x) end)
-    or (status == "expired" and find(function(x) return x.status == "sold" and x.pendGuess and (not n or x.pend >= n) end))
+    or find(function(x) return x.status == "sold" and x.pendGuess and (not n or x.pend >= n) end)
     or find(ended) or find(up)
   if not r then return end
   if r.status == "sold" then
-    -- Only part of the stack sold: what came back did not. Without a
-    -- number all of it comes back, and a sale mail can still claim some.
+    -- It did not sell (or only part of it): what came back did not. Without
+    -- a number all of it comes back, and a sale mail can still claim some.
     putBack(r, n)
     r.pendGuess = nil
     finish(r, status, when)
@@ -370,17 +371,29 @@ function A.Ended(name, status, when, id, n)
 end
 
 ---------------------------------------------------------------------------
--- The game's notices while you are online: sold and expired, from its
--- event (AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION: the item's name and,
--- not in Forever so far, the auction ID) and from chat lines.
+-- The game's notices while you are online. In Forever:
+--   AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION, sold or expired, gives the
+--     item's name (its auction ID is nil so far); chat lines say the same.
+--   AUCTION_CANCELED (an auction ID) comes whenever an auction leaves your
+--     list: sold, expired or cancelled. Only the one that answers your own
+--     CancelAuction call is a cancel.
+-- They are paired for a moment (WAIT): a sold notice and an auction of
+-- that item leaving your list is a sale of all of it; a sold notice alone
+-- is part of a stack (at least one item, the mail says how many); an
+-- auction that left your list with no notice sold if its time was not up,
+-- else it expired.
 ---------------------------------------------------------------------------
+local WAIT = 5
+local LATE = 2 * WAIT + 1 -- how long an ended auction takes up a late notice
+
 -- An auction ran out. Items counted as sold whose gold never came are put
--- back first; a sale mail can still claim them.
+-- back first; a sale mail can still claim them (and the rest of a stack
+-- that sold in parts).
 local function expire(r)
   local back = r.left == 0 and putBack(r) or 0
   if r.left > 0 and (r.status == "active" or r.guess or back > 0) then
     finish(r, "expired")
-    r.guess = back > 0 or nil
+    r.guess = (back > 0 or r.partial) and true or nil
   end
 end
 
@@ -415,7 +428,7 @@ local function openOf(name, id, closestEnd)
   end
 end
 
--- A stack the game's notice called sold without saying how many.
+-- An auction of the item counted as sold without the game saying so.
 local function guessedOf(name, id)
   local list = store()
   for i = #list, 1, -1 do
@@ -445,33 +458,117 @@ end
 -- The last notices, for /loa debug.
 local log = {}
 A.log = log
-local function remember(kind, src, text, aid, r, dup)
-  table.insert(log, 1, { t = time(), kind = kind, src = src, text = type(text) == "string" and not ns.IsSecret(text) and text or "?",
-    aid = aid, found = r and (r.name or r.item) or nil, dup = dup })
+local function remember(kind, src, text, aid, r, note)
+  table.insert(log, 1, { t = time(), kind = kind, src = src, text = type(text) == "string" and not ns.IsSecret(text) and text or nil,
+    aid = aid, found = r and (r.name or r.item) or nil, note = note })
   while #log > 12 do table.remove(log) end
 end
 
+local waiting, gone, cancelCalls = {}, {}, {}
+A.waiting, A.gone = waiting, gone
+
+-- gone: auctions that left your list. kind is nil while we wait to hear
+-- why, or how it already ended ("sold", "expired"): then it only takes up
+-- a notice that says the same and came within WAIT, so that notice ends
+-- nothing else.
+local function goneFor(p)
+  for i, g in ipairs(gone) do
+    if (not g.kind or (g.kind == p.kind and p.at <= g.at + WAIT))
+      and ((p.r and g.r == p.r) or (not p.r and sameItem(g.r, p.name, p.id))) then return i, g end
+  end
+end
+
+-- Pair what is waiting, and settle what waited long enough.
+function A.Settle()
+  local now = GetTime()
+  local i = 1
+  while i <= #waiting do
+    local p = waiting[i]
+    local gi, g = goneFor(p)
+    local r, note, done
+    if g then
+      table.remove(gone, gi)
+      r, note, done = g.r, g.kind and "already counted" or "left your list", true
+      if g.kind then
+        -- ended already: this notice is about it
+      elseif p.kind == "sold" then
+        if isOpen(r) then markSold(r) end -- all of it
+      else
+        expire(r)
+      end
+    elseif now - p.at >= WAIT then
+      done = true
+      if p.kind == "sold" then
+        r = p.r
+        if r then
+          if not isOpen(r) then r = nil end -- already counted
+        else
+          r = openOf(p.name, p.id)
+        end
+        if r then
+          if p.n then
+            markSold(r, p.n)
+          elseif r.left > 1 then
+            markSold(r, 1, true)
+            note = "part of the stack, still up"
+          else
+            markSold(r)
+          end
+        end
+      else
+        r = p.r or openOf(p.name, p.id, true) or guessedOf(p.name, p.id)
+        if r then expire(r) end
+      end
+    end
+    if done then
+      table.remove(waiting, i)
+      remember(p.kind, p.src, p.text, p.aid, r, note)
+    else
+      i = i + 1
+    end
+  end
+  i = 1
+  local late = {}
+  while i <= #gone do
+    local g = gone[i]
+    if g.kind and now - g.at > LATE then
+      table.remove(gone, i)
+    elseif not g.kind and now - g.at >= WAIT then
+      table.remove(gone, i)
+      local r = g.r
+      if isOpen(r) then
+        if time() < endOf(r) - 300 then
+          markSold(r)
+          r.pendGuess = true
+          remember("sold", "list", nil, r.aid, r, "left your list before its time was up")
+        else
+          expire(r)
+          r.guess = true
+          remember("expired", "list", nil, r.aid, r, "left your list at its end")
+        end
+        -- a notice that comes late is about this one
+        late[#late + 1] = { r = r, at = now, kind = r.status == "sold" and "sold" or "expired" }
+      end
+    else
+      i = i + 1
+    end
+  end
+  for _, g in ipairs(late) do gone[#gone + 1] = g end
+  if #late > 0 then C_Timer.After(LATE + 0.1, A.Settle) end
+end
+
 local function notice(kind, text, aid, src)
+  if aid == 0 then aid = nil end
   local name, id, n = parseItem(text)
   local r = aid and byAid(aid)
   local key = (r and r.name) or name or tostring(aid)
-  if sameNotice(kind, key, src) then remember(kind, src, text, aid, nil, true) return end
-  if kind == "sold" then
-    if r then
-      if not isOpen(r) then r = nil end -- already counted
-    else
-      r = openOf(name, id)
-    end
-    if r then markSold(r, n) end
-  else
-    r = r or openOf(name, id, true) or guessedOf(name, id)
-    if r then expire(r) end
-  end
-  remember(kind, src, text, aid, r)
-  return r
+  if sameNotice(kind, key, src) then remember(kind, src, text, aid, nil, "repeat") return end
+  waiting[#waiting + 1] = { kind = kind, name = name or (r and r.name), id = id or (r and r.item), n = n, r = r, aid = aid,
+    text = text, src = src, at = GetTime() }
+  C_Timer.After(WAIT + 0.1, A.Settle)
 end
-function A.SoldNotice(text, aid, src) return notice("sold", text, aid, src or "?") end
-function A.ExpiredNotice(text, aid, src) return notice("expired", text, aid, src or "?") end
+function A.SoldNotice(text, aid, src) notice("sold", text, aid, src or "?") end
+function A.ExpiredNotice(text, aid, src) notice("expired", text, aid, src or "?") end
 
 ns:On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(_, kind, text, aid)
   local N = Enum and Enum.AuctionHouseNotification
@@ -482,25 +579,72 @@ ns:On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(_, kind, text, aid)
     A.ExpiredNotice(text, aid, "event")
   end
 end)
+-- Remember an auction that left your list (kind: how it ended, if known).
+local function leftList(r, kind)
+  for i, g in ipairs(gone) do if g.r == r then table.remove(gone, i) break end end
+  gone[#gone + 1] = { r = r, at = GetTime(), kind = kind }
+  C_Timer.After((kind and LATE or WAIT) + 0.1, A.Settle)
+end
+
 ns:On("AUCTION_HOUSE_AUCTIONS_EXPIRED", function(_, aid)
   local r = byAid(ns.Safe(aid))
-  if r then expire(r) end
-end)
-ns:On("AUCTION_CANCELED", function(_, aid)
-  local r = byAid(ns.Safe(aid))
   if not r then return end
-  -- A stack called sold without a number that you cancel: part of it was still up.
-  if r.pendGuess and putBack(r) > 0 then r.status = "active" end
-  if r.status ~= "sold" and r.status ~= "cancelled" then finish(r, "cancelled") end
+  expire(r)
+  leftList(r, "expired")
+end)
+
+-- Your own cancels. The AUCTION_CANCELED that answers one can name another
+-- ID: the call with the same ID, else the oldest call of the last seconds,
+-- unless that call names another auction we know (that one's own event is
+-- still to come; this one sold or ran out meanwhile).
+local function takeCancel(aid, r)
+  local now = GetTime()
+  for i = #cancelCalls, 1, -1 do
+    if now - cancelCalls[i].at > 15 then table.remove(cancelCalls, i) end
+  end
+  for i, c in ipairs(cancelCalls) do
+    if c.aid == aid then return table.remove(cancelCalls, i) end
+  end
+  for i, c in ipairs(cancelCalls) do
+    local cr = byAid(c.aid)
+    if not r or not cr or cr.imported or cr == r then return table.remove(cancelCalls, i) end
+  end
+end
+
+ns:On("AUCTION_CANCELED", function(_, aid)
+  aid = ns.Safe(aid)
+  if type(aid) ~= "number" or aid == 0 then return end
+  local r = byAid(aid)
+  local call = takeCancel(aid, r)
+  r = r or (call and byAid(call.aid))
+  if not r then return end
+  if call then
+    if call.fee then r.fee = call.fee end
+    -- Counted as sold without the game saying so: it was still up.
+    if r.pendGuess and putBack(r) > 0 then r.status = "active" end
+    if r.status ~= "sold" and r.status ~= "cancelled" then finish(r, "cancelled") end
+    remember("cancelled", "you", nil, aid, r)
+    return
+  end
+  -- Sold or ran out: the game's notice says which, if one comes.
+  for _, g in ipairs(gone) do if g.r == r then return end end
+  if isOpen(r) then
+    leftList(r)
+  else
+    leftList(r, r.status == "sold" and "sold" or r.status)
+  end
 end)
 if C_AuctionHouse and C_AuctionHouse.CancelAuction then
   ns.Hook(C_AuctionHouse, "CancelAuction", function(aid)
-    local r = byAid(aid)
-    if not r then return end
+    aid = ns.Safe(aid)
+    local fee
     if C_AuctionHouse.GetCancelCost then
       local ok, cost = pcall(C_AuctionHouse.GetCancelCost, aid)
-      if ok and type(cost) == "number" and not ns.IsSecret(cost) and cost > 0 then r.fee = cost end
+      if ok and type(cost) == "number" and not ns.IsSecret(cost) and cost > 0 then fee = cost end
     end
+    cancelCalls[#cancelCalls + 1] = { aid = aid, at = GetTime(), fee = fee }
+    local r = byAid(aid)
+    if r and fee then r.fee = fee end
   end)
 end
 
@@ -545,6 +689,7 @@ end)
 
 function A.Status()
   return "created event " .. (sawCreated and "seen" or "not seen yet") .. ", " .. #store() .. " auctions"
+    .. ((#A.waiting + #A.gone > 0) and (", " .. #A.waiting .. " notices and " .. #A.gone .. " list changes waiting") or "")
 end
 
 -- "Auction expired: X" and "Auction cancelled: X" mails bring the item back.
@@ -621,7 +766,7 @@ ns:On("OWNED_AUCTIONS_UPDATED", function()
         elseif qty < known.left and type(q) == "number" and q > 0 then
           -- Part of it sold since we last looked: its gold is on its way.
           addPend(known, known.left - qty)
-          known.soldAt = known.soldAt or now
+          known.soldAt, known.pendMin = known.soldAt or now, nil
         end
         if known.left > 0 and (known.status == "sold" or (known.status == "expired" and known.guess)) then
           known.status, known.guess, known.ended = "active", nil, nil
@@ -645,7 +790,58 @@ ns:On("OWNED_AUCTIONS_UPDATED", function()
   if added then ns:Fire("AUCTIONS") end
 end)
 
-ns:Listen("READY", function() A.Refresh() end)
+-- Test builds of 1.4.0 took every AUCTION_CANCELED for a cancel, so
+-- auctions that sold show as cancelled. Once: one that left your list well
+-- before its time was up sold, and the sales you already took from the
+-- mail are matched to it; one that left at its end expired.
+function A.Repair()
+  if not ns.db or ns.db.auctionFix then return end
+  ns.db.auctionFix = 1
+  local list, fixed, taken = store(), {}, {}
+  for _, r in ipairs(list) do
+    if r.status == "cancelled" and not r.mailed and not r.imported and (r.left or 0) > 0 then
+      local at = math.max(r.ended or r.t, r.t)
+      if at < endOf(r) - 300 then
+        addPend(r, r.left)
+        r.status, r.soldAt, r.ended, r.pendGuess, r.guess = "sold", at, at, true, nil
+        fixed[#fixed + 1] = r
+      else
+        r.status, r.ended, r.guess = "expired", endOf(r), true
+      end
+    elseif (r.sold or 0) > 0 and r.soldAt then
+      taken[tostring(r.item or r.name) .. ":" .. r.soldAt] = true -- a sale already matched to it
+    end
+  end
+  local used = {}
+  for _, r in ipairs(fixed) do
+    -- the sales of this item from its post until a few hours after it left your list, closest first
+    local cands = {}
+    for _, s in ipairs(ns.db.sales or {}) do
+      local when = s.soldAt or s.t
+      if not used[s] and s.kind == "auction" and (s.char or ns.charKey) == r.char and when
+        and when >= r.t - 60 and when <= r.soldAt + 3 * 3600 and sameItem(r, s.name, ns.ItemIDFromLink(s.link))
+        and not taken[tostring(r.item or r.name) .. ":" .. when] then
+        cands[#cands + 1] = s
+      end
+    end
+    table.sort(cands, function(a, b) return math.abs((a.soldAt or a.t) - r.soldAt) < math.abs((b.soldAt or b.t) - r.soldAt) end)
+    for _, s in ipairs(cands) do
+      local q = s.qty or 1
+      if (r.pend or 0) >= q then
+        used[s] = true
+        r.net = (r.net or 0) + math.floor((s.gross or 0) - (s.cut or 0) + 0.5)
+        r.pendNet = math.max(math.floor((r.pendNet or 0) * (r.pend - q) / r.pend + 0.5), 0)
+        r.pend = r.pend - q
+        if r.pend <= 0 then r.pend, r.pendNet, r.pendGuess = nil, nil, nil end
+      end
+      if not r.pend then break end
+    end
+  end
+  if #fixed > 0 then ns:Fire("AUCTIONS") end
+  return #fixed
+end
+
+ns:Listen("READY", function() A.Repair() A.Refresh() end)
 ns:On("AUCTION_HOUSE_SHOW", function() A.Refresh() end)
 
 ---------------------------------------------------------------------------

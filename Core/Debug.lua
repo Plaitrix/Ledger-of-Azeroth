@@ -25,7 +25,8 @@ function D.Report()
   if ns.Auctions and ns.Auctions.Status then
     add("Auctions:", ns.Auctions.Status())
     for _, e in ipairs(ns.Auctions.log or {}) do
-      add("  notice", date("%H:%M:%S", e.t), e.kind, e.src, "[" .. tostring(e.text) .. "]", "id=" .. tostring(e.aid), "->", e.dup and "repeat, counted once" or tostring(e.found or "no auction"))
+      add("  notice", date("%H:%M:%S", e.t), e.kind, e.src, e.text and ("[" .. e.text .. "]") or "", e.aid and ("id=" .. e.aid) or "", "->",
+        e.note == "repeat" and "repeat, counted once" or (tostring(e.found or "no auction") .. (e.note and (" (" .. e.note .. ")") or "")))
     end
   end
   if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then
