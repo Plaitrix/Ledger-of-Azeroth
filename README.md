@@ -2,7 +2,7 @@
 
 An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, moves materials between your alts, maps your farming routes, and helps you decide what is worth your time.
 
-Current version: **1.3.0** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+Current version: **1.3.1** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
 
 ## Install
 

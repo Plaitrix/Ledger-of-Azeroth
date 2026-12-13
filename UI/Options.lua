@@ -249,7 +249,7 @@ local function buildPages(parent)
           function(v) S().dropAlert = v end, function(v) return v == 0 and "off" or (v .. "g") end),
           "A drop worth at least this much (at your auction prices) pops up at the top of the screen. Off at 0. The Session tab always shows your best drop." })
   p:Row({ "Sound with alerts", W.Toggle(p.c, function() return S().alertSound ~= false end, function(v) S().alertSound = v end),
-          "Big drops, watched items reaching their target, and farm session targets." },
+          "Big drops, gold goals, watched items reaching their target, and farm session targets." },
         { "Chat line for each lap", W.Toggle(p.c, function() return S().lapAlert ~= false end, function(v) S().lapAlert = v end),
           "When you finish a lap of a route during a farm session, the lap time is printed in chat." })
   p:Section("Guides (beta)")
@@ -401,6 +401,8 @@ local function buildPages(parent)
   p:Section("Version")
   p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
+  p:Section("New in 1.3.1")
+  p:Text("|cffe8b860Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.")
   p:Section("New in 1.3.0")
   p:Text("|cffe8b860Guides (beta)|r: a new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices.\n"
     .. "|cffe8b860Starter gathering guides|r for every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text.\n"

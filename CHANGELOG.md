@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+**Gold goals**
+- Reaching a gold goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. The sound follows Options > Tracking > Sound with alerts.
+
 ## 1.3.0
 
 **Guides (beta)**

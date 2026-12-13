@@ -120,13 +120,19 @@ function G.ScopeLabel(scope)
   return ns.CharLabel(scope)
 end
 
--- Marks goals that were reached, once, with a line in chat.
+-- Marks goals that were reached, once: a popup with a sound (the same as
+-- the big drop alert) and a line in chat.
+local GOAL_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 function G.Check()
   if not ns.db then return end
   for _, goal in ipairs(ns.db.goals) do
     if not goal.done and G.Gold(goal.scope) >= goal.target then
       goal.done = time()
-      ns.Print("|cff66dd66Gold goal reached:|r", ns.FormatMoney(goal.target, true), "(" .. G.ScopeLabel(goal.scope) .. ").")
+      local amount, who = ns.FormatMoney(goal.target, true), G.ScopeLabel(goal.scope)
+      ns.Print("|cff66dd66Gold goal reached:|r", amount, "(" .. who .. ").")
+      if ns.Tracker and ns.Tracker.Alert then
+        ns.Tracker.Alert(GOAL_ICON, "Gold goal reached", amount .. "  (" .. who .. ")", "goal")
+      end
       ns:Fire("GOALS")
     end
   end

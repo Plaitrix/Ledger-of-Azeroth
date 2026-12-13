@@ -89,7 +89,7 @@ function T.Sound(kind)
   if ns.db.settings.alertSound == false or not PlaySound then return end
   local id = 8959 -- raid warning
   if SOUNDKIT then
-    if kind == "drop" then id = SOUNDKIT.UI_EPICLOOT_TOAST or SOUNDKIT.RAID_WARNING or id
+    if kind == "drop" or kind == "goal" then id = SOUNDKIT.UI_EPICLOOT_TOAST or SOUNDKIT.RAID_WARNING or id
     else id = SOUNDKIT.RAID_WARNING or id end
   end
   pcall(PlaySound, id, "Master")
