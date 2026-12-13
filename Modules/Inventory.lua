@@ -13,9 +13,11 @@ do
   if idx and type(idx.ReagentBag) == "number" then BAGS[#BAGS + 1] = idx.ReagentBag end
 end
 
+-- Returns { [itemID] = count } and the soulbound part of it (or nil when
+-- nothing is bound): soulbound items can only go to a vendor.
 local function count(bags)
   if not (C_Container and C_Container.GetContainerNumSlots) then return nil end
-  local out, names = {}, ns.db.itemNamesById
+  local out, bound, names = {}, nil, ns.db.itemNamesById
   for _, bag in ipairs(bags) do
     local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
     for slot = 1, (ok and ns.Safe(n)) or 0 do
@@ -23,6 +25,10 @@ local function count(bags)
       local id = info and ns.Safe(info.itemID)
       if id then
         out[id] = (out[id] or 0) + (info.stackCount or 1)
+        if ns.Safe(info.isBound) == true then
+          bound = bound or {}
+          bound[id] = (bound[id] or 0) + (info.stackCount or 1)
+        end
         if not names[id] then
           local link = ns.Safe(info.hyperlink)
           local name = type(link) == "string" and link:match("%[(.-)%]")
@@ -31,7 +37,7 @@ local function count(bags)
       end
     end
   end
-  return out
+  return out, bound
 end
 
 local function inv(c)
@@ -171,18 +177,18 @@ local function scanBags()
   pending = true
   C_Timer.After(2, function()
     pending = nil
-    local t = count(BAGS)
+    local t, bound = count(BAGS)
     if not t then return end
-    inv(ns.char).bags = t
+    inv(ns.char).bags, inv(ns.char).bagsBound = t, bound
     settleWants()
     ns:Fire("INVENTORY")
   end)
 end
 local function scanBank()
   if not ns.char then return end
-  local t = count(BANK)
+  local t, bound = count(BANK)
   if not t then return end
-  inv(ns.char).bank = t
+  inv(ns.char).bank, inv(ns.char).bankBound = t, bound
   settleWants()
   ns:Fire("INVENTORY")
 end

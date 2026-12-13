@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+**Selling smarter**
+- **Sell list:** the Items tab has a new Sell list button (or `/loa sell`). It shows everything in your characters' bags and banks, sorted into "Sell on the auction house" and "Sell to a vendor", with what you get after the auction house cut. It uses the same math as the sell hint on tooltips. Click an item to see who holds it, the cut, the deposit and the vendor price. Mark an item Keep to hide it from the list. Soulbound copies go to the vendor part. A character's bank counts once you have opened it on that character.
+- **Your auctions:** the Sales tab has a new Your auctions view (or `/loa auctions`). It lists every auction you post, with the time left on the ones that are up. A posting history shows how each one ended: sold, partly sold, expired or cancelled.
+- **Insights** (or `/loa insights`): how much of what you post sells, how long it takes, what you earned after the cut, and the deposits and cancel fees you lost, for this month and all time. The same numbers per auction length, with the length that works best for you, and per item.
+- **Item history on tooltips:** how many of an item you looted and sold, your average auction sale and when you last sold one, and how much of what you posted sold.
+- **Price trends:** Ledger saves a daily price for the items you loot, post, sell or watch. It compares today's price with the last 30 days, and uses TSM's 60-day price until it has 5 days. A price 20% or more above that is marked as a good time to sell, on tooltips and in the sell list.
+- **Vendor deals:** merchant items that sell for more on the auction house, after the cut and the deposit, get a green glow, a tooltip line and one chat line per visit. Limited-stock recipes are the classic case. Set the smallest profit (1g by default) in Options > Prices.
+
+**Other**
+- Export your posting history as CSV with `/loa export auctions`.
+- Clear your posting history or the price history in Options > Data.
+- Auctions are tracked from this version on, and so are the looted counts on tooltips. Sales go back as far as your sales list.
+- Turn the new tooltip lines off in Options > Prices, and auction tracking in Options > Tracking.
+
 ## 1.3.1
 
 **Gold goals**

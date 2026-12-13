@@ -184,6 +184,19 @@ local function buildPages(parent)
           "The deposit is 5%, 20% or 60% of the vendor price for 2, 8 or 24 hours. You only get it back when the item sells." })
   p:Row({ "I sell at a neutral auction house", W.Toggle(p.c, function() return S().ahNeutral == true end, function(v) S().ahNeutral = v end),
           "Off: the faction auction house, with a 5% cut. On: a neutral auction house, which takes 15%. Used for the sell hint and for crafting profit." })
+  p:Section("Item history on tooltips")
+  p:Row({ "Looted, sold and your auctions", W.Toggle(p.c, function() return S().tipHistory ~= false end, function(v) S().tipHistory = v end),
+          "How many you looted and sold, your average auction sale and when you last sold one, and how much of what you posted sold." },
+        { "Price trend", W.Toggle(p.c, function() return S().tipTrend ~= false end, function(v) S().tipTrend = v end),
+          "Today's price against the last 30 days of daily snapshots (TSM's 60-day price until there are 5 days). 20% or more above is marked as a good time to sell." })
+  p:Section("Vendor deals")
+  p:Row({ "Highlight vendor deals", W.Toggle(p.c, function() return S().vendorDeals ~= false end, function(v) S().vendorDeals = v end),
+          "Merchant items that sell for more on the auction house, after the cut and the deposit, get a green glow and a line on their tooltip. Limited-stock recipes are the classic case." },
+        { "Smallest profit per item", W.Slider(p.c, 0, 50, 1, function() return S().vendorDealMin or 1 end,
+          function(v) S().vendorDealMin = v end, function(v) return v .. "g" end),
+          "A deal must also make at least 20% on what you pay." })
+  p:Row({ "Chat line at the merchant", W.Toggle(p.c, function() return S().vendorDealChat ~= false end, function(v) S().vendorDealChat = v end),
+          "Lists the best deals in chat when you open a merchant that has any." })
   local found = {}
   if ns.Prices.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
   if ns.Prices.HasAuctionator() then found[#found + 1] = "Auctionator" end
@@ -255,6 +268,9 @@ local function buildPages(parent)
   p:Section("Guides (beta)")
   p:Text("Starting a guide shows its route and only its nodes, watches its items on the HUD bar and starts a farm session; stopping it puts everything back and saves your result under the guide. "
     .. "A result you send to an author holds your time, gold, items looted and level, plus a random number so a newer result replaces the older one. No names.")
+  p:Section("Auctions")
+  p:Row({ "Track your auctions", W.Toggle(p.c, function() return S().auctionTrack ~= false end, function(v) S().auctionTrack = v end),
+          "Remembers every auction you post and how it ended: sold, expired or cancelled. Shown under Sales > Your auctions and Insights, and on item tooltips." })
   p:Section("Flips")
   p:Row({ "Track auction house flips", W.Toggle(p.c, function() return S().flipTrack ~= false end, function(v) S().flipTrack = v end),
           "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
@@ -313,7 +329,8 @@ local function buildPages(parent)
   p:Row({ "Sales", reset("Clear sales", "sales") }, { "PvP matches", reset("Clear PvP", "pvp") })
   p:Row({ "Recipes and craft times", reset("Clear crafting", "crafting") }, { "Your gathered nodes", reset("Clear nodes", "nodes") })
   p:Row({ "Skinning records", reset("Clear skinning", "skinning") }, { "All data of this character", reset("Delete character", "char") })
-  p:Row({ "Flips and bought items", reset("Clear flips", "flips") })
+  p:Row({ "Flips and bought items", reset("Clear flips", "flips") }, { "Your posting history", reset("Clear auctions", "auctions") })
+  p:Row({ "Price history (trends)", reset("Clear prices", "trends") })
   p:Section("Export")
   local exportKind = "ledger"
   p:Row({ "Export as CSV", W.Dropdown(p.c, 230, ns.Export.KINDS, function() return exportKind end, function(v) exportKind = v end),
@@ -401,6 +418,12 @@ local function buildPages(parent)
   p:Section("Version")
   p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
+  p:Section("New in 1.4.0")
+  p:Text("|cffe8b860Sell list|r: everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell.\n"
+    .. "|cffe8b860Your auctions|r: every auction you post and how it ended, with the time left on the ones that are up. |cffe8b860Insights|r: how much of what you post sells, how fast, the deposits you lose, and which auction length works best, per item. Both on the Sales tab.\n"
+    .. "|cffe8b860Item history|r on tooltips: looted and sold counts, your average sale and your auctions. |cffe8b860Price trends|r: today's price against the last 30 days, with a hint when it is a good time to sell.\n"
+    .. "|cffe8b860Vendor deals|r: merchant items that sell for more on the auction house glow green, with a line in chat (Prices page).\n"
+    .. "Clear your posting history or the price history on the Data page.")
   p:Section("New in 1.3.1")
   p:Text("|cffe8b860Goal notes|r: write a note on a gold goal, such as Dual spec, in the Goals tab or with /loa goal 50 Dual spec. Click the note under a goal to change it.\n"
     .. "|cffe8b860Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.")
@@ -437,7 +460,9 @@ local function buildPages(parent)
     { "/loa farm", "Start or stop a farm session" },
     { "/loa goals | flips", "Open the gold goals or the flips tab" },
     { "/loa goal <gold> [days] [me] [note]", "Add a gold goal; me = this character only. Example: /loa goal 50 Dual spec" },
-    { "/loa export <what>", "Copyable CSV: ledger, sales, flips, sessions, farms, zones, runs, wealth" },
+    { "/loa export <what>", "Copyable CSV: ledger, sales, auctions, flips, sessions, farms, zones, runs, wealth" },
+    { "/loa sell", "The sell list: what to sell where, on all characters" },
+    { "/loa auctions | insights", "Your auctions and posting history, or what sells and how fast" },
     { "/loa hud", "Show or hide the HUD bar" },
     { "/loa minimap", "Show or hide the minimap button" },
     { "/loa pins ...", "Map pin settings (see /loa help)" },

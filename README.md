@@ -2,7 +2,7 @@
 
 An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, moves materials between your alts, maps your farming routes, and helps you decide what is worth your time.
 
-Current version: **1.3.1** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+Current version: **1.4.0** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
 
 ## Install
 
@@ -22,6 +22,8 @@ Prices come from TradeSkillMaster or Auctionator when one is installed. Without 
 | `/loa options` | Open the options |
 | `/loa routes` | Open the map with the Nodes & routes panel |
 | `/loa guides` | Open the Guides tab (beta) |
+| `/loa sell` | The sell list: what to sell where, on all characters |
+| `/loa auctions \| insights` | Your auctions and posting history, or what sells and how fast |
 | `/loa track <item> [how many]` | Watch an item on the HUD bar |
 | `/loa target <200g \| 45m \| off>` | Target for the running farm session |
 | `/loa mail` | Show the Send to alts panel |
@@ -37,7 +39,7 @@ The guided tour runs the first time you log in and walks through every tab.
 - **Sessions and farms:** gold per hour, loot value, XP per hour, session history, your best farming zones, farm targets, watched items and big drop alerts.
 - **Guides (beta):** farming guides ranked by measured gold per hour, starter gathering guides, your own guides from farm sessions, and sharing of guides and results as text.
 - **Goals, flips and export:** gold goals with pace, deadline and a note, auction house flip profit, and CSV export of your records.
-- **Sales:** auction house and vendor sales, with fees.
+- **Selling:** a sell list across all characters (auction house or vendor, after the cut), your auctions and how each one ended, insights (how much sells, how fast, deposits lost, the best auction length), item history and price trends on tooltips, vendor deals, and every auction and vendor sale with fees.
 - **Crafting:** craft or sell raw, weighed against your farming gold per hour, plus profession cooldowns across characters.
 - **Alts:** data per character, Send to alts at the mailbox, item search, wanted list, mail expiry warning, wealth per character.
 - **Gathering:** node pins on the world map and minimap, show only chosen nodes, draw and share farming routes, route stats, value per gather, skinning results.
@@ -51,8 +53,9 @@ Leave a comment on the CurseForge page, or open an issue here, with what you did
 
 ## Roadmap
 
-- **1.3:** guides beta, watched items, drop alerts, farm targets and route stats (this version).
-- **Next:** more guides built from player results, and fixes from player reports.
+- **1.3:** guides beta, watched items, drop alerts, farm targets and route stats.
+- **1.4:** selling smarter: sell list, your auctions, insights, item history, price trends and vendor deals (this version).
+- **Next:** more guides built from player results, tools for alts and leveling, and fixes from player reports.
 - **Later:** Retail support.
 
 ## For developers

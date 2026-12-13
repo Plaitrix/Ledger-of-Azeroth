@@ -83,7 +83,7 @@ local function onTakeMail(index)
   -- invoiceType, itemName, playerName, bid, buyout, deposit, consignment, moneyDelay, etaHour, etaMin, count, commerceAuction
   local invoiceType, itemName, buyer, bid, _, deposit, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
   if invoiceType ~= "seller" or not itemName then return end
-  local _, _, sender, subject, money = GetInboxHeaderInfo(index)
+  local _, _, sender, subject, money, _, daysLeft = GetInboxHeaderInfo(index)
   if type(count) ~= "number" or count < 1 then
     -- fallback: the subject reads "Auction successful: Copper Ore (35)"
     count = type(subject) == "string" and tonumber(subject:match("%((%d+)%)%s*$")) or 1
@@ -96,10 +96,15 @@ local function onTakeMail(index)
     ns.Ledger.Expect(money, "ahsale", { ahsale = money - deposit, ahrefund = deposit })
     ns.Ledger.Note("ahcut", consignment)
   end
+  -- When it sold: auction house mail is sent at the sale and lasts 30 days.
+  local soldAt
+  if type(daysLeft) == "number" and not ns.IsSecret(daysLeft) and daysLeft >= 0 and daysLeft <= 30 then
+    soldAt = time() - math.floor((30 - daysLeft) * 86400)
+  end
   addSale({
     t = time(), kind = "auction", char = ns.charKey,
     name = itemName, link = Sales.Resolve(itemName), qty = count, gross = bid or money or 0, net = money or 0,
-    cut = consignment or 0, buyer = buyer,
+    cut = consignment or 0, buyer = buyer, soldAt = soldAt,
   })
 end
 

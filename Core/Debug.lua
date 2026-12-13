@@ -131,11 +131,16 @@ local RESETS = {
   nodes = { "Forget the node spots you gathered yourself? Known spawn points stay.", function()
     wipe(ns.db.nodes) if ns.Gathering.ClearMapCache then ns.Gathering.ClearMapCache() end if ns.Pins then ns.Pins.Refresh() end end },
   skinning = { "Clear skinning records?", function() wipe(ns.db.skinning) end },
+  auctions = { "Clear %s's posting history (the auctions Ledger saw you post and how they ended)?", function()
+    if ns.Auctions then ns.Auctions.Forget(ns.ViewKey()) end end },
+  trends = { "Clear the daily price history behind the price trends (all items)? It builds up again from your next login.", function()
+    wipe(ns.db.priceHist) wipe(ns.db.priceWatch) ns:Fire("TRENDS") end },
   char = { "Delete every record of %s? This cannot be undone.", function()
     local k = ns.ViewKey()
     if k == ns.charKey then wipe(ns.char.days) ns.char.statDays = nil ns.char.wowStats = nil
     else ns.db.chars[k] = nil ns.db.settings.viewChar = nil end
     removeFor(ns.db.runs, k) removeFor(ns.db.sales, k) removeFor(ns.db.pvp, k) removeFor(ns.db.sessions, k) removeFor(ns.db.farmSessions, k)
+    removeFor(ns.db.auctions or {}, k)
     for _, r in pairs(ns.db.crafting) do if r.known then r.known[k] = nil end end
   end },
   merge = { "Move the gold ledger, sales, runs, PvP matches and sessions of %s into the character you are playing now? The old entry is deleted afterwards.", function()
@@ -165,7 +170,7 @@ function Data.Merge(from, into)
       end
     end
   end
-  for _, list in ipairs({ ns.db.runs, ns.db.sales, ns.db.pvp, ns.db.sessions, ns.db.farmSessions }) do
+  for _, list in ipairs({ ns.db.runs, ns.db.sales, ns.db.pvp, ns.db.sessions, ns.db.farmSessions, ns.db.auctions or {} }) do
     for _, r in ipairs(list) do if r.char == from then r.char = into end end
   end
   for _, r in pairs(ns.db.crafting) do if r.known then r.known[from] = nil end end

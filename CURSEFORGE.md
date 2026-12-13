@@ -5,10 +5,10 @@
 - **Gold:** income and spending by source (loot, vendor, auction sales, mail, repairs, flights, quests, trades), with profit or loss per day, week, month and lifetime. Gold moved between your own characters is not counted as profit.
 - **Sessions:** gold per hour, loot value and XP per hour for your play session, with a summary when it ends. The session pauses by itself while you are AFK, in a capital city or on a flight path.
 - **Loot:** every item you loot, valued with TSM or Auctionator prices, or the vendor price.
-- **Sales:** auction house and vendor sales, with fees, and your best sales.
+- **Sales and auctions:** auction house and vendor sales with fees, your best sales, and every auction you post with how it ended.
 - **Gold goals:** set a gold target with an optional deadline and a note of what it is for, such as Dual spec. See your progress, your pace per day and when you will get there, and get a popup when you reach it.
 - **Flips:** auction house buys are matched with your later sales of the same item, with the profit per flip.
-- **CSV export:** copy your ledger, sales, flips, sessions, runs and net worth into a spreadsheet.
+- **CSV export:** copy your ledger, sales, auctions, flips, sessions, runs and net worth into a spreadsheet.
 - **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it. Set a gold or time target for a session and get an alert when you reach it.
 - **Runs:** dungeons and raids, with time and loot per boss.
 - **Combat:** PvP matches and PvE statistics per day, week and month.
@@ -22,6 +22,15 @@
 - **Starter gathering guides** for every ore and herb zone with enough known spawn points, filtered to what fits your character.
 - **Make and share your own:** turn a farm session into a guide, then share it, or your result, as a line of text.
 - The guides are a beta and will grow over time as players test them and send in results.
+
+## Selling smarter
+
+- **Sell list:** everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Mark items to keep and they stay off the list. Soulbound copies go to the vendor part.
+- **Your auctions:** every auction you post, the time left on the ones that are up, and a posting history: sold, partly sold, expired or cancelled.
+- **Insights:** how much of what you post sells, how long it takes, the deposits and cancel fees you lose, and which auction length works best for you, overall and per item.
+- **Item history on tooltips:** how many you looted and sold, your average auction sale, and how much of what you posted sold.
+- **Price trends:** today's price against the last 30 days, with a hint when it is a good time to sell.
+- **Vendor deals:** merchant items that sell for more on the auction house, such as limited-stock recipes, glow green.
 
 ## Gold-making help
 
@@ -61,7 +70,7 @@
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
 - **Using another addon alongside this one?** Tell us which addons you would like Ledger of Azeroth to work with. It is not a promise, but requests show what players use and what to support first.
 - **Language:** English first. Other languages will come later, based on requests.
-- Planned next: more guides built from player results, and Retail support.
+- Planned next: more guides built from player results, tools for alts and leveling, and Retail support.
 
 ## Credits
 

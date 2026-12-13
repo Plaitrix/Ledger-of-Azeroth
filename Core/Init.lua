@@ -5,7 +5,7 @@ _G.LedgerOfAzeroth = ns
 ns.name = ADDON
 -- Kept here as well as in the TOC: the game can keep showing the old TOC
 -- version until the client restarts, a /reload always loads this line.
-ns.VERSION = "1.3.1"
+ns.VERSION = "1.4.0"
 
 ---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
@@ -158,6 +158,13 @@ local DEFAULTS = {
     alertSound = true,          -- play a sound with alerts
     lapAlert = true,            -- chat line for each finished lap of a route
     track = {},                 -- items watched on the HUD: { id, target, src }
+    auctionTrack = true,        -- remember every auction you post and how it ended
+    tipHistory = true,          -- looted / sold / your auctions lines on item tooltips
+    tipTrend = true,            -- price trend line on item tooltips
+    vendorDeals = true,         -- highlight merchant items that sell for more on the AH
+    vendorDealMin = 1,          -- gold: smallest profit per item for a vendor deal
+    vendorDealChat = true,      -- one chat line per merchant visit with its deals
+    sellKeep = {},              -- [itemID] = true: kept out of the sell list
   },
   chars = {},     -- [Name-Realm] = { days = { ["YYYY-MM-DD"] = { inc = {cat=copper}, exp = {cat=copper} } } }
   farms = {},     -- [zoneName] = { time, coin, value, xp, visits, items = { [itemID] = { link, qty } } }
@@ -173,6 +180,10 @@ local DEFAULTS = {
   guides = {},       -- [id] = guide (your own and shared ones; starter guides are not saved)
   guideResults = {}, -- [guide id] = { mine = { runs, time, coin, items, gathers }, others = { [tester] = result } }
   nodeYield = {},    -- [node name] = { kind, n = gathers, items = { [itemID] = qty } }
+  auctions = {},     -- newest first: auctions you posted and how they ended (Modules/Auctions.lua)
+  itemLog = {},      -- [itemID] = { l = looted, lt = last looted }
+  priceHist = {},    -- [itemID] = { [day] = auction price }: daily price snapshots
+  priceWatch = {},   -- [itemID] = day the item was last looted, posted, sold or watched
   sessions = {},  -- newest first: past farming sessions      -- newest first: battleground / arena matches
   itemNames = {}, -- [item name] = itemID, to link AH sales (mail only gives the name)
   itemNamesById = {}, -- [itemID] = name, for searching every character's items

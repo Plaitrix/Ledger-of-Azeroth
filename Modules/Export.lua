@@ -120,9 +120,27 @@ BUILD.wealth = function()
 end
 
 -- value, label: used by the options dropdown and /loa export.
+-- Auctions you posted, newest first, and how they ended.
+BUILD.auctions = function()
+  local rows = {}
+  if ns.Auctions then
+    for _, r in ipairs(ns.Auctions.List()) do
+      local status = r.status
+      if status ~= "sold" and status ~= "active" and (r.sold or 0) > 0 then status = "partly sold, then " .. status end
+      rows[#rows + 1] = {
+        stamp(r.t), label(r.char), plain(r.link, r.name), r.qty, gold(r.unit), r.hours, gold(r.deposit), status,
+        r.sold or 0, gold(r.net), stamp(r.ended), r.soldAt and minutes(r.soldAt - r.t) or "",
+      }
+    end
+  end
+  return csv({ "Posted", "Character", "Item", "Quantity", "Price each (g)", "Hours", "Deposit (g)", "Result",
+    "Sold", "Earned after cut (g)", "Ended", "Minutes to sell" }, rows)
+end
+
 E.KINDS = {
   { "ledger", "Gold ledger (per day and source)" },
   { "sales", "Sales" },
+  { "auctions", "Your auctions (posting history)" },
   { "flips", "Flips" },
   { "sessions", "Sessions" },
   { "farms", "Farm sessions" },

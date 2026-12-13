@@ -145,6 +145,12 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "target" then
     local _, msg = ns.Tracker.SetFarmTarget(arg)
     ns.Print(msg)
+  elseif cmd == "sell" and ns.MainWindow then
+    ns.MainWindow.Show("Items")
+    if ns.MainWindow.SetSellList then ns.MainWindow.SetSellList(true) ns.MainWindow.Refresh() end
+  elseif (cmd == "auctions" or cmd == "insights") and ns.MainWindow then
+    ns.MainWindow.Show("Sales")
+    if ns.MainWindow.SetSalesMode then ns.MainWindow.SetSalesMode(cmd) ns.MainWindow.Refresh() end
   elseif cmd == "farmmin" and tonumber(arg) then
     s.minFarmMinutes = tonumber(arg)
     ns.Print("Farms need at least", arg, "minutes to rank.")
@@ -172,7 +178,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa goals | flips  - open the gold goals or the flips tab")
     print("  /loa goal <gold> [days] [me] [note]  - add a gold goal (me = this character only), e.g. /loa goal 50 Dual spec")
-    print("  /loa export <ledger | sales | flips | sessions | farms | zones | runs | wealth>  - copyable CSV")
+    print("  /loa export <ledger | sales | auctions | flips | sessions | farms | zones | runs | wealth>  - copyable CSV")
+    print("  /loa sell  - the sell list: what to sell where, on all characters")
+    print("  /loa auctions | insights  - your auctions and posting history, or what sells and how fast")
     print("  /loa farm  - start or stop a farm session (only that time counts toward farms)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")
     print("  /loa guides  - open the Guides tab (beta); /loa guide stop | import")

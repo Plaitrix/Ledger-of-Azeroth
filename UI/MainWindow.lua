@@ -16,6 +16,7 @@ local win, list, tabs, cards
 local activeTab = "Session"
 local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Guides", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
+MW.builders = builders -- the rows of each tab (also used by the tests)
 -- name, icon, subtitle (shown under the title)
 local NAV = {
   Session = { "Interface\\Icons\\INV_Misc_PocketWatch_01", "Your play session: gold, loot value and XP per hour." },
@@ -25,8 +26,8 @@ local NAV = {
   Wealth = { "Interface\\Icons\\INV_Misc_Coin_17", "Gold and item value on every character." },
   Goals = { "Interface\\Icons\\Ability_Marksmanship", "Gold targets, how far along you are and when you will get there." },
   Flips = { "Interface\\Icons\\INV_Misc_Coin_04", "Items bought on the auction house and sold there again." },
-  Items = { "Interface\\Icons\\INV_Box_01", "Search bags and banks on all characters, and ask for items." },
-  Sales = { "Interface\\Icons\\INV_Scroll_03", "Auction house and vendor sales." },
+  Items = { "Interface\\Icons\\INV_Box_01", "Search bags and banks on all characters, ask for items, and what to sell where." },
+  Sales = { "Interface\\Icons\\INV_Scroll_03", "Your sales, your auctions, and what sells and how fast." },
   Farms = { "Interface\\Icons\\Trade_Herbalism", "Gold per hour by zone, from the farm sessions you start." },
   Guides = { "Interface\\Icons\\INV_Misc_Map_01", "Where to farm, measured in gold per hour at today's prices. Beta." },
   Runs = { "Interface\\Icons\\INV_Misc_Key_03", "Dungeons, raids and battlegrounds, with loot per boss." },
@@ -381,7 +382,99 @@ end
 
 -- Items: search every character's bags and bank, and the wanted list.
 local itemSearch, itemOpen = "", {}
-MW.itemSearch = function(t) itemSearch = t end
+MW.SetItemSearch = function(t) itemSearch = (t or ""):lower() end
+-- Sell list mode: on, only the viewed character, open rows, kept list shown.
+local sellUI = { on = false, mine = false, open = {}, showKept = false }
+MW.sellUI = sellUI
+
+-- One item of the sell list, and its details when opened.
+local function sellRow(out, e, keptList)
+  local key = e.key or e.id
+  local open = sellUI.open[key]
+  local tag = ""
+  if e.bound then
+    tag = "  |cff888888soulbound|r"
+  elseif not keptList and e.verdict ~= "vendor" then
+    local change = ns.Trends and ns.Trends.Get(e.id, e.link)
+    if change and change >= ns.Trends.HIGH then tag = "  |cff40ff40high price|r"
+    elseif e.verdict == "close" then tag = "  |cffffd040small gain|r" end
+  end
+  local d = row((open and minus() or plus()) .. e.name .. tag, nil, e.icon, e.link)
+  d.cols = { false, tostring(e.qty), ns.FormatMoney(e.unit, e.unit >= 10000), ns.FormatMoney(e.total, true) }
+  d.onToggle = function() sellUI.open[key] = not open end
+  out[#out + 1] = d
+  if not open then return end
+  if e.bound then
+    out[#out + 1] = row("      |cff888888Soulbound copies: only a vendor buys them. Unbound ones are listed for the auction house.|r", "")
+  end
+  for _, b in ipairs(e.by) do
+    local parts = {}
+    if b.bags > 0 then parts[#parts + 1] = b.bags .. " in bags" end
+    if b.bank > 0 then parts[#parts + 1] = b.bank .. " in the bank" end
+    out[#out + 1] = row("      " .. ns.CharLabel(b.key) .. (b.key == ns.charKey and " |cff777777(you)|r" or ""), table.concat(parts, ", "))
+  end
+  local H = ns.SellHint
+  if e.verdict ~= "vendor" then
+    out[#out + 1] = row("      |cff888888Auction, after the " .. math.floor(H.Cut() * 100 + 0.5) .. "% cut|r", ns.FormatMoney(e.unit) .. " each")
+    if e.deposit and e.deposit > 0 then
+      out[#out + 1] = row("      |cff888888Deposit for " .. H.Hours() .. " hours (lost if it does not sell)|r", ns.FormatMoney(e.deposit) .. " each")
+    end
+  end
+  out[#out + 1] = row("      |cff888888Vendor|r", (e.vendor and e.vendor > 0) and (ns.FormatMoney(e.vendor) .. " each") or "no vendor price")
+  for _, l in ipairs(ns.History and ns.History.Lines(e.id, e.link) or {}) do
+    -- (the auction price trend means nothing for what only a vendor buys)
+    if not (e.verdict == "vendor" and l[1] == "Price trend") then
+      out[#out + 1] = row("      |cff888888" .. l[1] .. "|r", l[2])
+    end
+  end
+  local a = row(keptList and "      Put it back on the sell list" or "      Keep this item  |cff777777(hide it from the sell list)|r", "")
+  a.action = true
+  a.onToggle = function() ns.SellList.Keep(e.id, not keptList) sellUI.open[key] = nil end
+  out[#out + 1] = a
+end
+
+local function sellListRows()
+  local out = {}
+  local who = sellUI.mine and ns.ViewKey() or nil
+  local data = ns.SellList.Build(who)
+  local filter = itemSearch or ""
+  local function pick(list)
+    if filter == "" then return list end
+    local t = {}
+    for _, e in ipairs(list) do if e.name:lower():find(filter, 1, true) then t[#t + 1] = e end end
+    return t
+  end
+  local ah, vendor, kept = pick(data.ah), pick(data.vendor), pick(data.kept)
+  out[#out + 1] = header("Sell list |cff777777(" .. (who and ns.CharLabel(who) or "all characters") .. ", bags and banks)|r")
+  if #data.ah + #data.vendor + #data.kept == 0 then
+    out[#out + 1] = row("|cff888888Nothing to sell found. Log in on each character, and open its bank once, so Ledger knows what it holds.|r", "")
+  else
+    local function items(n) return n == 1 and "1 item" or (n .. " items") end
+    out[#out + 1] = row("Auction house |cff777777(" .. items(#data.ah) .. ", after the cut)|r", ns.FormatMoney(data.totalAH, true))
+    out[#out + 1] = row("Vendor |cff777777(" .. items(#data.vendor) .. ")|r", ns.FormatMoney(data.totalVendor, true))
+  end
+  if data.loading > 0 then
+    out[#out + 1] = row("|cff888888" .. data.loading .. " items are still loading from the game. They show in a moment.|r", "")
+  end
+  local LIMIT = 150
+  if #ah > 0 then
+    out[#out + 1] = { header = true, left = "Sell on the auction house", cols = { false, "Count", "Each", "You get" } }
+    for i = 1, math.min(#ah, LIMIT) do sellRow(out, ah[i]) end
+  end
+  if #vendor > 0 then
+    out[#out + 1] = { header = true, left = "Sell to a vendor", cols = { false, "Count", "Each", "You get" } }
+    for i = 1, math.min(#vendor, LIMIT) do sellRow(out, vendor[i]) end
+  end
+  if #kept > 0 then
+    local t = row((sellUI.showKept and minus() or plus()) .. "Kept items |cff777777(" .. #kept .. ", hidden from the sell list)|r", "")
+    t.onToggle = function() sellUI.showKept = not sellUI.showKept end
+    out[#out + 1] = t
+    if sellUI.showKept then
+      for i = 1, math.min(#kept, LIMIT) do sellRow(out, kept[i], true) end
+    end
+  end
+  return out
+end
 StaticPopupDialogs["LEDGEROFAZEROTH_WANT"] = {
   text = "How many %s do you want on this character? Your other characters will mail exactly that many from the Send to alts panel. 0 removes it.",
   button1 = OKAY or "Okay", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 6,
@@ -398,6 +491,7 @@ StaticPopupDialogs["LEDGEROFAZEROTH_WANT"] = {
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 builders.Items = function()
+  if sellUI.on then return sellListRows() end
   local out, Inv = {}, ns.Inventory
   local wants = Inv.Wants()
   if #wants > 0 then
@@ -444,7 +538,91 @@ builders.Items = function()
   return out
 end
 
+-- Sales tab views: sales, your auctions, insights.
+local salesUI = { mode = "sales" }
+MW.salesUI = salesUI
+
+local function auctionRows()
+  local out, A, H = {}, ns.Auctions, ns.History
+  local who = ns.ViewKey()
+  local recs = A.List(who)
+  local active, ended = {}, {}
+  for _, r in ipairs(recs) do
+    if r.status == "active" then active[#active + 1] = r else ended[#ended + 1] = r end
+  end
+  local function icon(r) return r.link and select(10, ns.GetItemInfo(r.link)) or nil end
+  out[#out + 1] = { header = true, left = "Up now |cff777777(" .. #active .. ")|r", cols = { false, "Count", "Price each", "Time left" } }
+  if #active == 0 then
+    out[#out + 1] = row("|cff888888No auctions up. Post something at the auction house and it shows here.|r", "")
+  end
+  for i = 1, math.min(#active, 100) do
+    local r = active[i]
+    local d = row(r.link or r.name or "?", nil, icon(r), r.link)
+    local left = A.EndOf(r) - time()
+    d.cols = { false, r.left < r.qty and (r.left .. " of " .. r.qty) or tostring(r.qty), ns.FormatMoney(r.unit or 0, (r.unit or 0) >= 10000),
+      left > 0 and H.Span(left) or "|cff888888ending|r" }
+    out[#out + 1] = d
+  end
+  out[#out + 1] = { header = true, left = "Posting history |cff777777(newest first)|r", cols = { false, "Count", "Price each", "Result" } }
+  if #ended == 0 then
+    out[#out + 1] = row("|cff888888Finished auctions show here: sold, expired or cancelled. Ledger counts the auctions you post from version 1.4.0 on.|r", "")
+  end
+  for i = 1, math.min(#ended, 200) do
+    local r = ended[i]
+    local d = row((r.link or r.name or "?") .. "  |cff777777" .. date("%b %d %H:%M", r.t) .. ", " .. (r.hours or "?") .. "h|r", nil, icon(r), r.link)
+    d.cols = { false, tostring(r.qty), ns.FormatMoney(r.unit or 0, (r.unit or 0) >= 10000), A.ResultText(r) }
+    out[#out + 1] = d
+  end
+  return out
+end
+
+local function insightRows()
+  local out, A, H = {}, ns.Auctions, ns.History
+  local who = ns.ViewKey()
+  local all = A.List(who)
+  if #all == 0 then
+    out[#out + 1] = header("Auction insights")
+    out[#out + 1] = row("|cff888888No auctions yet. Ledger learns from every auction you post from now on: how much sells, how fast, and the deposits you lose.|r", "")
+    return out
+  end
+  local mStart = time({ year = tonumber(date("%Y")), month = tonumber(date("%m")), day = 1, hour = 0 })
+  local function pct(rate) return rate and (math.floor(rate * 100 + 0.5) .. "%") or "-" end
+  local function summary(label, recs)
+    local s = A.Sum(recs)
+    out[#out + 1] = header(label)
+    out[#out + 1] = row("Auctions posted", s.posts .. (s.active > 0 and ("  |cff777777(" .. s.active .. " up now)|r") or ""))
+    out[#out + 1] = row("Sold |cff777777(share of the items in finished auctions)|r", pct(s.rate))
+    out[#out + 1] = row("Sold / expired / cancelled", (s.sold or 0) .. " / " .. (s.expired or 0) .. " / " .. (s.cancelled or 0)
+      .. (s.partly > 0 and ("  |cff777777(" .. s.partly .. " partly sold)|r") or ""))
+    out[#out + 1] = row("Average time to sell", s.avgSecs and H.Span(s.avgSecs) or "-")
+    out[#out + 1] = row("Earned, after the cut", ns.FormatMoney(s.net, true))
+    out[#out + 1] = row("Deposits lost" .. (s.fees > 0 and " and cancel fees" or ""), ns.FormatMoney(s.lost + s.fees))
+  end
+  summary("This month", A.List(who, mStart))
+  summary("All time", all)
+  local best = A.BestHours(all)
+  out[#out + 1] = { header = true, left = "By auction length", cols = { false, "Posted", "Sold", "Deposits lost" } }
+  for _, b in ipairs(A.ByHours(all)) do
+    local d = row(b.hours .. " hours" .. (best == b.hours and "  |cff40ff40works best for you|r" or ""), nil)
+    d.cols = { false, tostring(b.sum.posts), pct(b.sum.rate), ns.FormatMoney(b.sum.lost + b.sum.fees, true) }
+    out[#out + 1] = d
+  end
+  out[#out + 1] = { header = true, left = "By item |cff777777(most posted first)|r", cols = { "Posted", "Sold", "Sell time", "Lost" } }
+  for i, e in ipairs(A.ByItem(all)) do
+    if i > 60 then break end
+    local s = e.sum
+    local bh = A.BestHours(e.recs)
+    local d = row((e.link or e.name or "?") .. (bh and ("  |cff777777best: " .. bh .. "h|r") or ""), nil,
+      e.link and select(10, ns.GetItemInfo(e.link)) or nil, e.link)
+    d.cols = { tostring(s.posts), pct(s.rate), s.avgSecs and H.Span(s.avgSecs) or "-", ns.FormatMoney(s.lost + s.fees, true) }
+    out[#out + 1] = d
+  end
+  return out
+end
+
 builders.Sales = function()
+  if salesUI.mode == "auctions" then return auctionRows() end
+  if salesUI.mode == "insights" then return insightRows() end
   local out = {}
   local monthStart = time({ year = tonumber(date("%Y")), month = tonumber(date("%m")), day = 1, hour = 0 })
   local function best(label, kind, since)
@@ -1335,13 +1513,42 @@ local function selectTab(name)
   if MW.chart then MW.chart:SetShown(isWealth) end
   local isGoals = name == "Goals"
   local isGuides = name == "Guides"
+  local isSales = name == "Sales"
   if MW.itemBar then MW.itemBar:SetShown(isItems) end
+  if MW.salesBar then MW.salesBar:SetShown(isSales) end
   if MW.goalBar then MW.goalBar:SetShown(isGoals) end
   if MW.guideBar then MW.guideBar:SetShown(isGuides) end
-  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals or isGuides) and (26 + 8) or 0)
+  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals or isGuides or isSales) and (26 + 8) or 0)
   list:SetPoint("TOPLEFT", LEFT, -MW.listTop)
   list:SetVerticalScroll(0)
   render()
+end
+
+-- A toggle chip for the bars above a list.
+local function paintChip(c, on)
+  local W = UI.W
+  if on then
+    c:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.22)
+    c:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
+    c.text:SetTextColor(1, 0.9, 0.7)
+  else
+    c:SetBackdropColor(0.07, 0.07, 0.08, 0.6)
+    c:SetBackdropBorderColor(1, 1, 1, 0.14)
+    c.text:SetTextColor(0.75, 0.75, 0.75)
+  end
+end
+local function barChip(parent, label, onClick)
+  local W = UI.W
+  local c = CreateFrame("Button", nil, parent)
+  c:SetHeight(26)
+  W.Box(c, 0.6)
+  c.text = W.Text(c, 11, 0.75, 0.75, 0.75, "CENTER")
+  c.text:SetPoint("CENTER")
+  c.text:SetText(label)
+  c:SetWidth(math.max((tonumber((c.text:GetStringWidth())) or 60) + 22, 60))
+  c:SetScript("OnClick", onClick)
+  paintChip(c, false)
+  return c
 end
 
 local function build()
@@ -1555,6 +1762,39 @@ local function build()
     end)
     box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    -- Sell list: what to sell where, for all characters or the one you view.
+    local sellChip, mineChip
+    local function paint()
+      paintChip(sellChip, sellUI.on)
+      paintChip(mineChip, sellUI.mine)
+      mineChip:SetShown(sellUI.on)
+      hint:SetText(sellUI.on and "Filter the sell list" or "Search items on all characters")
+    end
+    sellChip = barChip(bar, "Sell list", function() sellUI.on = not sellUI.on paint() render() end)
+    sellChip:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    mineChip = barChip(bar, "This character only", function() sellUI.mine = not sellUI.mine paint() render() end)
+    mineChip:SetPoint("LEFT", sellChip, "RIGHT", 6, 0)
+    MW.SetSellList = function(on) sellUI.on = on and true or false paint() end
+    paint()
+  end
+
+  -- Sales tab: sales, your auctions, insights.
+  do
+    local bar = CreateFrame("Frame", nil, win)
+    bar:SetPoint("TOPLEFT", LEFT, -TOP)
+    bar:SetPoint("TOPRIGHT", -RIGHT, -TOP)
+    bar:SetHeight(26)
+    bar:Hide()
+    MW.salesBar = bar
+    local chips, prev = {}, nil
+    local function paint() for mode, c in pairs(chips) do paintChip(c, salesUI.mode == mode) end end
+    for _, m in ipairs({ { "sales", "Sales" }, { "auctions", "Your auctions" }, { "insights", "Insights" } }) do
+      local c = barChip(bar, m[2], function() salesUI.mode = m[1] paint() list:SetVerticalScroll(0) render() end)
+      if prev then c:SetPoint("LEFT", prev, "RIGHT", 6, 0) else c:SetPoint("LEFT", 0, 0) end
+      chips[m[1]], prev = c, c
+    end
+    MW.SetSalesMode = function(mode) if chips[mode] then salesUI.mode = mode paint() end end
+    paint()
   end
 
   -- Goals tab: gold amount, optional days, optional note, and two Add buttons.
@@ -1891,7 +2131,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end
