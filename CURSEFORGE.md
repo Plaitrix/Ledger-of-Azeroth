@@ -26,7 +26,7 @@
 ## Selling smarter
 
 - **Sell list:** everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Mark items to keep and they stay off the list. Soulbound copies go to the vendor part.
-- **Your auctions:** every auction you post, the time left on the ones that are up, and a posting history: sold, partly sold, expired or cancelled.
+- **Your auctions:** every auction you post, the time left on the ones that are up, and a posting history: sold, partly sold, expired or cancelled. An auction counts as sold as soon as the game tells you, before you collect the gold.
 - **Insights:** how much of what you post sells, how long it takes, the deposits and cancel fees you lose, and which auction length works best for you, overall and per item.
 - **Item history on tooltips:** how many you looted and sold, your average auction sale, and how much of what you posted sold.
 - **Price trends:** today's price against the last 30 days, with a hint when it is a good time to sell.

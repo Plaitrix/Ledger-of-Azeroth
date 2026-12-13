@@ -563,7 +563,7 @@ local function auctionRows()
       left > 0 and H.Span(left) or "|cff888888ending|r" }
     out[#out + 1] = d
   end
-  out[#out + 1] = { header = true, left = "Posting history |cff777777(newest first)|r", cols = { false, "Count", "Price each", "Result" } }
+  out[#out + 1] = { header = true, left = "Posting history |cff777777(newest first; mail = the gold waits in your mailbox)|r", cols = { false, "Count", "Price each", "Result" } }
   if #ended == 0 then
     out[#out + 1] = row("|cff888888Finished auctions show here: sold, expired or cancelled. Ledger counts the auctions you post from version 1.4.0 on.|r", "")
   end
@@ -591,30 +591,37 @@ local function insightRows()
     local s = A.Sum(recs)
     out[#out + 1] = header(label)
     out[#out + 1] = row("Auctions posted", s.posts .. (s.active > 0 and ("  |cff777777(" .. s.active .. " up now)|r") or ""))
+    out[#out + 1] = row("Items posted / sold", s.qty .. " / " .. s.soldQty)
     out[#out + 1] = row("Sold |cff777777(share of the items in finished auctions)|r", pct(s.rate))
     out[#out + 1] = row("Sold / expired / cancelled", (s.sold or 0) .. " / " .. (s.expired or 0) .. " / " .. (s.cancelled or 0)
       .. (s.partly > 0 and ("  |cff777777(" .. s.partly .. " partly sold)|r") or ""))
     out[#out + 1] = row("Average time to sell", s.avgSecs and H.Span(s.avgSecs) or "-")
-    out[#out + 1] = row("Earned, after the cut", ns.FormatMoney(s.net, true))
+    out[#out + 1] = row("Earned, after the cut", ns.FormatMoney(s.net, true)
+      .. (s.mail > 0 and ("  |cff777777(" .. ns.FormatMoney(s.mail, true) .. " of it waiting in the mail)|r") or ""))
     out[#out + 1] = row("Deposits lost" .. (s.fees > 0 and " and cancel fees" or ""), ns.FormatMoney(s.lost + s.fees))
   end
   summary("This month", A.List(who, mStart))
   summary("All time", all)
   local best = A.BestHours(all)
-  out[#out + 1] = { header = true, left = "By auction length", cols = { false, "Posted", "Sold", "Deposits lost" } }
+  out[#out + 1] = { header = true, left = "By auction length", cols = { false, "Auctions", "Sold", "Deposits lost" } }
   for _, b in ipairs(A.ByHours(all)) do
     local d = row(b.hours .. " hours" .. (best == b.hours and "  |cff40ff40works best for you|r" or ""), nil)
     d.cols = { false, tostring(b.sum.posts), pct(b.sum.rate), ns.FormatMoney(b.sum.lost + b.sum.fees, true) }
     out[#out + 1] = d
   end
-  out[#out + 1] = { header = true, left = "By item |cff777777(most posted first)|r", cols = { "Posted", "Sold", "Sell time", "Lost" } }
+  out[#out + 1] = { header = true, left = "By item |cff777777(most posted first; amounts are items)|r", cols = { "Posted", "Sold", "Sell time", "Lost" } }
   for i, e in ipairs(A.ByItem(all)) do
     if i > 60 then break end
     local s = e.sum
     local bh = A.BestHours(e.recs)
-    local d = row((e.link or e.name or "?") .. (bh and ("  |cff777777best: " .. bh .. "h|r") or ""), nil,
+    local notes = {}
+    if s.posts > 1 then notes[#notes + 1] = s.posts .. " auctions" end
+    if bh then notes[#notes + 1] = "best: " .. bh .. "h" end
+    local d = row((e.link or e.name or "?") .. (#notes > 0 and ("  |cff777777" .. table.concat(notes, ", ") .. "|r") or ""), nil,
       e.link and select(10, ns.GetItemInfo(e.link)) or nil, e.link)
-    d.cols = { tostring(s.posts), pct(s.rate), s.avgSecs and H.Span(s.avgSecs) or "-", ns.FormatMoney(s.lost + s.fees, true) }
+    -- Sold: how many, and the share of what you posted (still-up auctions count as not sold yet).
+    local sold = (s.soldQty > 0 or s.ended > 0) and (s.soldQty .. " |cff888888(" .. pct(s.qty > 0 and s.soldQty / s.qty or nil) .. ")|r") or "-"
+    d.cols = { tostring(s.qty), sold, s.avgSecs and H.Span(s.avgSecs) or "-", ns.FormatMoney(s.lost + s.fees, true) }
     out[#out + 1] = d
   end
   return out

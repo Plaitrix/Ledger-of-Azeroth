@@ -420,7 +420,7 @@ local function buildPages(parent)
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
   p:Section("New in 1.4.0")
   p:Text("|cffe8b860Sell list|r: everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell.\n"
-    .. "|cffe8b860Your auctions|r: every auction you post and how it ended, with the time left on the ones that are up. |cffe8b860Insights|r: how much of what you post sells, how fast, the deposits you lose, and which auction length works best, per item. Both on the Sales tab.\n"
+    .. "|cffe8b860Your auctions|r: every auction you post and how it ended, with the time left on the ones that are up. An auction counts as sold as soon as the game tells you, with its gold marked as waiting in the mail. |cffe8b860Insights|r: how many items you posted and sold, how fast, the deposits you lose, and which auction length works best, per item. Both on the Sales tab.\n"
     .. "|cffe8b860Item history|r on tooltips: looted and sold counts, your average sale and your auctions. |cffe8b860Price trends|r: today's price against the last 30 days, with a hint when it is a good time to sell.\n"
     .. "|cffe8b860Vendor deals|r: merchant items that sell for more on the auction house glow green, with a line in chat (Prices page).\n"
     .. "Clear your posting history or the price history on the Data page.")

@@ -22,6 +22,12 @@ function D.Report()
   add("Data:", count(ns.db.chars) .. " chars,", #ns.db.runs .. " runs,", #ns.db.sales .. " sales,", count(ns.db.farms) .. " farms,",
     nodes .. " own nodes,", count(ns.db.crafting) .. " recipes,", #(ns.db.pvp or {}) .. " pvp matches")
   add("Stats import:", tostring(ns.Stats.Available()), ns.char and ns.char.wowStats and (ns.char.wowStats.count .. " stats") or "none")
+  if ns.Auctions and ns.Auctions.Status then
+    add("Auctions:", ns.Auctions.Status())
+    for _, e in ipairs(ns.Auctions.log or {}) do
+      add("  notice", date("%H:%M:%S", e.t), e.kind, e.src, "[" .. tostring(e.text) .. "]", "id=" .. tostring(e.aid), "->", e.dup and "repeat, counted once" or tostring(e.found or "no auction"))
+    end
+  end
   if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then
     UpdateAddOnMemoryUsage()
     add("Memory:", string.format("%.1f MB", (GetAddOnMemoryUsage(ADDON) or 0) / 1024))

@@ -129,12 +129,12 @@ BUILD.auctions = function()
       if status ~= "sold" and status ~= "active" and (r.sold or 0) > 0 then status = "partly sold, then " .. status end
       rows[#rows + 1] = {
         stamp(r.t), label(r.char), plain(r.link, r.name), r.qty, gold(r.unit), r.hours, gold(r.deposit), status,
-        r.sold or 0, gold(r.net), stamp(r.ended), r.soldAt and minutes(r.soldAt - r.t) or "",
+        r.sold or 0, gold(r.net), gold(r.pendNet or 0), stamp(r.ended), r.soldAt and minutes(r.soldAt - r.t) or "",
       }
     end
   end
   return csv({ "Posted", "Character", "Item", "Quantity", "Price each (g)", "Hours", "Deposit (g)", "Result",
-    "Sold", "Earned after cut (g)", "Ended", "Minutes to sell" }, rows)
+    "Sold", "Earned after cut (g)", "Waiting in the mail (g)", "Ended", "Minutes to sell" }, rows)
 end
 
 E.KINDS = {
