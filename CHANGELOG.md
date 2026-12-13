@@ -3,7 +3,8 @@
 ## 1.3.1
 
 **Gold goals**
-- Reaching a gold goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. The sound follows Options > Tracking > Sound with alerts.
+- Write a note on a gold goal, such as Dual spec or Epic mount. Type it in the new Note box on the Goals tab, or add it to the command: `/loa goal 50 Dual spec`. The note shows under the goal; click it to change it, or use Add a note on older goals.
+- Reaching a gold goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. The popup and the chat line include the note. The sound follows Options > Tracking > Sound with alerts.
 
 ## 1.3.0
 

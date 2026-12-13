@@ -65,7 +65,31 @@ function G.Pace(scope)
   return nil
 end
 
-function G.Add(targetGold, scope, days)
+-- A short note of your own on a goal, e.g. "Dual spec".
+G.NOTE_LETTERS = 40
+local function cleanNote(text)
+  if type(text) ~= "string" then return nil end
+  text = ns.Share.CleanText(text, G.NOTE_LETTERS * 3)
+  text = text and text:gsub("^%s+", ""):gsub("%s+$", "")
+  if not text or text == "" then return nil end
+  return text
+end
+G.CleanNote = cleanNote
+
+function G.Get(id)
+  for _, goal in ipairs(ns.db.goals) do if goal.id == id then return goal end end
+end
+
+-- Set, change or clear (empty text) the note on a goal.
+function G.SetNote(id, text)
+  local goal = G.Get(id)
+  if not goal then return nil end
+  goal.note = cleanNote(text)
+  ns:Fire("GOALS")
+  return goal
+end
+
+function G.Add(targetGold, scope, days, note)
   targetGold = tonumber(targetGold)
   if not targetGold or targetGold <= 0 then return nil end
   scope = scope or "account"
@@ -75,6 +99,7 @@ function G.Add(targetGold, scope, days)
     id = (ns.db.goalSeq or 0) + 1, target = math.floor(targetGold * 10000 + 0.5), scope = scope,
     created = time(), startGold = G.Gold(scope),
     deadline = (days and days > 0) and (time() + days * 86400) or nil,
+    note = cleanNote(note),
   }
   ns.db.goalSeq = goal.id
   list[#list + 1] = goal
@@ -129,9 +154,9 @@ function G.Check()
     if not goal.done and G.Gold(goal.scope) >= goal.target then
       goal.done = time()
       local amount, who = ns.FormatMoney(goal.target, true), G.ScopeLabel(goal.scope)
-      ns.Print("|cff66dd66Gold goal reached:|r", amount, "(" .. who .. ").")
+      ns.Print("|cff66dd66Gold goal reached:|r", amount, "(" .. who .. ")." .. (goal.note and ("  Note: " .. goal.note) or ""))
       if ns.Tracker and ns.Tracker.Alert then
-        ns.Tracker.Alert(GOAL_ICON, "Gold goal reached", amount .. "  (" .. who .. ")", "goal")
+        ns.Tracker.Alert(GOAL_ICON, goal.note and ("Gold goal reached: " .. goal.note) or "Gold goal reached", amount .. "  (" .. who .. ")", "goal")
       end
       ns:Fire("GOALS")
     end

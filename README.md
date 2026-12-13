@@ -36,7 +36,7 @@ The guided tour runs the first time you log in and walks through every tab.
 - **Ledger:** gold income and spending by source, with profit per day, week, month and lifetime.
 - **Sessions and farms:** gold per hour, loot value, XP per hour, session history, your best farming zones, farm targets, watched items and big drop alerts.
 - **Guides (beta):** farming guides ranked by measured gold per hour, starter gathering guides, your own guides from farm sessions, and sharing of guides and results as text.
-- **Goals, flips and export:** gold goals with pace and deadline, auction house flip profit, and CSV export of your records.
+- **Goals, flips and export:** gold goals with pace, deadline and a note, auction house flip profit, and CSV export of your records.
 - **Sales:** auction house and vendor sales, with fees.
 - **Crafting:** craft or sell raw, weighed against your farming gold per hour, plus profession cooldowns across characters.
 - **Alts:** data per character, Send to alts at the mailbox, item search, wanted list, mail expiry warning, wealth per character.

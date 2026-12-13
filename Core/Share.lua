@@ -180,6 +180,15 @@ function Share.CleanText(s, maxLen, keepLines)
   s = s:gsub("|", "/"):gsub("\r", "")
   if not keepLines then s = s:gsub("\n", " ") end
   s = s:gsub("%c", function(c) return c == "\n" and c or "" end)
-  if maxLen and #s > maxLen then s = s:sub(1, maxLen) end
+  if maxLen and #s > maxLen then
+    s = s:sub(1, maxLen)
+    -- Never leave half a character (UTF-8) at the end.
+    local tail = s:match("[\192-\255][\128-\191]*$")
+    if tail then
+      local b = tail:byte(1)
+      local need = b >= 240 and 4 or b >= 224 and 3 or 2
+      if #tail < need then s = s:sub(1, #s - #tail) end
+    end
+  end
   return s
 end

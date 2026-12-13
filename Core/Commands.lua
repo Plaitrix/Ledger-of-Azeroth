@@ -84,15 +84,24 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     s.craftBenchmark, s.craftCustomGPH = "custom", tonumber(arg)
     ns.Print("Crafting must beat", arg .. "g per hour.")
   elseif cmd == "goal" then
-    -- /loa goal 5000 [days] [me]
-    local amount, rest = arg:match("^(%d+)%s*(.*)$")
+    -- /loa goal 5000 [days] [me] [note], e.g. /loa goal 50g me Note: Dual spec
+    local amount, rest = arg:match("^(%d+)[gG]?%s*(.*)$")
     if not amount then
-      ns.Print("Use /loa goal <gold> [days] [me]. Example: /loa goal 5000 30 sets an account goal of 5,000g within 30 days; add me for this character only.")
+      ns.Print("Use /loa goal <gold> [days] [me] [note]. Example: /loa goal 5000 30 Epic mount sets an account goal of 5,000g within 30 days with the note Epic mount; add me for this character only.")
     else
-      local me = rest:find("me") ~= nil
-      local days = tonumber(rest:match("(%d+)"))
-      ns.Goals.Add(tonumber(amount), me and ns.charKey or "account", days)
-      ns.Print("Gold goal added:", ns.FormatMoney(tonumber(amount) * 10000, true), me and "on this character" or "across all characters", days and ("within " .. days .. " days.") or "")
+      local days, me
+      while true do
+        local word, after = rest:match("^(%S+)%s*(.*)$")
+        if word and not days and word:match("^%d+$") then days, rest = tonumber(word), after
+        elseif word and not me and word:lower() == "me" then me, rest = true, after
+        else break end
+      end
+      local note = rest:gsub("^[Nn][Oo][Tt][Ee]:?%s*", "")
+      local goal = ns.Goals.Add(tonumber(amount), me and ns.charKey or "account", days, note)
+      local msg = ns.FormatMoney(tonumber(amount) * 10000, true) .. " " .. (me and "on this character" or "across all characters")
+        .. (days and (" within " .. days .. " days") or "") .. "."
+      if goal and goal.note then msg = msg .. "  Note: " .. goal.note end
+      ns.Print("Gold goal added:", msg)
       if ns.MainWindow then ns.MainWindow.Show("Goals") end
     end
   elseif cmd == "export" then
@@ -162,7 +171,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa goals | flips  - open the gold goals or the flips tab")
-    print("  /loa goal <gold> [days] [me]  - add a gold goal (me = this character only)")
+    print("  /loa goal <gold> [days] [me] [note]  - add a gold goal (me = this character only), e.g. /loa goal 50 Dual spec")
     print("  /loa export <ledger | sales | flips | sessions | farms | zones | runs | wealth>  - copyable CSV")
     print("  /loa farm  - start or stop a farm session (only that time counts toward farms)")
     print("  /loa farmmin <minutes>  - shortest zone visit that counts for best farm")

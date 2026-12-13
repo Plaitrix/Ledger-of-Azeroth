@@ -6,7 +6,7 @@
 - **Sessions:** gold per hour, loot value and XP per hour for your play session, with a summary when it ends. The session pauses by itself while you are AFK, in a capital city or on a flight path.
 - **Loot:** every item you loot, valued with TSM or Auctionator prices, or the vendor price.
 - **Sales:** auction house and vendor sales, with fees, and your best sales.
-- **Gold goals:** set a gold target with an optional deadline and see your progress, your pace per day and when you will get there.
+- **Gold goals:** set a gold target with an optional deadline and a note of what it is for, such as Dual spec. See your progress, your pace per day and when you will get there, and get a popup when you reach it.
 - **Flips:** auction house buys are matched with your later sales of the same item, with the profit per flip.
 - **CSV export:** copy your ledger, sales, flips, sessions, runs and net worth into a spreadsheet.
 - **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it. Set a gold or time target for a session and get an alert when you reach it.

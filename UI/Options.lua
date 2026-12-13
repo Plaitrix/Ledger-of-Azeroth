@@ -402,7 +402,8 @@ local function buildPages(parent)
   p:Text("Version " .. ns.VERSION
     .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
   p:Section("New in 1.3.1")
-  p:Text("|cffe8b860Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.")
+  p:Text("|cffe8b860Goal notes|r: write a note on a gold goal, such as Dual spec, in the Goals tab or with /loa goal 50 Dual spec. Click the note under a goal to change it.\n"
+    .. "|cffe8b860Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.")
   p:Section("New in 1.3.0")
   p:Text("|cffe8b860Guides (beta)|r: a new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices.\n"
     .. "|cffe8b860Starter gathering guides|r for every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text.\n"
@@ -435,7 +436,7 @@ local function buildPages(parent)
     { "/loa reset", "Start a new session" },
     { "/loa farm", "Start or stop a farm session" },
     { "/loa goals | flips", "Open the gold goals or the flips tab" },
-    { "/loa goal <gold> [days] [me]", "Add a gold goal; me = this character only" },
+    { "/loa goal <gold> [days] [me] [note]", "Add a gold goal; me = this character only. Example: /loa goal 50 Dual spec" },
     { "/loa export <what>", "Copyable CSV: ledger, sales, flips, sessions, farms, zones, runs, wealth" },
     { "/loa hud", "Show or hide the HUD bar" },
     { "/loa minimap", "Show or hide the minimap button" },

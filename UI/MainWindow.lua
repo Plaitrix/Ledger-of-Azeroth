@@ -482,12 +482,17 @@ builders.Goals = function()
   if #list == 0 then
     out[#out + 1] = header("Gold goals")
     out[#out + 1] = row("|cff888888No goals yet. Type a gold amount above, then press one of the Add buttons.|r", "")
-    out[#out + 1] = row("|cff888888Days are optional: 5000 and 30 means reach 5,000g within 30 days.|r", "")
+    out[#out + 1] = row("|cff888888Days and the note are optional: 5000, 30 and Epic mount means reach 5,000g within 30 days for an epic mount.|r", "")
     return out
   end
   for _, d in ipairs(list) do
     local g = d.goal
     out[#out + 1] = header("Reach " .. ns.FormatMoney(g.target, true) .. "  |cff777777(" .. ns.Goals.ScopeLabel(g.scope) .. ")|r")
+    if g.note then
+      local n = row("|cff888888Note:|r  |cffe8b860" .. g.note .. "|r", "|cff777777click to change|r")
+      n.onToggle = function() StaticPopup_Show("LEDGEROFAZEROTH_GOAL_NOTE", nil, nil, g.id) end
+      out[#out + 1] = n
+    end
     local bar = row(string.format("%d%%   %s of %s", math.floor(d.pct * 100), ns.FormatMoney(d.now, true), ns.FormatMoney(g.target, true)),
       d.done and "|cff66dd66Reached|r" or (ns.FormatMoney(d.left, true) .. " to go"))
     bar.bar, bar.barDone, bar.big = d.pct, d.done, true
@@ -512,6 +517,11 @@ builders.Goals = function()
             "needs " .. perDay(d.needPerDay) .. "  " .. c .. (d.onTrack and "on track" or "behind") .. "|r")
         end
       end
+    end
+    if not g.note then
+      local an = row("|cff888888Add a note|r", "")
+      an.onToggle = function() StaticPopup_Show("LEDGEROFAZEROTH_GOAL_NOTE", nil, nil, g.id) end
+      out[#out + 1] = an
     end
     local rm = row("|cff888888Remove this goal|r", "")
     rm.onToggle = function() ns.Goals.Remove(g.id) end
@@ -635,6 +645,29 @@ builders.Farms = function()
   if shown == 0 then out[#out + 1] = row("|cff888888Farm sessions are saved here when you stop them.|r", "") end
   return out
 end
+
+-- Write or change the note on a gold goal (data = goal id). Empty clears it.
+local function goalNoteBox(self) return self.editBox or self.EditBox end
+StaticPopupDialogs["LEDGEROFAZEROTH_GOAL_NOTE"] = {
+  text = "Note for this gold goal, e.g. Dual spec. Leave it empty to remove the note.",
+  button1 = OKAY or "Okay", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 40,
+  OnShow = function(self)
+    local goal = ns.Goals.Get(self.data)
+    local b = goalNoteBox(self)
+    if b then b:SetText(goal and goal.note or "") b:HighlightText() end
+  end,
+  OnAccept = function(self)
+    local b = goalNoteBox(self)
+    ns.Goals.SetNote(self.data, b and b:GetText() or "")
+  end,
+  EditBoxOnEnterPressed = function(self)
+    local popup = self:GetParent()
+    ns.Goals.SetNote(popup.data, self:GetText() or "")
+    popup:Hide()
+  end,
+  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
 
 StaticPopupDialogs["LEDGEROFAZEROTH_FARM_TARGET"] = {
   text = "Target for this farm session: gold (200 or 200g) or time (45m, 1h30m). Type off to clear it.",
@@ -1524,7 +1557,7 @@ local function build()
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   end
 
-  -- Goals tab: gold amount, optional days, and two Add buttons.
+  -- Goals tab: gold amount, optional days, optional note, and two Add buttons.
   do
     local bar = CreateFrame("Frame", nil, win)
     bar:SetPoint("TOPLEFT", LEFT, -TOP)
@@ -1532,7 +1565,7 @@ local function build()
     bar:SetHeight(26)
     bar:Hide()
     MW.goalBar = bar
-    local function input(width, hintText, anchor)
+    local function input(width, hintText, anchor, isText)
       local box = CreateFrame("EditBox", nil, bar)
       box:SetSize(width, 26)
       if anchor then box:SetPoint("LEFT", anchor, "RIGHT", 6, 0) else box:SetPoint("LEFT", 0, 0) end
@@ -1540,10 +1573,11 @@ local function build()
       box:SetFontObject(GameFontHighlightSmall)
       box:SetTextInsets(8, 8, 0, 0)
       box:SetAutoFocus(false)
-      if box.SetNumeric then box:SetNumeric(true) end
-      if box.SetMaxLetters then box:SetMaxLetters(9) end
+      if not isText and box.SetNumeric then box:SetNumeric(true) end
+      if box.SetMaxLetters then box:SetMaxLetters(isText and ns.Goals.NOTE_LETTERS or 9) end
       local hint = W.Text(box, 11, 0.5, 0.5, 0.55)
       hint:SetPoint("LEFT", 8, 0)
+      hint:SetPoint("RIGHT", -8, 0) -- cut with ... when the box is narrow
       hint:SetText(hintText)
       box:SetScript("OnTextChanged", function(self) hint:SetShown((self:GetText() or "") == "") end)
       box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
@@ -1552,26 +1586,36 @@ local function build()
       box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
       return box
     end
-    local amount = input(170, "Gold goal, e.g. 5000")
-    local days = input(170, "Days (optional)", amount)
+    local amount = input(130, "Gold, e.g. 5000")
+    local days = input(100, "Days (optional)", amount)
+    local note = input(180, "Note (optional), e.g. Dual spec", days, true)
+    MW.goalInputs = { amount = amount, days = days, note = note }
     local function add(scope)
       local n = tonumber(amount:GetText() or "")
       if not n or n <= 0 then ns.Print("Type the gold amount for the goal first.") return end
-      ns.Goals.Add(n, scope, tonumber(days:GetText() or ""))
-      amount:SetText("") days:SetText("") amount:ClearFocus() days:ClearFocus()
+      ns.Goals.Add(n, scope, tonumber(days:GetText() or ""), note:GetText())
+      amount:SetText("") days:SetText("") note:SetText("")
+      amount:ClearFocus() days:ClearFocus() note:ClearFocus()
       render()
     end
-    local all = W.Button(bar, 170, "Add for all characters", function() add("account") end, true)
+    MW.AddGoal = add
+    local all = W.Button(bar, 160, "Add for all characters", function() add("account") end, true)
     all:SetHeight(26)
-    all:SetPoint("LEFT", days, "RIGHT", 6, 0)
-    local mine = W.Button(bar, 170, "Add for this character", function() add(ns.charKey) end)
+    all:SetPoint("LEFT", note, "RIGHT", 6, 0)
+    local mine = W.Button(bar, 160, "Add for this character", function() add(ns.charKey) end)
     mine:SetHeight(26)
     mine:SetPoint("LEFT", all, "RIGHT", 6, 0)
-    -- The four controls share the row, so they always fit the window.
+    -- The five controls share the row, so they always fit the window: the
+    -- buttons fit their labels, the number boxes take a fixed share and the
+    -- note gets the rest.
     function MW.LayoutGoalBar()
-      local w = math.floor(((win:GetWidth() or WIDTH) - LEFT - RIGHT - 3 * 6) / 4)
-      w = math.max(math.min(w, 200), 60)
-      amount:SetWidth(w) days:SetWidth(w) all:SetWidth(w) mine:SetWidth(w)
+      local avail = (win:GetWidth() or WIDTH) - LEFT - RIGHT - 4 * 6
+      local label = math.max(tonumber((all.text:GetStringWidth())) or 0, tonumber((mine.text:GetStringWidth())) or 0)
+      local bw = math.floor(math.min(math.max(label + 24, 150), 190))
+      local aw = math.floor(math.min(math.max(avail * 0.17, 90), 160))
+      local dw = math.floor(math.min(math.max(avail * 0.13, 80), 120))
+      local nw = math.floor(math.min(math.max(avail - aw - dw - 2 * bw, 80), 360))
+      amount:SetWidth(aw) days:SetWidth(dw) note:SetWidth(nw) all:SetWidth(bw) mine:SetWidth(bw)
     end
     MW.LayoutGoalBar()
   end
