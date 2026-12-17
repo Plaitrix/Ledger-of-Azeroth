@@ -6,7 +6,7 @@ local UI = ns.UI
 local GE = {}
 ns.GuideEditor = GE
 
-local WIDTH, HEIGHT, LABEL_X, CTL_X = 600, 640, 22, 150
+local WIDTH, HEIGHT, LABEL_X, CTL_X = 760, 790, 22, 150
 local frame
 local cur -- { guide = draft, source = farm session record or nil, route = choice, nodesOn, itemsOn }
 
@@ -163,6 +163,57 @@ local function build()
   frame.lvlHint:SetPoint("LEFT", frame.lvlMax, "RIGHT", 12, 0)
 
   y = y - 36
+  label("Mount", y)
+  frame.mount = W.Dropdown(frame, 150, ns.Guides.MOUNTS, function() return cur and cur.guide.mount or "" end,
+    function(v) cur.guide.mount = (v ~= "") and v or nil end)
+  frame.mount:SetHeight(26)
+  frame.mount:SetPoint("TOPLEFT", CTL_X, y)
+  local gl = W.Text(frame, 12, 0.85, 0.85, 0.88)
+  gl:SetPoint("TOPLEFT", CTL_X + 170, y - 6)
+  gl:SetText("Players")
+  frame.group = input(frame, 50, true, 2)
+  frame.group:SetPoint("TOPLEFT", CTL_X + 230, y)
+  local ll = W.Text(frame, 12, 0.85, 0.85, 0.88)
+  ll:SetPoint("TOPLEFT", CTL_X + 300, y - 6)
+  ll:SetText("Minutes a loop or run")
+  frame.loop = input(frame, 50, true, 3)
+  frame.loop:SetPoint("TOPLEFT", CTL_X + 440, y)
+
+  y = y - 36
+  label("Instance", y)
+  frame.instance = input(frame, 180, false, 60)
+  frame.instance:SetPoint("TOPLEFT", CTL_X, y)
+  local rl = W.Text(frame, 12, 0.85, 0.85, 0.88)
+  rl:SetPoint("TOPLEFT", CTL_X + 200, y - 6)
+  rl:SetText("Reputation")
+  frame.rep = input(frame, 170, false, 60)
+  frame.rep:SetPoint("TOPLEFT", CTL_X + 280, y)
+  local standings = { { "", "Any" } }
+  for _, st in ipairs(ns.Guides.STANDINGS) do standings[#standings + 1] = { st, "to " .. st } end
+  frame.standing = W.Dropdown(frame, 120, standings, function() return cur and cur.guide.standing or "" end,
+    function(v) cur.guide.standing = (v ~= "") and v or nil end)
+  frame.standing:SetHeight(26)
+  frame.standing:SetPoint("TOPLEFT", CTL_X + 460, y)
+
+  y = y - 36
+  label("What to kill", y)
+  frame.mobs = input(frame, WIDTH - CTL_X - 22, false, 480)
+  frame.mobs:SetPoint("TOPLEFT", CTL_X, y)
+  local mh = W.Text(frame.mobs, 11, 0.45, 0.45, 0.5)
+  mh:SetPoint("LEFT", 8, 0)
+  mh:SetText("Mobs or bosses, separated by commas")
+  frame.mobs:HookScript("OnTextChanged", function(self) mh:SetShown((self:GetText() or "") == "") end)
+
+  y = y - 36
+  label("Bring along", y)
+  frame.gear = input(frame, WIDTH - CTL_X - 22, false, 600)
+  frame.gear:SetPoint("TOPLEFT", CTL_X, y)
+  local bh = W.Text(frame.gear, 11, 0.45, 0.45, 0.5)
+  bh:SetPoint("LEFT", 8, 0)
+  bh:SetText("Item IDs or names, separated by commas. Add a note with \" - \": Swiftness Potion - for when it goes wrong")
+  frame.gear:HookScript("OnTextChanged", function(self) bh:SetShown((self:GetText() or "") == "") end)
+
+  y = y - 36
   label("Route", y)
   frame.route = W.Dropdown(frame, WIDTH - CTL_X - 22, { { "none", "No route" } }, function() return cur and cur.route or "none" end,
     function(v)
@@ -210,10 +261,12 @@ local function build()
 
   y = y - 34
   label("Description", y)
+  local half = math.floor((WIDTH - 2 * LABEL_X - 12) / 2)
   local box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
   W.Box(box, 0.6)
   box:SetPoint("TOPLEFT", LABEL_X, y - 24)
-  box:SetPoint("BOTTOMRIGHT", -22, 62)
+  box:SetPoint("BOTTOMLEFT", LABEL_X, 62)
+  box:SetWidth(half)
   local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 8, -8)
   scroll:SetPoint("BOTTOMRIGHT", -28, 8)
@@ -221,7 +274,7 @@ local function build()
   text:SetMultiLine(true)
   text:SetAutoFocus(false)
   text:SetFontObject(GameFontHighlightSmall)
-  text:SetWidth(WIDTH - 2 * LABEL_X - 44)
+  text:SetWidth(half - 44)
   if text.SetMaxLetters then text:SetMaxLetters(2000) end
   text:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   scroll:SetScrollChild(text)
@@ -230,8 +283,37 @@ local function build()
   frame.text = text
   local th = W.Text(box, 11, 0.45, 0.45, 0.5)
   th:SetPoint("TOPLEFT", 10, -10)
-  th:SetText("Where to start, which way to go, what to watch out for, what to sell and where.")
+  th:SetText("What this guide is about and why it pays.")
   text:SetScript("OnTextChanged", function(self) th:SetShown((self:GetText() or "") == "") end)
+
+  -- Steps: one per line, shown numbered on the guide page.
+  local sl2 = W.Text(frame, 12, 0.85, 0.85, 0.88)
+  sl2:SetPoint("TOPLEFT", LABEL_X + half + 12, y - 6)
+  sl2:SetText("Steps  |cff777777one per line|r")
+  local sbox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  W.Box(sbox, 0.6)
+  sbox:SetPoint("TOPLEFT", LABEL_X + half + 12, y - 24)
+  sbox:SetPoint("BOTTOMRIGHT", -22, 62)
+  local sscroll = CreateFrame("ScrollFrame", nil, sbox, "UIPanelScrollFrameTemplate")
+  sscroll:SetPoint("TOPLEFT", 8, -8)
+  sscroll:SetPoint("BOTTOMRIGHT", -28, 8)
+  local steps = CreateFrame("EditBox", nil, sscroll)
+  steps:SetMultiLine(true)
+  steps:SetAutoFocus(false)
+  steps:SetFontObject(GameFontHighlightSmall)
+  steps:SetWidth(half - 44)
+  if steps.SetMaxLetters then steps:SetMaxLetters(3000) end
+  steps:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  sscroll:SetScrollChild(steps)
+  sbox:EnableMouse(true)
+  sbox:SetScript("OnMouseDown", function() steps:SetFocus() end)
+  frame.steps = steps
+  local sh = W.Text(sbox, 11, 0.45, 0.45, 0.5)
+  sh:SetPoint("TOPLEFT", 10, -10)
+  sh:SetWidth(half - 30)
+  sh:SetWordWrap(true)
+  sh:SetText("Where to start, which way to go, what to kill or pick up, what to watch out for, what to sell and where.")
+  steps:SetScript("OnTextChanged", function(self) sh:SetShown((self:GetText() or "") == "") end)
 
   local share = W.Button(frame, 140, "Save and share", function() GE.Save(true) end, true)
   share:SetPoint("BOTTOMRIGHT", -22, 18)
@@ -266,6 +348,15 @@ function GE.Open(guide, source)
   frame.lvlMin:SetText(g.levelMin and tostring(g.levelMin) or "")
   frame.lvlMax:SetText(g.levelMax and tostring(g.levelMax) or "")
   frame.text:SetText(g.text or "")
+  frame.steps:SetText(table.concat(g.steps or {}, "\n"))
+  frame.group:SetText(g.group and tostring(g.group) or "")
+  frame.loop:SetText(g.loop and tostring(g.loop) or "")
+  frame.instance:SetText(g.instance or "")
+  frame.rep:SetText(g.rep or "")
+  frame.mobs:SetText(table.concat(g.mobs or {}, ", "))
+  local gear = {}
+  for _, e in ipairs(g.gear or {}) do gear[#gear + 1] = tostring(e.id) .. (e.note and (" - " .. e.note) or "") end
+  frame.gear:SetText(table.concat(gear, ", "))
   local lo, hi = ns.Guides.MapLevels(g.map)
   frame.lvlHint:SetText(lo and ("Zone level " .. lo .. "-" .. hi) or "")
   cur.nodesOn = g.nodes ~= nil and #g.nodes > 0
@@ -276,6 +367,8 @@ function GE.Open(guide, source)
   frame.route.Refresh()
   frame.kind.Refresh()
   frame.prof.Refresh()
+  frame.mount.Refresh()
+  frame.standing.Refresh()
   frame.del:SetShown(g.id ~= nil and ns.db.guides[g.id] ~= nil)
   refreshLists()
   refreshMeasured()
@@ -315,6 +408,45 @@ function GE.Save(andShare)
   g.levelMax = num(frame.lvlMax, 1, 200)
   g.text = C(frame.text:GetText(), 2000, true)
   if g.text == "" then g.text = nil end
+  g.group = num(frame.group, 1, 40)
+  g.loop = num(frame.loop, 1, 600)
+  local function str(box, len)
+    local v = C(box:GetText(), len)
+    v = v and v:gsub("^%s+", ""):gsub("%s+$", "")
+    return (v and v ~= "") and v or nil
+  end
+  g.instance = str(frame.instance, 60)
+  g.rep = str(frame.rep, 60)
+  local steps = {}
+  for line in ((C(frame.steps:GetText(), 3000, true) or "") .. "\n"):gmatch("(.-)\n") do
+    line = line:gsub("^%s*%d+[%.%)]%s*", ""):gsub("^%s*[-*]%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" and #steps < 15 then steps[#steps + 1] = line:sub(1, 200) end
+  end
+  g.steps = #steps > 0 and steps or nil
+  local mobs = {}
+  for part in ((frame.mobs:GetText() or "") .. ","):gmatch("(.-),") do
+    part = (C(part, 40) or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if part ~= "" and #mobs < 12 then mobs[#mobs + 1] = part end
+  end
+  g.mobs = #mobs > 0 and mobs or nil
+  -- Bring along: item links have commas inside the brackets only rarely,
+  -- so commas split the list.
+  local gear, unknown = {}, {}
+  for part in ((frame.gear:GetText() or "") .. ","):gmatch("(.-),") do
+    local item, note = part:match("^(.-)%s+%-%s+(.+)$")
+    item = (item or part):gsub("^%s+", ""):gsub("%s+$", "")
+    if item ~= "" and #gear < 10 then
+      local id = ns.Mailer.ItemFromText(item)
+      if id then
+        note = note and C(note, 60):gsub("^%s+", ""):gsub("%s+$", "")
+        gear[#gear + 1] = { id = id, note = (note and note ~= "") and note or nil }
+      else
+        unknown[#unknown + 1] = item
+      end
+    end
+  end
+  g.gear = #gear > 0 and gear or nil
+  if #unknown > 0 then ns.Print("Not found, so left out of Bring along: " .. table.concat(unknown, ", ") .. ". Use the item ID or a name Ledger has seen.") end
   local choice = cur.route or "none"
   if choice == "none" then
     g.route = nil

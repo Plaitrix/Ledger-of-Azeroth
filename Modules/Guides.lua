@@ -17,7 +17,25 @@ local _, ns = ...
 local G = {}
 ns.Guides = G
 
-G.KINDS = { { "gather", "Gathering" }, { "farm", "Farming" }, { "other", "Other" } }
+-- Guide types: key, name, plural for the filter, line icon (UI.C.ICONS).
+G.KINDS = { { "gather", "Gathering" }, { "kill", "Kill farm" }, { "dungeon", "Dungeon" }, { "rep", "Reputation" },
+  { "quest", "Quests" }, { "gear", "Gear" }, { "fish", "Fishing" }, { "farm", "Mixed farm" }, { "other", "Other" } }
+G.KIND_PLURAL = { gather = "Gathering", kill = "Kill farms", dungeon = "Dungeons", rep = "Reputation", quest = "Quests",
+  gear = "Gear", fish = "Fishing", farm = "Mixed", other = "Other" }
+G.KIND_ICON = { gather = "pick", kill = "sword", dungeon = "door", rep = "banner", quest = "quest", gear = "shield",
+  fish = "fish", farm = "leaf", other = "map" }
+local KIND_OK = {}
+for _, k in ipairs(G.KINDS) do KIND_OK[k[1]] = true end
+G.STANDINGS = { "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+function G.KindName(k)
+  for _, e in ipairs(G.KINDS) do if e[1] == k then return e[2] end end
+  return "Other"
+end
+-- Can you ride a mount on the farm: yes, partly (some of it indoors or in
+-- a cave), no; nil when the author did not say.
+G.MOUNTS = { { "", "Not said" }, { "yes", "Yes" }, { "partly", "Partly" }, { "no", "No" } }
+G.MOUNT_TEXT = { yes = "Yes", partly = "Partly", no = "No" }
+local MOUNT_OK = { yes = true, partly = true, no = true }
 G.PROFESSIONS = { "Mining", "Herbalism", "Skinning", "Fishing" }
 local PROF_OK = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
 local SKILL_LINES = { Mining = 186, Herbalism = 182, Skinning = 393, Fishing = 356 }
@@ -115,7 +133,11 @@ local function buildStarters()
       if zone then
         local g = { id = "s:" .. name .. ":" .. m.map, v = 1, starter = true, kind = "gather",
           name = name .. " in " .. zone, prof = e.kind, skill = e.skill, map = m.map, zone = zone,
-          nodes = { name }, items = e.item and { e.item } or nil, spawns = m.n }
+          nodes = { name }, items = e.item and { e.item } or nil, spawns = m.n, mount = "yes", group = 1,
+          steps = { "Travel to " .. zone .. ". The farm session starts when you get there.",
+            "Follow the route on your map and minimap, and gather every " .. name .. " that is up.",
+            "Keep looping: nodes respawn while you go around.",
+            "Stop the guide when you are done. Your gold per hour is saved under it." } }
         starters[g.id] = g
         starterList[#starterList + 1] = g
       end
@@ -518,7 +540,8 @@ end
 -- Sharing
 ---------------------------------------------------------------------------
 local SHARE_FIELDS = { "id", "v", "name", "kind", "prof", "skill", "levelMin", "levelMax", "faction", "map", "zone",
-  "text", "route", "nodes", "items", "rate", "author", "created", "updated" }
+  "text", "route", "nodes", "items", "rate", "author", "created", "updated",
+  "mount", "group", "loop", "instance", "steps", "mobs", "gear", "rep", "standing" }
 
 function G.Export(g)
   local t = {}
@@ -563,7 +586,39 @@ local function cleanGuide(t)
   g.v = num(t.v, 1, 1e6) or 1
   g.name = C(t.name, 60)
   if not g.name or g.name:match("^%s*$") then return nil end
-  g.kind = (t.kind == "gather" or t.kind == "farm" or t.kind == "other") and t.kind or "other"
+  g.kind = KIND_OK[t.kind] and t.kind or "other"
+  g.mount = MOUNT_OK[t.mount] and t.mount or nil
+  g.group = num(t.group, 1, 40)
+  g.loop = num(t.loop, 1, 600)
+  g.instance = C(t.instance, 60)
+  if g.instance == "" then g.instance = nil end
+  g.rep = C(t.rep, 60)
+  if g.rep == "" then g.rep = nil end
+  g.standing = nil
+  for _, st in ipairs(G.STANDINGS) do if t.standing == st then g.standing = st end end
+  local function strings(list, max, len)
+    if type(list) ~= "table" then return nil end
+    local out = {}
+    for i = 1, math.min(#list, max) do
+      local v = C(list[i], len)
+      if v and not v:match("^%s*$") then out[#out + 1] = v end
+    end
+    return #out > 0 and out or nil
+  end
+  g.steps = strings(t.steps, 15, 200)
+  g.mobs = strings(t.mobs, 12, 40)
+  if type(t.gear) == "table" then
+    local list = {}
+    for i = 1, math.min(#t.gear, 10) do
+      local e = t.gear[i]
+      local id = type(e) == "table" and num(e.id, 1, 1e7)
+      if id then
+        local note = C(e.note, 60)
+        list[#list + 1] = { id = id, note = (note and note ~= "") and note or nil }
+      end
+    end
+    g.gear = #list > 0 and list or nil
+  end
   g.prof = PROF_OK[t.prof] and t.prof or nil
   g.skill = num(t.skill, 1, 1000)
   g.levelMin = num(t.levelMin, 1, 200)

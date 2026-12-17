@@ -116,10 +116,8 @@ StaticPopupDialogs["LEDGEROFAZEROTH_FARM_TARGET"] = {
 ---------------------------------------------------------------------------
 -- Guides (beta)
 ---------------------------------------------------------------------------
-local guideOpen = {}
-local guideUI = { search = "", fits = true }
+local guideUI = { search = "", fits = true, open = false, kind = "all" }
 MW.guideFilter = guideUI
-MW.guideOpen = guideOpen
 
 
 
