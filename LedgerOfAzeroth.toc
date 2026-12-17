@@ -54,6 +54,8 @@ UI\HUD.lua
 UI\MainWindow.lua
 UI\StatsView.lua
 UI\WealthView.lua
+UI\ProfitView.lua
+UI\SessionView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\WhatsNew.lua

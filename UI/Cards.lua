@@ -96,7 +96,10 @@ end
 -- Cards
 ---------------------------------------------------------------------------
 function C.PaintCard(f, hover)
-  if hover then
+  if f.selected then
+    f:SetBackdropColor(A[1], A[2], A[3], hover and 0.1 or 0.07)
+    f:SetBackdropBorderColor(A[1], A[2], A[3], 0.7)
+  elseif hover then
     f:SetBackdropColor(1, 1, 1, 0.055)
     f:SetBackdropBorderColor(A[1], A[2], A[3], 0.45)
   else
@@ -109,6 +112,7 @@ end
 function C.Card(parent, button)
   local f = CreateFrame(button and "Button" or "Frame", nil, parent, "BackdropTemplate")
   W.Box(f)
+  f.selected = false
   C.PaintCard(f)
   if button then
     f:SetScript("OnEnter", function(self)
@@ -122,6 +126,30 @@ function C.Card(parent, button)
     end)
   end
   return f
+end
+
+-- Mark a card as the picked one (accent border).
+function C.Select(f, on)
+  f.selected = on and true or false
+  C.PaintCard(f)
+end
+
+-- Tooltips for frames that carry tipTitle and tipText.
+function C.TipEnter(self)
+  if not self.tipTitle then return end
+  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  GameTooltip:AddLine(self.tipTitle, 1, 0.82, 0)
+  if self.tipText then GameTooltip:AddLine(self.tipText, 1, 1, 1, true) end
+  GameTooltip:Show()
+end
+function C.TipLeave() GameTooltip:Hide() end
+function C.TipFrame(parent)
+  local t = CreateFrame("Frame", nil, parent)
+  t:EnableMouse(true)
+  t.tipTitle, t.tipText = false, false
+  t:SetScript("OnEnter", C.TipEnter)
+  t:SetScript("OnLeave", C.TipLeave)
+  return t
 end
 
 function C.Label(parent, size)
@@ -336,9 +364,10 @@ end
 -- right. Height 74.
 ---------------------------------------------------------------------------
 C.TILE_H = 74
-function C.Tile(parent)
-  local f = C.Card(parent)
+function C.Tile(parent, button)
+  local f = C.Card(parent, button)
   f:EnableMouse(true)
+  f.tip = false
   f.box = C.IconBox(f, 22)
   f.box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -9, -9)
   f.label = C.Label(f)
@@ -353,8 +382,8 @@ function C.Tile(parent)
   f.sub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -54)
   -- tip: a function that fills GameTooltip
   f:SetScript("OnEnter", function(self)
+    if self.tip or button then C.PaintCard(self, true) end
     if not self.tip then return end
-    C.PaintCard(self, true)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     self.tip(GameTooltip)
     GameTooltip:Show()
@@ -368,7 +397,7 @@ function C.Tile(parent)
     f.value:SetText(d.value or "")
     f.sub:SetText(d.sub or "")
     f.box:SetIcon(d.icon or "chart")
-    f.tip = d.tip
+    f.tip = d.tip or false
   end
   return f
 end
@@ -414,7 +443,7 @@ function C.Breakdown(parent, color)
   end
   function f.Set(_, width, caption, totalText, entries, emptyText)
     f:SetWidth(width)
-    f.caption:SetText(C.Caption(caption))
+    f.caption:SetText(type(caption) == "table" and C.Caption(unpack(caption)) or C.Caption(caption))
     f.total:SetText(totalText or "")
     local max, sum = 0, 0
     for _, e in ipairs(entries) do
@@ -509,4 +538,315 @@ function C.Pool(make)
   function p.HideFrom(n) for i = n, #list do list[i]:Hide() end end
   p.list = list
   return p
+end
+
+---------------------------------------------------------------------------
+-- Money by category: icons, sorted entries for a breakdown card, and what
+-- the totals leave out.
+---------------------------------------------------------------------------
+C.CAT_ICON = {
+  loot = "loot", vendor = "vendor", ahsale = "gavel", repair = "repair", mail = "mail", auction = "gavel",
+  ahdeposit = "deposit", ahrefund = "refund", ahbuy = "cart", ahcancel = "cancel", transfer = "trade",
+  taxi = "flight", trainer = "book", trade = "trade", quest = "quest", other = "other",
+}
+
+-- { [category] = copper } -> { { cat, value, icon, name }, ... }, biggest first.
+function C.MoneyEntries(map)
+  local arr = {}
+  for cat, v in pairs(map or {}) do
+    if v > 0 then
+      arr[#arr + 1] = { cat = cat, value = v, icon = C.CAT_ICON[cat] or "other", name = ns.Ledger.CATEGORY_NAMES[cat] or cat }
+    end
+  end
+  table.sort(arr, function(a, b)
+    if a.value ~= b.value then return a.value > b.value end
+    return a.cat < b.cat
+  end)
+  return arr
+end
+
+-- "Not counted: the auction house cut of ..." for a Ledger totals table, or nil.
+function C.NotCounted(t)
+  local notes = {}
+  local cut = t.notes and t.notes.ahcut or 0
+  if cut > 0 then notes[#notes + 1] = "the auction house cut of " .. ns.FormatCoins(cut) .. ", taken before the sale money reached you" end
+  local moved = math.max(t.notes and t.notes.transferIn or 0, t.notes and t.notes.transferOut or 0)
+  if moved > 0 then notes[#notes + 1] = ns.FormatCoins(moved) .. " moved between your own characters" end
+  if #notes == 0 then return nil end
+  return "Not counted: " .. table.concat(notes, ", and ") .. "."
+end
+
+-- "biggest: Vendor, 34%" for the first of MoneyEntries, or the empty text.
+function C.Biggest(entries, total, emptyText)
+  local e = entries[1]
+  if not e or not total or total <= 0 then return emptyText or "nothing yet" end
+  local p = e.value * 100 / total
+  return "biggest: " .. e.name .. ", " .. (p < 1 and "<1%" or (math.floor(p + 0.5) .. "%"))
+end
+
+---------------------------------------------------------------------------
+-- Strip: a card with n columns of a caption, a big value and a line under
+-- it, split by thin lines. Set(width, items, shares) returns the height.
+-- items: { { label, value, sub, tip = function(tooltip) }, ... }
+---------------------------------------------------------------------------
+C.STRIP_H = 84
+function C.Strip(parent, n)
+  local f = C.Card(parent)
+  f.cols = {}
+  for i = 1, n do
+    local col = CreateFrame("Frame", nil, f)
+    col:EnableMouse(true)
+    col.tip = false
+    col.label = C.Label(col)
+    col.label:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -2)
+    col.value = W.Text(col, 20, 1, 1, 1)
+    col.value:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -18)
+    col.sub = W.Text(col, 11, C.SUB[1], C.SUB[2], C.SUB[3])
+    col.sub:SetPoint("TOPLEFT", col, "TOPLEFT", 0, -46)
+    col.div = i > 1 and C.Line(f, true) or false
+    col:SetScript("OnEnter", function(self)
+      if not self.tip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      self.tip(GameTooltip)
+      GameTooltip:Show()
+    end)
+    col:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.cols[i] = col
+  end
+  function f.Set(_, width, items, shares)
+    f:SetWidth(width)
+    local inner = width - 36
+    local x = 18
+    for i, col in ipairs(f.cols) do
+      local d = items[i] or {}
+      local cw = math.floor(inner * (shares and shares[i] or 1 / n))
+      local pad = i > 1 and 18 or 0
+      if col.div then
+        col.div:ClearAllPoints()
+        col.div:SetPoint("TOPLEFT", f, "TOPLEFT", x, -14)
+        col.div:SetHeight(58)
+      end
+      col:ClearAllPoints()
+      col:SetPoint("TOPLEFT", f, "TOPLEFT", x + pad, -12)
+      col:SetSize(math.max(cw - pad - 4, 10), 60)
+      col.label:SetWidth(math.max(cw - pad - 4, 10))
+      col.value:SetWidth(math.max(cw - pad - 4, 10))
+      col.sub:SetWidth(math.max(cw - pad - 4, 10))
+      col.label:SetText((d[1] or ""):upper())
+      col.value:SetText(d[2] or "")
+      col.sub:SetText(d[3] or "")
+      col.tip = d.tip or false
+      x = x + cw
+    end
+    f:SetHeight(C.STRIP_H)
+    return C.STRIP_H
+  end
+  return f
+end
+
+---------------------------------------------------------------------------
+-- Minis: n columns of a small label over a value, for inside a card.
+-- Set(width, items) lays them out from the frame's top left and returns
+-- the height. items: { { label, value, tipTitle, tipText }, ... }
+---------------------------------------------------------------------------
+C.MINI_H = 34
+function C.Minis(parent, n)
+  local f = CreateFrame("Frame", nil, parent)
+  f.cols = {}
+  for i = 1, n do
+    local m = C.TipFrame(f)
+    m.label = W.Text(m, 11, C.SUB[1], C.SUB[2], C.SUB[3])
+    m.label:SetPoint("TOPLEFT", m, "TOPLEFT", 0, 0)
+    m.value = W.Text(m, 14, 1, 1, 1)
+    m.value:SetPoint("TOPLEFT", m, "TOPLEFT", 0, -17)
+    f.cols[i] = m
+  end
+  function f.Set(_, width, items)
+    local mw = math.floor(width / n)
+    for i, m in ipairs(f.cols) do
+      local d = items[i] or {}
+      local cw = math.max(mw - 8, 10)
+      m.label:SetText(d[1] or "")
+      m.label:SetWidth(cw)
+      m.value:SetText(d[2] or "")
+      m.value:SetWidth(cw)
+      m:SetSize(cw, C.MINI_H)
+      m:ClearAllPoints()
+      m:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * mw, 0)
+      m.tipTitle, m.tipText = d[3] or false, d[4] or false
+    end
+    f:SetSize(width, C.MINI_H)
+    return C.MINI_H
+  end
+  return f
+end
+
+---------------------------------------------------------------------------
+-- List card: a caption (and a dim note at the right), optional column
+-- heads, and rows of an icon, a name with a dim line under it and values in
+-- right-aligned columns. A row with an item link shows its tooltip, and
+-- Shift-click puts the link in chat.
+-- Set(width, d) returns the height. d = { caption = text or parts table,
+--   note = text, cols = { { head, width }, ... }, rows = { row, ... },
+--   empty = text, foot = text }
+-- row = { icon = line icon name, gameIcon = texture, name, sub, vals = {},
+--   link, tip = function(tooltip), onClick = function(mouseButton) }
+---------------------------------------------------------------------------
+local function newListRow(card)
+  local r = CreateFrame("Button", nil, card)
+  r.d = false
+  r.bg = W.Flat(r, "BACKGROUND", 1, 1, 1, 0.025)
+  r.bg:SetAllPoints()
+  r.box = C.IconBox(r, 22, 14)
+  r.box:SetPoint("LEFT", r, "LEFT", 8, 0)
+  r.name = W.Text(r, 12, C.TEXT[1], C.TEXT[2], C.TEXT[3])
+  r.sub = W.Text(r, 10, C.SUB[1], C.SUB[2], C.SUB[3])
+  r.vals = {}
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnEnter", function(self)
+    self.bg:SetVertexColor(1, 1, 1, 0.065)
+    local d = self.d
+    if not d or not (d.link or d.tip) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if d.link then GameTooltip:SetHyperlink(d.link) end
+    if d.tip then d.tip(GameTooltip) end
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function(self)
+    self.bg:SetVertexColor(1, 1, 1, 0.025)
+    GameTooltip:Hide()
+  end)
+  r:SetScript("OnClick", function(self, button)
+    local d = self.d
+    if not d then return end
+    if d.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+      ChatEdit_InsertLink(d.link)
+      return
+    end
+    if d.onClick then d.onClick(button) end
+  end)
+  return r
+end
+
+function C.List(parent)
+  local f = C.Card(parent)
+  f.cap = C.Label(f)
+  f.cap:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -13)
+  f.note = W.Text(f, 10, C.DIM[1], C.DIM[2], C.DIM[3], "RIGHT")
+  f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -13)
+  f.line = C.Line(f)
+  f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -34)
+  f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -34)
+  f.heads = C.Pool(function() return W.Text(f, 10, C.DIM[1], C.DIM[2], C.DIM[3], "RIGHT") end)
+  f.rows = C.Pool(function() return newListRow(f) end)
+  f.empty = C.Para(f, 12, C.DIM)
+  f.foot = C.Para(f, 11, C.DIM)
+  function f.Set(_, width, d)
+    f:SetWidth(width)
+    local cap = d.caption
+    f.cap:SetText(type(cap) == "table" and C.Caption(unpack(cap)) or C.Caption(cap or ""))
+    f.note:SetText(d.note or "")
+    local cols, rows = d.cols or {}, d.rows or {}
+    -- Column x positions, from the right edge of a row.
+    local inner = width - 20
+    local right, xs = inner - 10, {}
+    for i = #cols, 1, -1 do
+      xs[i] = right
+      right = right - cols[i][2] - 12
+    end
+    local y = 42
+    local anyHead = false
+    for i, c in ipairs(cols) do
+      local h = f.heads(i)
+      h:SetText((c[1] or ""):upper())
+      h:SetWidth(c[2])
+      h:ClearAllPoints()
+      h:SetPoint("TOPRIGHT", f, "TOPLEFT", 10 + xs[i], -y)
+      h:Show()
+      if c[1] and c[1] ~= "" then anyHead = true end
+    end
+    f.heads.HideFrom(#cols + 1)
+    if anyHead and #rows > 0 then y = y + 16 else for i = 1, #cols do f.heads(i):Hide() end end
+    local two = false
+    for _, r in ipairs(rows) do if r.sub and r.sub ~= "" then two = true break end end
+    local rh = two and 38 or 28
+    for i, d2 in ipairs(rows) do
+      local r = f.rows(i)
+      r.d = d2
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -y)
+      r:SetSize(inner, rh)
+      local x0 = 10
+      if d2.gameIcon then
+        r.box:SetGameIcon(d2.gameIcon, d2.coords)
+        r.box:Show()
+        x0 = 40
+      elseif d2.icon then
+        r.box:SetIcon(d2.icon, d2.iconColor)
+        r.box:Show()
+        x0 = 40
+      else
+        r.box:Hide()
+      end
+      local nameW = math.max(right - x0 - 4, 40)
+      r.name:ClearAllPoints()
+      r.sub:ClearAllPoints()
+      r.name:SetWidth(nameW)
+      r.name:SetText(d2.name or "")
+      if two then
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", x0, -5)
+        r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", x0, -21)
+        r.sub:SetWidth(nameW)
+        r.sub:SetText(d2.sub or "")
+        r.sub:Show()
+      else
+        r.name:SetPoint("LEFT", r, "LEFT", x0, 0)
+        r.sub:Hide()
+      end
+      local vals = d2.vals or {}
+      for k = 1, math.max(#cols, #r.vals) do
+        local v = r.vals[k]
+        if not v and k <= #cols then
+          v = W.Text(r, 12, C.TEXT[1], C.TEXT[2], C.TEXT[3], "RIGHT")
+          r.vals[k] = v
+        end
+        if v then
+          if k <= #cols then
+            v:ClearAllPoints()
+            v:SetPoint("RIGHT", r, "LEFT", xs[k], 0)
+            v:SetWidth(cols[k][2])
+            v:SetText(vals[k] or "")
+            v:Show()
+          else
+            v:Hide()
+          end
+        end
+      end
+      r:Show()
+      y = y + rh + 2
+    end
+    f.rows.HideFrom(#rows + 1)
+    if #rows == 0 then
+      f.empty:SetText(d.empty or "Nothing here yet.")
+      f.empty:ClearAllPoints()
+      f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
+      y = y + f.empty.Fit(width - 28) + 4
+      f.empty:Show()
+    else
+      f.empty:Hide()
+    end
+    if d.foot then
+      f.foot:SetText(d.foot)
+      f.foot:ClearAllPoints()
+      f.foot:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -(y + 6))
+      y = y + 6 + f.foot.Fit(width - 28)
+      f.foot:Show()
+    else
+      f.foot:Hide()
+    end
+    local h = y + 10
+    f:SetHeight(h)
+    return h
+  end
+  return f
 end

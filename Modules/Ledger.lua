@@ -249,6 +249,59 @@ function L.Totals(period, allChars, own)
   return sumDays(keys, char)
 end
 
+-- Totals over the given day keys (see L.Totals).
+function L.TotalsFor(keys, allChars)
+  return sumDays(keys, (not allChars) and ns.ViewChar() or nil)
+end
+
+-- Money in and out per day key, without transfers between your characters.
+local function perDay(char)
+  local out = {}
+  local src = char and { char } or ns.db.chars
+  for _, c in pairs(src) do
+    for key, b in pairs(c.days or {}) do
+      local d = out[key] or { 0, 0 }
+      for cat, v in pairs(b.inc or {}) do if cat ~= "transfer" then d[1] = d[1] + v end end
+      for cat, v in pairs(b.exp or {}) do if cat ~= "transfer" then d[2] = d[2] + v end end
+      out[key] = d
+    end
+  end
+  return out
+end
+
+-- The last n days, weeks or months, oldest first:
+-- { key, keys (day keys), income, expense, net }.
+function L.Series(unit, n, allChars)
+  local days = perDay((not allChars) and ns.ViewChar() or nil)
+  local d = date("*t")
+  local noon = time({ year = d.year, month = d.month, day = d.day, hour = 12 })
+  local out = {}
+  for i = n - 1, 0, -1 do
+    local col = { income = 0, expense = 0 }
+    if unit == "week" then
+      col.keys = ns.WeekDayKeys(noon - i * 7 * 86400)
+      col.key = col.keys[1]
+    elseif unit == "month" then
+      local y, m = d.year, d.month - i
+      while m < 1 do m, y = m + 12, y - 1 end
+      col.key = string.format("%04d-%02d", y, m)
+      col.keys = {}
+      for k in pairs(days) do if k:sub(1, 7) == col.key then col.keys[#col.keys + 1] = k end end
+      table.sort(col.keys)
+    else
+      col.key = date("%Y-%m-%d", noon - i * 86400)
+      col.keys = { col.key }
+    end
+    for _, k in ipairs(col.keys) do
+      local v = days[k]
+      if v then col.income, col.expense = col.income + v[1], col.expense + v[2] end
+    end
+    col.net = col.income - col.expense
+    out[#out + 1] = col
+  end
+  return out
+end
+
 -- Best and worst single day / month by net, and the first tracked day.
 function L.Records(allChars)
   local src = allChars and ns.db.chars or { ns.ViewChar() }

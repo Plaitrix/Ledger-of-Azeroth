@@ -16,12 +16,6 @@ local function S() return ns.db.settings end
 local function scopeAll() return S().statsAll == true end
 local function period() return S().statsPeriod or "all" end
 
-local CAT_ICON = {
-  loot = "loot", vendor = "vendor", ahsale = "gavel", repair = "repair", mail = "mail", auction = "gavel",
-  ahdeposit = "deposit", ahrefund = "refund", ahbuy = "cart", ahcancel = "cancel", transfer = "trade",
-  taxi = "flight", trainer = "book", trade = "trade", quest = "quest", other = "other",
-}
-
 -- Icon for a WoW statistics category, by words in its name (first match).
 local STAT_ICONS = {
   { "death", "grave" }, { "boss", "skull" }, { "killing blow", "swords" }, { "honorable", "sword" },
@@ -41,17 +35,6 @@ local function statIcon(name)
   return "chart"
 end
 
-local function sorted(map)
-  local arr = {}
-  for cat, v in pairs(map or {}) do if v > 0 then arr[#arr + 1] = { cat = cat, value = v } end end
-  table.sort(arr, function(a, b)
-    if a.value ~= b.value then return a.value > b.value end
-    return a.cat < b.cat
-  end)
-  return arr
-end
-
-local function catName(cat) return ns.Ledger.CATEGORY_NAMES[cat] or cat end
 local function share(part, whole)
   if not whole or whole <= 0 then return "-" end
   local p = part * 100 / whole
@@ -221,14 +204,14 @@ function V:Summary(w, y, t, per)
   local f, sum = self.f, self.sum
   place(sum, f, 0, y)
   sum:SetSize(w, 124)
-  local inc, exp = sorted(t.byInc), sorted(t.byExp)
+  local inc, exp = C.MoneyEntries(t.byInc), C.MoneyEntries(t.byExp)
   local kept = t.income > 0 and t.net / t.income or nil
   local netSub = per == "year" and (" in " .. date("%Y")) or per == "month" and " this month" or ""
   local vals = {
     { "Earned", ns.FormatCoins(t.income),
-      inc[1] and ("biggest: " .. catName(inc[1].cat) .. ", " .. share(inc[1].value, t.income)) or "nothing yet" },
+      C.Biggest(inc, t.income) },
     { "Spent", ns.FormatCoins(t.expense),
-      exp[1] and ("biggest: " .. catName(exp[1].cat) .. ", " .. share(exp[1].value, t.expense)) or "nothing yet" },
+      C.Biggest(exp, t.expense) },
     { "Net", UI.SignedCoins(t.net),
       per == "all" and (t.net >= 0 and "lifetime profit" or "lifetime loss") or ((t.net >= 0 and "profit" or "loss") .. netSub) },
     { "You kept", kept and (math.max(0, math.floor(kept * 100 + 0.5)) .. "%") or "-",
@@ -273,12 +256,7 @@ end
 
 function V:Breakdowns(w, y, t)
   local f = self.f
-  local function entries(list)
-    local out = {}
-    for _, e in ipairs(list) do out[#out + 1] = { icon = CAT_ICON[e.cat] or "other", name = catName(e.cat), value = e.value } end
-    return out
-  end
-  local inc, exp = entries(sorted(t.byInc)), entries(sorted(t.byExp))
+  local inc, exp = C.MoneyEntries(t.byInc), C.MoneyEntries(t.byExp)
   local h
   if w >= 600 then
     local bw = math.floor((w - GAP) / 2)
@@ -296,13 +274,9 @@ function V:Breakdowns(w, y, t)
     h = h1 + GAP + self.exp:Set(w, "Where it went", ns.FormatCoins(t.expense), exp, "Nothing spent yet.")
   end
   -- What the totals leave out.
-  local notes = {}
-  local cut = t.notes and t.notes.ahcut or 0
-  if cut > 0 then notes[#notes + 1] = "the auction house cut of " .. ns.FormatCoins(cut) .. ", taken before the sale money reached you" end
-  local moved = math.max(t.notes and t.notes.transferIn or 0, t.notes and t.notes.transferOut or 0)
-  if moved > 0 then notes[#notes + 1] = ns.FormatCoins(moved) .. " moved between your own characters" end
-  if #notes > 0 then
-    self.note:SetText("Not counted: " .. table.concat(notes, ", and ") .. ".")
+  local note = C.NotCounted(t)
+  if note then
+    self.note:SetText(note)
     place(self.note, f, 2, y + h + 8)
     h = h + 8 + self.note.Fit(w - 4)
     self.note:Show()
