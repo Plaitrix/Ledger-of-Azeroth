@@ -179,6 +179,19 @@ local function newPage(parent)
     n:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.5)
     n.t = W.Text(n, 10, 1, 0.9, 0.7, "CENTER")
     n.t:SetPoint("CENTER", 0, 0)
+    n.check = n:CreateTexture(nil, "OVERLAY")
+    n.check:SetSize(12, 12)
+    n.check:SetPoint("CENTER", 0, 0)
+    C.SetIcon(n.check, "check", { 0.35, 0.85, 0.4 })
+    n:EnableMouse(true)
+    n:SetScript("OnMouseUp", function(self) if self.index and ns.GuideSteps then ns.GuideSteps.Toggle(self.index) MW.Refresh() end end)
+    n:SetScript("OnEnter", function(self)
+      if not self.index then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine("Click to tick this step, or to untick it.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    n:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return n
   end)
   how.steps = C.Pool(function() return C.Para(how, 12, C.TEXT) end)
@@ -208,13 +221,30 @@ local function fillHow(how, w, g)
     how.text:Hide()
   end
   local steps = g.steps or {}
+  local GS = ns.GuideSteps
+  local rg, run = ns.Guides.Running()
+  local live = rg and rg.id == g.id and run
+  local cur = live and (run.step or 1)
   for i, s in ipairs(steps) do
+    local p = GS and GS.Parse(s) or { text = s }
+    local done = live and GS.IsDone(run, i)
     local n = how.nums(i)
-    n.t:SetText(tostring(i))
+    n.t:SetText(done and "" or tostring(i))
+    n.check:SetShown(done and true or false)
+    n.index = live and i or nil
+    n:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], (i == cur) and 0.45 or 0.14)
     place(n, how, 14, y)
     n:Show()
     local para = how.steps(i)
-    para:SetText(s)
+    local extra = ""
+    if p.kind then
+      local prog = live and i == cur and GS.Progress(run, i, p)
+      extra = "  " .. C.Hex(C.DIM) .. "(ticks itself" .. (prog and (": " .. prog) or "") .. ")|r"
+    end
+    local body = p.text
+    if done then body = C.Hex(C.DIM) .. body .. "|r"
+    elseif i == cur then body = "|cffffd100" .. body .. "|r" end
+    para:SetText(body .. extra)
     place(para, how, 44, y + 3)
     para:Show()
     y = y + math.max(para.Fit(w - 44 - 14), 14) + 12
@@ -297,6 +327,10 @@ local function fillPage(p, w, e, runId)
   local acts = {}
   if running then
     acts[#acts + 1] = { "Stop and save result", function() G.Stop() MW.Refresh() end, true }
+    local _, grun = G.Running()
+    if g.steps and #g.steps > 0 and grun and (grun.step or 1) <= #g.steps then
+      acts[#acts + 1] = { "Next step", function() ns.GuideSteps.Done() MW.Refresh() end }
+    end
   else
     acts[#acts + 1] = { "Start this guide", function() G.Start(g.id) MW.Refresh() end, true }
   end

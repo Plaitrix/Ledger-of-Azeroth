@@ -81,6 +81,15 @@ local function update()
   end
   local guide, run = ns.Guides.Running()
   if guide and run.waiting then parts[#parts + 1] = "|cffe8b860Guide:|r travel to " .. (guide.zone or "its zone") end
+  if guide and ns.GuideSteps then
+    local _, srun, i, p = ns.GuideSteps.Current()
+    if i then
+      local text = p.text
+      if #text > 48 then text = text:sub(1, 46) .. "..." end
+      local prog = ns.GuideSteps.Progress(srun, i, p)
+      parts[#parts + 1] = "|cffe8b860Step " .. i .. "/" .. #guide.steps .. ":|r " .. text .. (prog and ("  |cff888888" .. prog .. "|r") or "")
+    end
+  end
   if ns.db.settings.hudXP ~= false and not isMaxLevel() and not (IsXPUserDisabled and IsXPUserDisabled()) then
     local ttl = S.TimeToLevel()
     parts[#parts + 1] = "|cff9d7cff" .. short(S.XPPerHour()) .. " XP/h|r" ..

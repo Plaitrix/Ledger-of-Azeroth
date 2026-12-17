@@ -510,7 +510,7 @@ local function buildPages(parent)
 
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
   p:Section("Ledger of Azeroth")
-  p:Text("An all-in-one tracker and gold-making companion for WoW Forever. Ledger keeps a ledger of every copper you earn and spend, values your loot at TradeSkillMaster or Auctionator prices, and follows your sessions, farms, sales and auctions, crafting, alts, dungeon runs and WoW statistics. Node pins, farming routes and guides help you decide where to farm; the sell list, price trends and crafting verdicts help you decide what to sell, craft or keep.")
+  p:Text("An all-in-one tracker and gold-making companion for WoW Forever. Ledger keeps a ledger of every copper you earn and spend, values your loot at TradeSkillMaster or Auctionator prices, and follows your sessions, farms, sales and auctions, crafting, alts, reputation, leveling, dungeon runs and WoW statistics. Node pins, farming routes and guides help you decide where to farm; the sell list, price trends and crafting verdicts help you decide what to sell, craft or keep.")
   p:Text("Version " .. ns.VERSION .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request. What changed in each version is on the What's New page.")
   p:Section("Commands: window and tabs")
   p:Commands({
@@ -519,6 +519,7 @@ local function buildPages(parent)
     { "/loa loot | profit | stats | sales | farms", "Open the ledger on that tab" },
     { "/loa guides | runs | gathering | crafting", "Open the ledger on that tab" },
     { "/loa combat | wealth | goals | flips", "Open the ledger on that tab" },
+    { "/loa rep | alts | leveling | wish", "Reputation, Characters, Leveling, Wish list" },
     { "/loa news", "What's New: the changes in each version" },
     { "/loa welcome", "Start the guided tour again" },
     { "/loa help", "List every command in chat" },
@@ -548,6 +549,7 @@ local function buildPages(parent)
   p:Section("Commands: characters and help")
   p:Commands({
     { "/loa char <name> | me", "Show another character's data, or yours again" },
+    { "/loa wish <item>", "Put an item on your wish list (or Ctrl+Alt-click it)" },
     { "/loa bankalt add | remove <name>", "Mark a bank alt, also on another account" },
     { "/loa stats import", "Re-read your character statistics from WoW" },
     { "/loa minimap", "Show or hide the minimap button" },

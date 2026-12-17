@@ -11,13 +11,19 @@ ns.News = News
 -- text } (icon from the card kit's line icons) or plain text; fixes are
 -- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
-  { "1.5.0", "A new look", {
-    { "spark", "New look", "The Stats and Wealth tabs are cards and bars instead of tables, and money shows with coin icons along the top of the ledger window." },
-    { "chart", "Stats", "Switch between this character and all characters, and between lifetime, this year and this month. See where your money came from and where it went, your records, and WoW's statistics as categories you can open or search." },
-    { "coins", "Wealth", "Net worth and what it is made of, a chart of the last 7, 30 or 90 days, and a card per character with its share of your account and its most valuable items." },
-    { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news), one card per version. The About page now holds the description and the commands." },
+  { "1.5.0", "A new look, and your adventures", {
+    { "spark", "New look", "Every tab of the ledger window is now cards and bars instead of tables, with coin icons for money. The tabs sit in groups in the sidebar (Money, Farming, Selling, Adventure), A to Z, and the options pages use the same cards." },
+    { "map", "Guide panel", "Guides now come in types: gathering, kill farms, dungeons, reputation, quests, gear, fishing and mixed. Each guide has its own page with where to go, whether you can mount, group size, loop time, steps, what you get, what to bring and what to kill." },
+    { "check", "Steps that tick themselves", "End a guide step with [loot 20 Copper Ore], [rep Stormwind Honored], [quest 1234], [kill Hogger] or [go 45 60] and it ticks itself while the guide runs. The current step shows on the HUD bar." },
+    { "banner", "Reputation", "A new tab: rep gained today and this week, where it came from (quests, dungeons, the world), goals with how long they take at your pace, alerts on a new standing, and every faction on all your characters." },
+    { "person", "Characters", "Every character at a glance: level, gold, zone, rested XP, play time this week and where it went, /played, lockouts and professions. Keep items stocked on a character and your alts top them up by mail." },
+    { "up", "Leveling", "XP per hour and time to level, a journal of every level with how long it took, quest gold and reward value, and a coin on the quest reward that is worth the most." },
+    { "star", "Wish list", "Ctrl+Alt-click any item (or /loa wish) to want it. See its auction price, the farm time it is worth, which alt has one and where it comes from, learned from your runs, loot and vendors. Turn a price into a gold goal with Save for it." },
+    { "door", "Best dungeon for your level", "The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or gold per hour at the top level." },
+    { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news)." },
   }, {
     "WoW statistics categories with the same name, like World, can be told apart: each shows its parent category, such as Deaths.",
+    "Item tooltips show only the sold count when nothing was tracked as looted.",
   } },
   { "1.4.0", "Selling smarter", {
     { "bag", "Sell list", "Everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell." },

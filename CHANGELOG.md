@@ -1,20 +1,58 @@
 # Changelog
 
-## 1.5.0 (in progress)
+## 1.5.0
 
 **New look**
-- The Stats and Wealth tabs are cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts. The tiles along the top of the ledger window use the same coins.
-- **Stats:** switch between this character and all characters, and between lifetime, this year and this month. A summary card shows what you earned, spent and kept. "Where it came from" and "Where it went" show each source with a bar and its share. Your records are tiles: best day, best month, biggest sale, best farm, daily average, items crafted, nodes gathered and runs. WoW's statistics are a grid of categories you can open, with a search box.
-- **Wealth:** a net worth card with your gold change today, this week and this month, and what your net worth is made of (gold, bags and banks). A chart of the last 7, 30 or 90 days. One card per character with its gold, bags and bank, its share of your account, and its most valuable items when you click it. Mail waiting has its own card.
+- Every tab of the ledger window is now cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts.
+- The sidebar groups the tabs into Money, Farming, Selling and Adventure, A to Z inside each group. Lists inside the tabs are A to Z where that reads best, and best first where you pick from them (recipes, sales, zones).
+- **Stats:** this character or all characters, lifetime, this year or this month. Where your money came from and where it went, your records as tiles, and WoW's statistics as categories you can open or search.
+- **Wealth:** net worth and what it is made of, a chart of the last 7, 30 or 90 days, and a card per character with its most valuable items.
+- **Session, Loot, Profit, Goals, Flips, Farms, Runs, Gathering, Combat, Items, Sales and Crafting** all use the same cards. Long lists fold away with a click on their title, and Alt-click on an item row watches it on the HUD bar.
+- The options pages use the same cards, and the About page groups the commands.
+
+**Guides**
+- Guides now come in types: gathering, kill farms, dungeons, reputation, quests, gear, fishing and mixed, with a chip for each type above the gallery.
+- Each guide has its own page: where to go, what you need, whether you can mount, group size and loop time, the steps, what you get, what to bring along (with how many you carry), what to kill, and results from players.
+- The guide editor has fields for all of it: mount, players, minutes a loop, instance, reputation and standing, mobs to kill and items to bring.
+- **Steps that tick themselves:** end a step with `[loot 20 Copper Ore]`, `[rep Stormwind Honored]`, `[quest 1234]`, `[kill Hogger]` or `[go 45.2 60.8]` and it ticks itself while the guide runs. Other steps tick with the Next step button or a click on the step number. The current step shows on the HUD bar.
+- A reputation guide shows your standing with its faction.
+
+**Reputation** (new tab, `/loa rep`)
+- Rep gained today and in the last 7 days, and where it came from: quests, dungeons and raids, or the open world.
+- Click a faction for its progress, rep per hour this session, time to the next standing, your other characters' standing, and a button to show it on the game's reputation bar.
+- Set a goal (Friendly to Exalted) and see how much is left and how long it takes at your pace.
+- A popup and sound when a faction reaches a new standing (Options > Tracking).
+
+**Characters** (new tab, `/loa alts`)
+- Every character at a glance: level, gold, zone, rested XP, last seen, lockouts, and play time this week.
+- Ledger now counts your play time per day and what you did: farming, instances, the open world or away.
+- /played totals: use the Read /played button, or read it at login (Options > Tracking; the game prints the lines in chat).
+- Lockouts on all characters, soonest reset first, and how many instances you entered this hour.
+- **Keep stocked:** keep an amount of an item on a character, and your alts top it up from the Send to alts panel whenever it runs low.
+
+**Leveling** (new tab, `/loa leveling`)
+- XP per hour, time to the next level and rested XP.
+- A journal of every level from now on: how long it took, how much XP came from quests, kills and other, and the gold you made.
+- Quests: how many you turned in, the gold they paid, what the rewards you picked are worth, and how long a quest takes you. Plus what the quests in your log pay.
+- On the quest reward screen a coin marks the reward worth the most (Options > Tracking).
+
+**Wish list** (new tab, `/loa wish`)
+- Ctrl+Alt-click any item in your bags, a chat link or the loot window, or use `/loa wish <item>`, to put it on your wish list as an upgrade or best in slot.
+- Items that can be bought show their auction price and trend, and the farm time that price is worth at your best farm. Save for it turns the price into a gold goal.
+- Where it comes from is learned as you play: boss drops in your runs, your own loot, and vendors that sell it. A wished item that drops pops up, and an item that reaches your bags is ticked off.
+- Item tooltips say who wants an item.
+
+**Runs**
+- Runs keep the level they were run at. The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or by gold per hour at the top level.
 
 **What's New**
 - After an update, a small window shows what changed in the new version, once. It waits until you are out of combat, and a new install gets the welcome tour instead.
-- The notes for every version moved to a new What's New page in the options (`/loa news`), where you can also turn the window off or show it again.
-- The What's New page shows one card per version, and the window after an update uses the same cards.
-- The About page now holds the description of the addon, the commands and the credits.
+- The notes for every version are on a new What's New page in the options (`/loa news`), one card per version, where you can also turn the window off.
 
 **Fixes**
-- WoW statistics on the Stats tab show their parent category (such as Character: Wealth), so two categories with the same name, like World, can be told apart.
+- WoW statistics on the Stats tab show their parent category (such as Character: Wealth), so two categories with the same name can be told apart.
+- Item tooltips show only the sold count when nothing was tracked as looted.
+- Battleground runs on the Runs tab use the PvP icon.
 
 ## 1.4.0
 

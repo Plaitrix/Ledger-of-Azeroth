@@ -312,7 +312,8 @@ local function build()
   sh:SetPoint("TOPLEFT", 10, -10)
   sh:SetWidth(half - 30)
   sh:SetWordWrap(true)
-  sh:SetText("Where to start, which way to go, what to kill or pick up, what to watch out for, what to sell and where.")
+  sh:SetText("Where to start, which way to go, what to kill or pick up, what to watch out for, what to sell and where.\n\n"
+    .. "A step can tick itself while the guide runs. End it with one of these:\n[loot 20 Copper Ore]   [rep Stormwind Honored]\n[quest 1234]   [kill Hogger]   [go 45.2 60.8]")
   steps:SetScript("OnTextChanged", function(self) sh:SetShown((self:GetText() or "") == "") end)
 
   local share = W.Button(frame, 140, "Save and share", function() GE.Save(true) end, true)
