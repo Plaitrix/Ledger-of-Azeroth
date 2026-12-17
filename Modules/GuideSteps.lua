@@ -4,7 +4,7 @@
 --   [loot 20 Copper Ore]      loot that many during this step
 --   [rep Stormwind Honored]   reach a standing
 --   [quest 1234]              turn in that quest
---   [kill Hogger]             kill that mob or boss
+--   [kill Hogger]             kill that mob (your target) or boss
 --   [go 45.2 60.8]            get to that spot on the map (x y, in percent)
 -- Steps without a check are ticked by hand (the Next step button, or a
 -- click on the step number on the guide page).
@@ -152,14 +152,19 @@ ns:On("ENCOUNTER_END", function(_, _, name, _, _, success)
   check("kill", function(p) return type(name) == "string" and name:lower() == p.name:lower() end)
 end)
 
-ns:On("COMBAT_LOG_EVENT_UNFILTERED", function()
-  local _, run, i, p = GS.Current()
-  if not (i and p.kind == "kill") or not CombatLogGetCurrentEventInfo then return end
-  local _, sub, _, _, _, _, _, _, destName = CombatLogGetCurrentEventInfo()
-  if (sub == "UNIT_DIED" or sub == "PARTY_KILL") and type(destName) == "string" and not ns.IsSecret(destName) and destName:lower() == p.name:lower() then
-    GS.Done(i, true)
-  end
-end)
+-- No combat log for addons in Forever (registering it is forbidden), so a
+-- kill counts when your target with that name dies.
+local function targetDied(unit)
+  if unit ~= "target" then return end
+  local _, _, i, p = GS.Current()
+  if not (i and p.kind == "kill") then return end
+  local name = UnitName("target")
+  if type(name) ~= "string" or ns.IsSecret(name) then return end
+  local dead = UnitIsDead("target")
+  if ns.IsSecret(dead) or not dead then return end
+  if name:lower() == p.name:lower() then GS.Done(i, true) end
+end
+ns:On("UNIT_HEALTH", function(_, unit) targetDied(unit) end)
 
 -- Position and the steps that can already be true when they come up.
 function poll()
