@@ -49,6 +49,14 @@ function UI.SignedMoney(copper)
   return hex .. (copper >= 0 and "+" or "") .. "|r" .. ns.FormatMoney(copper)
 end
 
+-- Coin icons with a + or - in front, the whole amount green or red.
+function UI.SignedCoins(copper, short)
+  copper = math.floor((copper or 0) + 0.5)
+  local c = copper >= 0 and UI.colors.good or UI.colors.bad
+  local hex = string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255)
+  return hex .. (copper >= 0 and "+" or "") .. ns.FormatCoins(copper, short) .. "|r"
+end
+
 function UI.MakeMovable(f, posKey)
   f:SetMovable(true)
   f:EnableMouse(true)

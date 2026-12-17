@@ -389,6 +389,34 @@ function ns.FormatMoney(copper, short)
   return sign .. table.concat(out, " ")
 end
 
+-- Money with coin icons, for the cards in the ledger window. Copper is left
+-- out from 1 gold and silver from 100 gold, and parts that are zero are left
+-- out (nothing at all shows as 0 copper). short: from 1 gold, gold only.
+local COIN = {
+  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
+function ns.FormatCoins(copper, short)
+  copper = math.floor((copper or 0) + 0.5)
+  local sign = ""
+  if copper < 0 then sign = "-" copper = -copper end
+  local g = math.floor(copper / 10000)
+  local s = math.floor((copper % 10000) / 100)
+  local c = copper % 100
+  local out = {}
+  if g > 0 then
+    out[1] = BreakUpLargeNumbers(g) .. COIN.g
+    if s > 0 and g < 100 and not short then out[2] = s .. COIN.s end
+  elseif s > 0 then
+    out[1] = s .. COIN.s
+    if c > 0 then out[2] = c .. COIN.c end
+  else
+    out[1] = c .. COIN.c
+  end
+  return sign .. table.concat(out, " ")
+end
+
 function ns.FormatDuration(sec)
   sec = math.floor(sec or 0)
   local h = math.floor(sec / 3600)

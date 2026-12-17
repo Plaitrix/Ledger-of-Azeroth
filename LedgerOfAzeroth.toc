@@ -48,9 +48,12 @@ Modules\SellList.lua
 Modules\VendorDeals.lua
 UI\Skin.lua
 UI\Widgets.lua
+UI\Cards.lua
 UI\Toast.lua
 UI\HUD.lua
 UI\MainWindow.lua
+UI\StatsView.lua
+UI\WealthView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\WhatsNew.lua

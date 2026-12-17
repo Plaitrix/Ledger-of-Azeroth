@@ -106,23 +106,13 @@ function Page:Text(text)
   self.c:SetHeight(-self.y + 10)
 end
 
--- Notes: one paragraph per line, each with a small dot in front.
-function Page:Notes(lines)
-  local width = self.c:GetWidth() - 10
-  for _, t in ipairs(lines) do
-    local dot = W.Flat(self.c, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9)
-    dot:SetSize(4, 4)
-    dot:SetPoint("TOPLEFT", 5, self.y - 6)
-    local fs = W.Text(self.c, 12, 0.85, 0.85, 0.88)
-    fs:SetPoint("TOPLEFT", 18, self.y)
-    fs:SetWidth(width - 16)
-    fs:SetWordWrap(true)
-    fs:SetJustifyV("TOP")
-    fs:SetSpacing(3)
-    fs:SetText(t)
-    self.y = self.y - fs:GetStringHeight() - 8
-  end
-  self.y = self.y - 4
+-- A block that lays itself out: make(parent, width) returns its frame and height.
+function Page:Block(make)
+  local f, h = make(self.c, self.c:GetWidth())
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", self.c, "TOPLEFT", 0, self.y)
+  f:Show()
+  self.y = self.y - h - 10
   self.c:SetHeight(-self.y + 10)
 end
 
@@ -440,9 +430,12 @@ local function buildPages(parent)
   p:Row({ "Show what's new after each update", W.Toggle(p.c, function() return S().whatsNew ~= false end, function(v) S().whatsNew = v end),
           "Once after you install a new version, a small window shows what changed." },
         { "Show that window again", W.Button(p.c, 150, "Show what's new", function() ns.News.Show() end) })
+  p:Section("Versions")
   for _, e in ipairs(ns.News.Released()) do
-    p:Section("Version " .. e[1])
-    p:Notes(e[2])
+    p:Block(function(parent, width)
+      local card = ns.News.NewCard(parent)
+      return card, card:Fill(e, width)
+    end)
   end
   pages[#pages + 1] = p
 

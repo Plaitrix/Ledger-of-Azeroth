@@ -2,9 +2,15 @@
 
 ## 1.5.0 (in progress)
 
+**New look**
+- The Stats and Wealth tabs are cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts. The tiles along the top of the ledger window use the same coins.
+- **Stats:** switch between this character and all characters, and between lifetime, this year and this month. A summary card shows what you earned, spent and kept. "Where it came from" and "Where it went" show each source with a bar and its share. Your records are tiles: best day, best month, biggest sale, best farm, daily average, items crafted, nodes gathered and runs. WoW's statistics are a grid of categories you can open, with a search box.
+- **Wealth:** a net worth card with your gold change today, this week and this month, and what your net worth is made of (gold, bags and banks). A chart of the last 7, 30 or 90 days. One card per character with its gold, bags and bank, its share of your account, and its most valuable items when you click it. Mail waiting has its own card.
+
 **What's New**
 - After an update, a small window shows what changed in the new version, once. It waits until you are out of combat, and a new install gets the welcome tour instead.
 - The notes for every version moved to a new What's New page in the options (`/loa news`), where you can also turn the window off or show it again.
+- The What's New page shows one card per version, and the window after an update uses the same cards.
 - The About page now holds the description of the addon, the commands and the credits.
 
 **Fixes**

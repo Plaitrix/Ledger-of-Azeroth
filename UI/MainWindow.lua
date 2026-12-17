@@ -17,6 +17,10 @@ local activeTab = "Session"
 local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Guides", "Runs", "Gathering", "Crafting", "Combat" }
 local builders = {}
 MW.builders = builders -- the rows of each tab (also used by the tests)
+-- Tabs drawn as cards instead of rows (UI/StatsView.lua, UI/WealthView.lua):
+-- view:Build(frame) once, then view:Render(width) lays it out and returns
+-- the height.
+MW.views = {}
 -- name, icon, subtitle (shown under the title)
 local NAV = {
   Session = { "Interface\\Icons\\INV_Misc_PocketWatch_01", "Your play session: gold, loot value and XP per hour." },
@@ -154,87 +158,6 @@ builders.Profit = function()
   return out
 end
 
--- Stats: lifetime ledger, records, and WoW's own statistics.
-local statsOpen = {}
-builders.Stats = function()
-  local out, L = {}, ns.Ledger
-  local rec = L.Records()
-  local since = rec.first and (" |cff777777since " .. rec.first .. "|r") or ""
-  local function sorted(map)
-    local arr = {}
-    for cat, v in pairs(map) do arr[#arr + 1] = { cat, v } end
-    table.sort(arr, function(x, y) return x[2] > y[2] end)
-    return arr
-  end
-  local function totals(label, period, all, detailed)
-    local t = L.Totals(period, all)
-    out[#out + 1] = header(label)
-    out[#out + 1] = row("Income", ns.FormatMoney(t.income))
-    if detailed then
-      for _, p in ipairs(sorted(t.byInc)) do out[#out + 1] = row("   |cffaaaaaa" .. (L.CATEGORY_NAMES[p[1]] or p[1]) .. "|r", ns.FormatMoney(p[2])) end
-    end
-    out[#out + 1] = row("Expenses", ns.FormatMoney(t.expense))
-    if detailed then
-      for _, p in ipairs(sorted(t.byExp)) do out[#out + 1] = row("   |cffaaaaaa" .. (L.CATEGORY_NAMES[p[1]] or p[1]) .. "|r", ns.FormatMoney(p[2])) end
-      if t.notes.ahcut then
-        out[#out + 1] = row("   |cff777777AH cut (taken before the sale money reached you)|r", "|cff777777" .. ns.FormatMoney(t.notes.ahcut) .. "|r")
-      end
-    end
-    out[#out + 1] = row(t.net >= 0 and "|cff40ff40Profit|r" or "|cffff6060Loss|r", UI.SignedMoney(t.net))
-    return t
-  end
-  local life = totals("Lifetime, this character" .. since, "all", nil, true)
-  local top
-  for cat, v in pairs(life.byInc) do if not top or v > top[2] then top = { cat, v } end end
-  if top then out[#out + 1] = row("Biggest income source", (L.CATEGORY_NAMES[top[1]] or top[1]) .. "  " .. ns.FormatMoney(top[2])) end
-  if rec.activeDays > 0 then out[#out + 1] = row("Average per tracked day |cff777777(" .. rec.activeDays .. " days)|r", UI.SignedMoney(life.net / rec.activeDays)) end
-  totals("This year", "year")
-  totals("Lifetime, all characters", "all", true)
-
-  out[#out + 1] = header("Records")
-  if rec.bestDay then out[#out + 1] = row("Best day |cff777777" .. rec.bestDay.key .. "|r", UI.SignedMoney(rec.bestDay.net)) end
-  if rec.worstDay and rec.worstDay.net < 0 then out[#out + 1] = row("Worst day |cff777777" .. rec.worstDay.key .. "|r", UI.SignedMoney(rec.worstDay.net)) end
-  if rec.bestMonth then out[#out + 1] = row("Best month |cff777777" .. rec.bestMonth.key .. "|r", UI.SignedMoney(rec.bestMonth.net)) end
-  local sale = ns.Sales.Highest("auction")
-  if sale then out[#out + 1] = row("Biggest auction sale: " .. (sale.link or sale.name), ns.FormatMoney(sale.gross), sale.link and select(10, ns.GetItemInfo(sale.link)), sale.link) end
-  local fs = ns.Segments.Farm()
-  if fs then
-    out[#out + 1] = header("Farm session")
-    out[#out + 1] = row("Time farming", ns.FormatDuration(fs.time))
-    out[#out + 1] = row("Gold + item value", ns.FormatMoney(fs.coin + fs.value))
-    out[#out + 1] = row("Gold per hour farming", ns.FormatMoney(fs.gph))
-  end
-  local best = ns.Segments.BestFarm()
-  if best then out[#out + 1] = row("Best farm: " .. best.zone, ns.FormatMoney(best.gph, true) .. "/h") end
-  local crafts = 0
-  for _, r in pairs(ns.db.crafting) do crafts = crafts + (r.crafted or 0) end
-  local gathered = 0
-  for _, list in pairs(ns.db.nodes) do for _, n in ipairs(list) do gathered = gathered + (n.count or 0) end end
-  out[#out + 1] = row("Items crafted / nodes gathered / runs", crafts .. " / " .. gathered .. " / " .. #ns.db.runs)
-
-  -- WoW statistics
-  local ws = ns.ViewChar().wowStats
-  if not ns.Stats.Available() then
-    out[#out + 1] = header("Character statistics")
-    out[#out + 1] = row("|cff888888This client has no Statistics to import.|r", "")
-  elseif not ws then
-    out[#out + 1] = header("Character statistics")
-    out[#out + 1] = row("|cff888888Importing shortly after login. Or type /loa stats import.|r", "")
-  else
-    out[#out + 1] = header("Character statistics |cff777777(from WoW, updated " .. date("%Y-%m-%d %H:%M", ws.t) .. ")|r")
-    for _, g in ipairs(ws.groups) do
-      local open = statsOpen[g.name]
-      if open == nil then open = (g.name:find("Wealth") or g.name:find("Gold")) and true or false end
-      out[#out + 1] = { header = true, left = (open and minus() or plus()) .. g.name .. " |cff777777(" .. #g.stats .. ")|r",
-        onToggle = function() statsOpen[g.name] = not open end }
-      if open then
-        for _, st in ipairs(g.stats) do out[#out + 1] = row("   " .. st.name, st.value) end
-      end
-    end
-  end
-  return out
-end
-
 -- Combat: PvP matches and PvE numbers from WoW's statistics.
 local combatOpen = {}
 local function dayStart() local d = date("*t") return time({ year = d.year, month = d.month, day = d.day, hour = 0 }) end
@@ -319,64 +242,6 @@ builders.Combat = function()
     end
   end
   if not any then out[#out + 1] = row("|cff888888Nothing has changed yet since " .. tkey .. ". Kill something!|r", "") end
-  return out
-end
-
--- Wealth: gold and net worth per character, account totals, and the chart.
-local wealthOpen = {}
-builders.Wealth = function()
-  local out, Wl = {}, ns.Wealth
-  if MW.DrawChart then MW.DrawChart() end
-  local chars = Wl.Characters()
-  local g, b, k = 0, 0, 0
-  for _, c in ipairs(chars) do g, b, k = g + c.gold, b + c.bags, k + c.bank end
-  out[#out + 1] = header("Account")
-  out[#out + 1] = row("Gold on all characters", ns.FormatMoney(g))
-  out[#out + 1] = row("Items in bags |cff777777(auction or vendor value)|r", ns.FormatMoney(b))
-  out[#out + 1] = row("Items in banks |cff777777(updated when you open a bank)|r", ns.FormatMoney(k))
-  out[#out + 1] = row("|cffffd700Net worth|r", ns.FormatMoney(g + b + k))
-  local function change(label, key)
-    local d = Wl.GoldChange(key)
-    out[#out + 1] = row(label, d and UI.SignedMoney(d) or "|cff777777-|r")
-  end
-  out[#out + 1] = header("Account gold change |cff777777(includes transfers and purchases)|r")
-  change("Today", ns.DayKey())
-  change("This week", ns.WeekDayKeys()[1])
-  change("This month", ns.MonthKey() .. "-01")
-  out[#out + 1] = { header = true, left = "Characters |cff777777(click one for its most valuable items)|r", cols = { "Gold", "Bags", "Bank", "Total" } }
-  for _, c in ipairs(chars) do
-    local open = wealthOpen[c.key]
-    local rec = ns.db.chars[c.key]
-    local tag = (c.key == ns.charKey and " |cff777777(you)|r" or "") .. (ns.IsBankAlt(c.key) and " |cff6fa8dc(bank alt)|r" or "")
-    local d = row((open and minus() or plus()) .. ns.CharLabel(c.key) .. tag, nil)
-    d.cols = { ns.FormatMoney(c.gold, true), ns.FormatMoney(c.bags, true),
-      c.bankScanned and ns.FormatMoney(c.bank, true) or "|cff777777?|r", ns.FormatMoney(c.total, true) }
-    d.onToggle = function() wealthOpen[c.key] = not open end
-    out[#out + 1] = d
-    if open then
-      local function list(label, top, empty)
-        out[#out + 1] = row("      |cffaaaaaa" .. label .. "|r", "")
-        if not top or #top == 0 then out[#out + 1] = row("          |cff777777" .. empty .. "|r", "") return end
-        for _, it in ipairs(top) do
-          local ir = row("          " .. (it.link or "?") .. "  |cffaaaaaax" .. it.qty .. "|r", ns.FormatMoney(it.value),
-            it.link and select(10, ns.GetItemInfo(it.link)), it.link)
-          out[#out + 1] = ir
-        end
-      end
-      list("In bags", rec.bagTop, "Log in on this character to list its items.")
-      list("In the bank", rec.bankTop, c.bankScanned and "Nothing of value." or "Open the bank on this character once.")
-    end
-  end
-  out[#out + 1] = row("|cff777777Characters show up here after you log in on them once.|r", "")
-  local mail = ns.Inventory and ns.Inventory.MailList() or {}
-  if #mail > 0 then
-    out[#out + 1] = { header = true, left = "Mail waiting |cff777777(seen when you last opened that mailbox)|r", cols = { false, "Mails", "Gold", "First expires" } }
-    for _, m in ipairs(mail) do
-      local d = row(ns.CharLabel(m.key) .. (m.incoming > 0 and (" |cff777777+" .. m.incoming .. " you sent|r") or ""), nil)
-      d.cols = { false, tostring(m.count), m.gold > 0 and ns.FormatMoney(m.gold, true) or "|cff777777-|r", ns.Inventory.DaysText(m.expires) }
-      out[#out + 1] = d
-    end
-  end
   return out
 end
 
@@ -1417,9 +1282,46 @@ local function fitList(contentHeight)
   if not overflow then list:SetVerticalScroll(0) end
 end
 
+-- A card tab: rows hidden, its frame laid out at the list's width. The
+-- scrollbar takes room only when the cards are taller than the window.
+local function renderView(view)
+  for i = 1, #rows do rows[i]:Hide() end
+  if not view.frame then
+    view.frame = CreateFrame("Frame", nil, list.child)
+    view:Build(view.frame)
+  end
+  for _, v in pairs(MW.views) do if v ~= view and v.frame then v.frame:Hide() end end
+  local f = view.frame
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", list.child, "TOPLEFT", 0, 0)
+  f:Show()
+  local full = math.max((win:GetWidth() or WIDTH) - LEFT - RIGHT, 1)
+  local space = (win:GetHeight() or HEIGHT) - (MW.listTop or TOP) - FOOT - 6
+  local room = view.room or 0
+  local h = view:Render(full - room)
+  local need = h > space + 1 and 22 or 0
+  if need ~= room then
+    view.room = need
+    h = view:Render(full - need)
+  end
+  f:SetSize(full - need, math.max(h, 1))
+  list.child:SetHeight(math.max(h, 1))
+  fitList(h)
+end
+
+local function renderCards()
+  -- Stat cards
+  local S = ns.Session
+  local today, week, month = ns.Ledger.Totals("day"), ns.Ledger.Totals("week"), ns.Ledger.Totals("month")
+  cards[1].value:SetText(ns.FormatCoins(S.GoldPerHour(), true) .. "|cff8d8d96/h|r")
+  cards[2].value:SetText(UI.SignedCoins(today.net))
+  cards[3].value:SetText(UI.SignedCoins(week.net))
+  cards[4].value:SetText(UI.SignedCoins(month.net))
+  cards[5].value:SetText(UI.SignedCoins(ns.Ledger.Totals("all").net))
+end
+
 local function render()
   if not win or not win:IsShown() then return end
-  local data = builders[activeTab]()
   if win.pause then win.pause.text:SetText(ns.Session.paused and "Resume" or "Pause") end
   if win.farm then
     local on = ns.Segments.Farming()
@@ -1427,6 +1329,12 @@ local function render()
     local A = UI.W.ACCENT
     if on then win.farm:SetBackdropBorderColor(0.4, 0.87, 0.4, 0.9) else win.farm:SetBackdropBorderColor(A[1], A[2], A[3], 0.8) end
   end
+  if win.charPick and win.charPick.Refresh then win.charPick.Refresh() end
+  renderCards()
+  local view = MW.views[activeTab]
+  if view then renderView(view) return end
+  for _, v in pairs(MW.views) do if v.frame then v.frame:Hide() end end
+  local data = builders[activeTab]()
   local stripe = 0
   for i, d in ipairs(data) do
     local r = getRow(i)
@@ -1487,16 +1395,6 @@ local function render()
   for i = #data + 1, #rows do rows[i]:Hide() end
   list.child:SetHeight(math.max(#data * ROW_H, 1))
   fitList(#data * ROW_H)
-
-  if win.charPick and win.charPick.Refresh then win.charPick.Refresh() end
-  -- Stat cards
-  local S = ns.Session
-  local today, week, month = ns.Ledger.Totals("day"), ns.Ledger.Totals("week"), ns.Ledger.Totals("month")
-  cards[1].value:SetText(ns.FormatMoney(S.GoldPerHour(), true) .. "/h")
-  cards[2].value:SetText(UI.SignedMoney(today.net))
-  cards[3].value:SetText(UI.SignedMoney(week.net))
-  cards[4].value:SetText(UI.SignedMoney(month.net))
-  cards[5].value:SetText(UI.SignedMoney(ns.Ledger.Totals("all").net))
 end
 MW.Refresh = render
 
@@ -1515,9 +1413,7 @@ local function selectTab(name)
   local isCraft = name == "Crafting"
   if MW.toolbar then MW.toolbar:SetShown(isCraft) end
   local tbH = MW.toolbarH or 26
-  local isWealth = name == "Wealth"
   local isItems = name == "Items"
-  if MW.chart then MW.chart:SetShown(isWealth) end
   local isGoals = name == "Goals"
   local isGuides = name == "Guides"
   local isSales = name == "Sales"
@@ -1525,7 +1421,7 @@ local function selectTab(name)
   if MW.salesBar then MW.salesBar:SetShown(isSales) end
   if MW.goalBar then MW.goalBar:SetShown(isGoals) end
   if MW.guideBar then MW.guideBar:SetShown(isGuides) end
-  MW.listTop = TOP + (isCraft and (tbH + 8) or isWealth and (120 + 8) or (isItems or isGoals or isGuides or isSales) and (26 + 8) or 0)
+  MW.listTop = TOP + (isCraft and (tbH + 8) or (isItems or isGoals or isGuides or isSales) and (26 + 8) or 0)
   list:SetPoint("TOPLEFT", LEFT, -MW.listTop)
   list:SetVerticalScroll(0)
   render()
@@ -1673,7 +1569,7 @@ local function build()
     c.label = W.Text(c, 10, 0.62, 0.62, 0.66)
     c.label:SetPoint("TOPLEFT", 10, -8)
     c.label:SetText(label:upper())
-    c.value = W.Text(c, 14, 1, 1, 1)
+    c.value = W.Text(c, 15, 1, 1, 1)
     c.value:SetPoint("BOTTOMLEFT", 10, 8)
     c.value:SetPoint("RIGHT", -6, 0)
     cards[i] = c
@@ -1686,62 +1582,6 @@ local function build()
   list.child = CreateFrame("Frame", nil, list)
   list.child:SetSize(win:GetWidth() - LEFT - RIGHT, 1)
   list:SetScrollChild(list.child)
-
-  -- Wealth chart: account net worth per day (gold + items), last 30 days.
-  local chart = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  chart:SetPoint("TOPLEFT", LEFT, -TOP)
-  chart:SetPoint("TOPRIGHT", -RIGHT, -TOP)
-  chart:SetHeight(120)
-  UI.W.Box(chart, 0.5)
-  chart:SetBackdropColor(1, 1, 1, 0.02)
-  chart:SetBackdropBorderColor(1, 1, 1, 0.08)
-  chart:Hide()
-  chart.bars = {}
-  chart.label = UI.W.Text(chart, 10, 0.62, 0.62, 0.66)
-  chart.label:SetPoint("TOPLEFT", 8, -6)
-  chart.label:SetText("NET WORTH, LAST 30 DAYS  |cffffd700gold|r + |cff6fa8dcitems|r")
-  chart.maxText = UI.W.Text(chart, 10, 0.62, 0.62, 0.66, "RIGHT")
-  chart.maxText:SetPoint("TOPRIGHT", -8, -6)
-  MW.chart = chart
-  function MW.DrawChart()
-    local h = ns.Wealth.History(30)
-    local max = 1
-    for _, d in ipairs(h) do if d.worth > max then max = d.worth end end
-    chart.maxText:SetText("max " .. ns.FormatMoney(max, true))
-    local w = (chart:GetWidth() or 600) - 16
-    local bw = w / #h
-    local top, height = 22, 120 - 22 - 8
-    for i, d in ipairs(h) do
-      local b = chart.bars[i]
-      if not b then
-        b = CreateFrame("Frame", nil, chart)
-        b.items = b:CreateTexture(nil, "ARTWORK") b.items:SetTexture("Interface\\Buttons\\WHITE8x8")
-        b.gold = b:CreateTexture(nil, "ARTWORK") b.gold:SetTexture("Interface\\Buttons\\WHITE8x8")
-        b.items:SetVertexColor(0.44, 0.66, 0.86, 0.8)
-        b.gold:SetVertexColor(1, 0.82, 0, 0.85)
-        b:SetScript("OnEnter", function(self)
-          local dd = self.day
-          GameTooltip:SetOwner(self, "ANCHOR_TOP")
-          GameTooltip:AddLine(dd.key, 1, 0.82, 0)
-          GameTooltip:AddDoubleLine("Gold", ns.FormatMoney(dd.gold), 1, 1, 1)
-          GameTooltip:AddDoubleLine("Items", ns.FormatMoney(dd.worth - dd.gold), 1, 1, 1)
-          GameTooltip:AddDoubleLine("Net worth", ns.FormatMoney(dd.worth), 1, 1, 1)
-          GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
-        chart.bars[i] = b
-      end
-      b.day = d
-      b:ClearAllPoints()
-      b:SetPoint("BOTTOMLEFT", 8 + (i - 1) * bw, 8)
-      b:SetSize(math.max(bw - 2, 1), height)
-      local gh = math.max(height * d.gold / max, d.gold > 0 and 1 or 0)
-      local ih = math.max(height * (d.worth - d.gold) / max, 0)
-      b.gold:ClearAllPoints() b.gold:SetPoint("BOTTOMLEFT") b.gold:SetPoint("BOTTOMRIGHT") b.gold:SetHeight(math.max(gh, 0.01))
-      b.items:ClearAllPoints() b.items:SetPoint("BOTTOMLEFT", b.gold, "TOPLEFT") b.items:SetPoint("BOTTOMRIGHT", b.gold, "TOPRIGHT") b.items:SetHeight(math.max(ih, 0.01))
-      b.gold:SetShown(gh > 0) b.items:SetShown(ih > 0)
-    end
-  end
 
   -- Items tab: one search box.
   do
@@ -2110,7 +1950,7 @@ local function build()
   end)
   win:SetScript("OnSizeChanged", function()
     layoutCards()
-    fitList(list.child:GetHeight() or 0)
+    if MW.views[activeTab] and win:IsShown() then render() else fitList(list.child:GetHeight() or 0) end
     MW.LayoutGoalBar()
     layoutToolbar()
   end)

@@ -1,55 +1,65 @@
 -- What's New: the notes for every version. Shown once in a popup after an
 -- update, and in full on the What's New page of the options window.
--- With each release, add the new version at the top of NEWS.
+-- With each release, add the new version at the top of News.LIST.
 local _, ns = ...
 local UI = ns.UI
 
-local H = "|cffe8b860"
 local News = {}
 ns.News = News
 
--- Newest first. Versions above the running one are drafts and stay hidden.
+-- Newest first: { version, title, notes, fixes }. A note is { icon, name,
+-- text } (icon from the card kit's line icons) or plain text; fixes are
+-- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
-  { "1.5.0", {
-    H .. "What's New|r: after an update, a window like this one shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news). The About page now holds the description and the commands.",
-    H .. "Fix|r: WoW statistics on the Stats tab show their parent category (such as Character: Wealth), so categories with the same name, like World, can be told apart.",
+  { "1.5.0", "A new look", {
+    { "spark", "New look", "The Stats and Wealth tabs are cards and bars instead of tables, and money shows with coin icons along the top of the ledger window." },
+    { "chart", "Stats", "Switch between this character and all characters, and between lifetime, this year and this month. See where your money came from and where it went, your records, and WoW's statistics as categories you can open or search." },
+    { "coins", "Wealth", "Net worth and what it is made of, a chart of the last 7, 30 or 90 days, and a card per character with its share of your account and its most valuable items." },
+    { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news), one card per version. The About page now holds the description and the commands." },
+  }, {
+    "WoW statistics categories with the same name, like World, can be told apart: each shows its parent category, such as Deaths.",
   } },
-  { "1.4.0", {
-    H .. "Sell list|r: everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell.",
-    H .. "Your auctions|r: every auction you post and how it ended, with the time left on the ones that are up. An auction counts as sold as soon as the game tells you, with its gold marked as waiting in the mail. " .. H .. "Insights|r: how many items you posted and sold, how fast, the deposits you lose, and which auction length works best, per item. Both on the Sales tab.",
-    H .. "Item history|r on tooltips: looted and sold counts, your average sale and your auctions. " .. H .. "Price trends|r: today's price against the last 30 days, with a hint when it is a good time to sell.",
-    H .. "Vendor deals|r: merchant items that sell for more on the auction house glow green, with a line in chat (Prices page).",
+  { "1.4.0", "Selling smarter", {
+    { "bag", "Sell list", "Everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell." },
+    { "gavel", "Your auctions", "Every auction you post and how it ended, with the time left on the ones that are up. An auction counts as sold as soon as the game tells you, with its gold marked as waiting in the mail." },
+    { "chart", "Insights", "How many items you posted and sold, how fast, the deposits you lose, and which auction length works best, per item. On the Sales tab, next to Your auctions." },
+    { "note", "Item history on tooltips", "Looted and sold counts, your average sale and your auctions." },
+    { "up", "Price trends", "Today's price against the last 30 days, with a hint when it is a good time to sell." },
+    { "vendor", "Vendor deals", "Merchant items that sell for more on the auction house glow green, with a line in chat (Prices page)." },
     "Clear your posting history or the price history on the Data page.",
   } },
-  { "1.3.1", {
-    H .. "Goal notes|r: write a note on a gold goal, such as Dual spec, in the Goals tab or with /loa goal 50 Dual spec. Click the note under a goal to change it.",
-    H .. "Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.",
+  { "1.3.1", "Goal notes and alerts", {
+    { "note", "Goal notes", "Write a note on a gold goal, such as Dual spec, in the Goals tab or with /loa goal 50 Dual spec. Click the note under a goal to change it." },
+    { "spark", "Goal reached", "Reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts." },
   } },
-  { "1.3.0", {
-    H .. "Guides (beta)|r: a new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices.",
-    H .. "Starter gathering guides|r for every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text.",
-    H .. "Watch items|r on the HUD bar, with an optional target: Alt-click an item in the ledger window, or /loa track.",
-    H .. "Big drop alert|r and your best drop of the session. " .. H .. "Farm targets|r: set gold or time for a farm session and get an alert when you reach it.",
-    H .. "Value per gather|r for every node type (Gathering tab and pin tooltips), and " .. H .. "route stats|r: laps, lap times and gold per hour on each route you follow.",
+  { "1.3.0", "Guides beta", {
+    { "map", "Guides (beta)", "A new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices." },
+    { "pick", "Starter gathering guides", "For every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text." },
+    { "star", "Watch items", "Items on the HUD bar, with an optional target: Alt-click an item in the ledger window, or /loa track." },
+    { "spark", "Big drop alert", "An alert when something valuable drops, and your best drop of the session." },
+    { "clock", "Farm targets", "Set gold or time for a farm session and get an alert when you reach it." },
+    { "leaf", "Value per gather", "For every node type, on the Gathering tab and on pin tooltips." },
+    { "flight", "Route stats", "Laps, lap times and gold per hour on each route you follow." },
   } },
-  { "1.2.0", {
-    H .. "Gold goals|r: set a gold target for all characters or one, with an optional deadline. The Goals tab shows progress, your pace and when you will get there.",
-    H .. "Flips|r: items bought on the auction house and sold there again are matched, with the profit per flip and the gold tied up in unsold buys.",
-    H .. "CSV export|r: copy your ledger, sales, flips, sessions, farms, runs or net worth into a spreadsheet, from Data > Export or /loa export.",
+  { "1.2.0", "Goals, flips and export", {
+    { "star", "Gold goals", "Set a gold target for all characters or one, with an optional deadline. The Goals tab shows progress, your pace and when you will get there." },
+    { "trade", "Flips", "Items bought on the auction house and sold there again are matched, with the profit per flip and the gold tied up in unsold buys." },
+    { "box", "CSV export", "Copy your ledger, sales, flips, sessions, farms, runs or net worth into a spreadsheet, from Data > Export or /loa export." },
   } },
-  { "1.1.0", {
-    H .. "New look|r: the ledger window now has the same design as the options window, with the tabs in a sidebar.",
-    H .. "Farm sessions|r: farms only count while a farm session is running. Start and stop it at the bottom of the ledger window, with /loa farm, a key binding, or Shift-click on the gold-per-hour bar.",
-    H .. "Minimap|r: node pins fade out when you are close, so the Find Minerals or Find Herbs dot is easy to see. Set the distance under Map Pins.",
-    H .. "Fix|r: trainer costs are no longer filed under Mail.",
+  { "1.1.0", "Farm sessions", {
+    { "spark", "New look", "The ledger window has the same design as the options window, with the tabs in a sidebar." },
+    { "leaf", "Farm sessions", "Farms only count while a farm session is running. Start and stop it at the bottom of the ledger window, with /loa farm, a key binding, or Shift-click on the gold-per-hour bar." },
+    { "globe", "Minimap", "Node pins fade out when you are close, so the Find Minerals or Find Herbs dot is easy to see. Set the distance under Map Pins." },
+  }, {
+    "Trainer costs are no longer filed under Mail.",
   } },
-  { "1.0.0", {
-    H .. "First public release|r, for WoW Forever.",
-    H .. "Gold ledger|r: income and spending by source, with profit per day, week, month and lifetime. Gold moved between your own characters is not counted as profit.",
-    H .. "Sessions and farming|r: gold and XP per hour, loot value, a summary and history of your sessions, automatic pauses, and your best farms by zone.",
-    H .. "Crafting and alts|r: craft or sell raw, weighed against your farming gold per hour, profession cooldowns, data for every character, Send to alts at the mailbox, item search across characters and the Wealth tab.",
-    H .. "Gathering|r: node pins on the world map and minimap with about 40,000 known spawns, a node filter, and farming routes you can share as text.",
-    H .. "Also|r: the Runs, Combat and Stats tabs, the sell hint on item tooltips, the HUD bar, the minimap button, key bindings and the guided tour.",
+  { "1.0.0", "First release", {
+    { "star", "First public release", "Ledger of Azeroth for WoW Forever." },
+    { "coins", "Gold ledger", "Income and spending by source, with profit per day, week, month and lifetime. Gold moved between your own characters is not counted as profit." },
+    { "clock", "Sessions and farming", "Gold and XP per hour, loot value, a summary and history of your sessions, automatic pauses, and your best farms by zone." },
+    { "anvil", "Crafting and alts", "Craft or sell raw, weighed against your farming gold per hour, profession cooldowns, data for every character, Send to alts at the mailbox, item search across characters and the Wealth tab." },
+    { "pick", "Gathering", "Node pins on the world map and minimap with about 40,000 known spawns, a node filter, and farming routes you can share as text." },
+    { "more", "Also", "The Runs, Combat and Stats tabs, the sell hint on item tooltips, the HUD bar, the minimap button, key bindings and the guided tour." },
   } },
 }
 
@@ -89,10 +99,113 @@ function News.Since(seen)
 end
 
 ---------------------------------------------------------------------------
+-- One card per version: the version and its title, then each note with its
+-- icon, name and text, then the fixes. Used by the What's New page and the
+-- popup. card:Fill(entry, width) returns the height.
+---------------------------------------------------------------------------
+function News.NewCard(parent)
+  local W, C = UI.W, UI.C
+  local f = C.Card(parent)
+  f.ver = W.Text(f, 18, 1, 1, 1)
+  f.ver:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -14)
+  f.title = W.Text(f, 13, 0.72, 0.72, 0.76)
+  f.title:SetPoint("BOTTOMLEFT", f.ver, "BOTTOMRIGHT", 10, 1)
+  f.tag = C.Tag(f)
+  f.tag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -15)
+  f.line = C.Line(f)
+  f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -46)
+  f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -46)
+  f.fixCap = C.Label(f)
+  f.notes = C.Pool(function()
+    local n = {}
+    n.box = C.IconBox(f, 26)
+    n.name = W.Text(f, 13, 0.95, 0.95, 0.96)
+    n.text = C.Para(f, 12, { 0.74, 0.74, 0.78 })
+    n.dot = W.Flat(f, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9)
+    n.dot:SetSize(4, 4)
+    n.Hide = function() n.box:Hide() n.name:Hide() n.text:Hide() n.dot:Hide() end
+    return n
+  end)
+  function f.Fill(_, e, width)
+    f:SetWidth(width)
+    f.ver:SetText(e[1])
+    f.title:SetText(e[2] or "")
+    if e[1] == ns.VERSION then
+      f.tag:Set("your version", W.ACCENT)
+      f.tag:Show()
+    else
+      f.tag:Hide()
+    end
+    local pad, y, k = 16, 60, 0
+    local textW = width - pad * 2 - 38
+    for _, note in ipairs(e[3] or {}) do
+      k = k + 1
+      local n = f.notes(k)
+      n.text:ClearAllPoints()
+      if type(note) == "table" then
+        n.box:ClearAllPoints()
+        n.box:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+        n.box:SetIcon(note[1] or "star")
+        n.box:Show()
+        n.name:ClearAllPoints()
+        n.name:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 38, -(y + 1))
+        n.name:SetWidth(textW)
+        n.name:SetText(note[2] or "")
+        n.name:Show()
+        n.text:SetText(note[3] or "")
+        n.text:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 38, -(y + 19))
+        n.text:Show()
+        n.dot:Hide()
+        y = y + math.max(26, 19 + n.text.Fit(textW)) + 14
+      else
+        n.box:Hide()
+        n.name:Hide()
+        n.dot:ClearAllPoints()
+        n.dot:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 11, -(y + 6))
+        n.dot:Show()
+        n.text:SetText(note)
+        n.text:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 38, -y)
+        n.text:Show()
+        y = y + n.text.Fit(textW) + 14
+      end
+    end
+    local fixes = e[4] or {}
+    if #fixes > 0 then
+      f.fixCap:SetText(#fixes == 1 and "FIX" or "FIXES")
+      f.fixCap:ClearAllPoints()
+      f.fixCap:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -(y + 2))
+      f.fixCap:Show()
+      y = y + 20
+      for _, fix in ipairs(fixes) do
+        k = k + 1
+        local n = f.notes(k)
+        n.box:Hide()
+        n.name:Hide()
+        n.dot:ClearAllPoints()
+        n.dot:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 11, -(y + 6))
+        n.dot:Show()
+        n.text:ClearAllPoints()
+        n.text:SetText(fix)
+        n.text:SetPoint("TOPLEFT", f, "TOPLEFT", pad + 38, -y)
+        n.text:Show()
+        y = y + n.text.Fit(textW) + 10
+      end
+    else
+      f.fixCap:Hide()
+    end
+    for i = k + 1, #f.notes.list do f.notes.list[i].Hide() end
+    local h = y + 2
+    f:SetHeight(h)
+    return h
+  end
+  return f
+end
+
+---------------------------------------------------------------------------
 -- Popup
 ---------------------------------------------------------------------------
-local WIDTH, MAX_BODY = 540, 400
-local frame
+local WIDTH, MAX_BODY = 560, 430
+local frame, cards, moreText
 
 local function build()
   local W = UI.W
@@ -131,7 +244,7 @@ local function build()
     local max = math.max(0, child:GetHeight() - self:GetHeight())
     self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 40)))
   end)
-  frame.scroll, frame.child, frame.lines = sf, child, {}
+  frame.scroll, frame.child = sf, child
 
   local foot = W.Flat(frame, "BORDER", 1, 1, 1, 0.08)
   foot:SetHeight(1)
@@ -155,60 +268,29 @@ local function build()
   frame.toggle = toggle
 end
 
--- One line of the popup: a version label or a note with a dot in front.
-local function line(i)
-  local W = UI.W
-  local l = frame.lines[i]
-  if not l then
-    l = {}
-    l.text = W.Text(frame.child, 12, 0.88, 0.88, 0.9)
-    l.text:SetWordWrap(true)
-    l.text:SetJustifyV("TOP")
-    l.text:SetSpacing(3)
-    l.dot = W.Flat(frame.child, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9)
-    l.dot:SetSize(4, 4)
-    frame.lines[i] = l
-  end
-  return l
-end
-
 function News.Show(seen)
   local list, more = News.Since(seen)
   if #list == 0 then return end
   if not frame then build() end
   frame.title:SetText("What's new in Ledger of Azeroth " .. list[1][1])
-  local rows = {}
+  cards = cards or UI.C.Pool(function() return News.NewCard(frame.child) end)
+  local y, width = 0, WIDTH - 36
   for i, e in ipairs(list) do
-    if #list > 1 then rows[#rows + 1] = { head = (i == 1 and "VERSION " or "ALSO NEW IN ") .. e[1] } end
-    for _, t in ipairs(e[2]) do rows[#rows + 1] = { text = t } end
+    local card = cards(i)
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", frame.child, "TOPLEFT", 0, -y)
+    y = y + card:Fill(e, width) + 10
+    card:Show()
   end
-  if more then rows[#rows + 1] = { note = "Older versions are on the What's New page." } end
-  local W, y, width = UI.W, 0, WIDTH - 36
-  for i, r in ipairs(rows) do
-    local l = line(i)
-    l.text:ClearAllPoints()
-    l.dot:ClearAllPoints()
-    if r.head then
-      if i > 1 then y = y + 10 end
-      W.Font(l.text, 10)
-      l.text:SetTextColor(0.62, 0.62, 0.66)
-      l.text:SetPoint("TOPLEFT", 0, -y)
-      l.text:SetWidth(width)
-      l.text:SetText(r.head)
-      l.dot:Hide()
-    else
-      W.Font(l.text, 12)
-      if r.note then l.text:SetTextColor(0.6, 0.6, 0.64) else l.text:SetTextColor(0.88, 0.88, 0.9) end
-      l.text:SetPoint("TOPLEFT", 14, -y)
-      l.text:SetWidth(width - 14)
-      l.text:SetText(r.text or r.note)
-      l.dot:SetPoint("TOPLEFT", 3, -y - 6)
-      l.dot:SetShown(r.text ~= nil)
-    end
-    l.text:Show()
-    y = y + (l.text:GetStringHeight() or 14) + (r.head and 6 or 9)
+  cards.HideFrom(#list + 1)
+  if not moreText then
+    moreText = UI.W.Text(frame.child, 11, 0.6, 0.6, 0.64)
+    moreText:SetText("Older versions are on the What's New page.")
   end
-  for i = #rows + 1, #frame.lines do frame.lines[i].text:Hide() frame.lines[i].dot:Hide() end
+  moreText:ClearAllPoints()
+  moreText:SetPoint("TOPLEFT", frame.child, "TOPLEFT", 2, -y)
+  moreText:SetShown(more)
+  if more then y = y + 18 else y = y - 10 end
   frame.child:SetHeight(math.max(y, 10))
   frame.scroll:SetVerticalScroll(0)
   frame:SetHeight(math.min(y, MAX_BODY) + 60 + 56 + 4)
