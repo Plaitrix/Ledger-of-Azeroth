@@ -33,28 +33,69 @@ local function newPage(parent, key, titleText, subText)
   return p
 end
 
-function Page:Section(text)
-  self.y = self.y - (self.y < -4 and 18 or 0)
-  local fs = W.Text(self.c, 10, 0.62, 0.62, 0.66)
-  fs:SetPoint("TOPLEFT", 2, self.y)
-  fs:SetText(text:upper())
-  self.y = self.y - 18
+-- Each section is a card: its caption on top, its rows inside. A plain
+-- section (Section(text, true)) is only a caption, for blocks that are
+-- cards themselves.
+function Page:EndCard()
+  local card = self.card
+  if not card then return end
+  local h = self.cy + 6
+  card:SetHeight(h)
+  self.y = self.cardTop - h - 12
+  self.card = nil
+  self.c:SetHeight(-self.y + 10)
+end
+
+function Page:Section(text, plain)
+  self:EndCard()
+  local C = UI.C
+  if plain then
+    local fs = C.Label(self.c)
+    fs:SetPoint("TOPLEFT", 2, self.y)
+    fs:SetText(C.Caption(text))
+    self.y = self.y - 20
+    return
+  end
+  local card = C.Card(self.c)
+  card:SetPoint("TOPLEFT", self.c, "TOPLEFT", 0, self.y)
+  card:SetWidth(self.c:GetWidth())
+  local cap = C.Label(card)
+  cap:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -13)
+  cap:SetText(C.Caption(text))
+  local line = C.Line(card)
+  line:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -34)
+  line:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, -34)
+  self.card, self.cardTop, self.cy = card, self.y, 42
   self.rowIndex = 0
+end
+
+-- Where the next piece goes: inside the open card, or on the page.
+function Page:Spot(h, inset)
+  if self.card then
+    local x, y = inset or 10, self.cy
+    self.cy = self.cy + h + 2
+    self.c:SetHeight(-(self.cardTop - self.cy) + 16)
+    return self.card, x, y, self.card:GetWidth() - 2 * (inset or 10)
+  end
+  local y = -self.y
+  self.y = self.y - h - 2
+  self.c:SetHeight(-self.y + 10)
+  return self.c, 0, y, self.c:GetWidth()
 end
 
 -- One row with up to two settings: { label, control, tip } each.
 function Page:Row(left, right)
-  local w = self.c:GetWidth()
-  local row = CreateFrame("Frame", nil, self.c)
-  row:SetPoint("TOPLEFT", 0, self.y)
-  row:SetSize(w, 46)
+  local parent, x, y, w = self:Spot(44)
+  local row = CreateFrame("Frame", nil, parent)
+  row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+  row:SetSize(w, 44)
   self.rowIndex = self.rowIndex + 1
-  local bg = W.Flat(row, "BACKGROUND", 1, 1, 1, self.rowIndex % 2 == 1 and 0.035 or 0.02)
+  local bg = W.Flat(row, "BACKGROUND", 1, 1, 1, 0.025)
   bg:SetAllPoints()
   local div = W.Flat(row, "BORDER", 1, 1, 1, 0.07)
   div:SetWidth(1)
-  div:SetPoint("TOP", 0, -6)
-  div:SetPoint("BOTTOM", 0, 6)
+  div:SetPoint("TOP", 0, -8)
+  div:SetPoint("BOTTOM", 0, 8)
   -- A row with only one setting uses the full width, so long labels and
   -- wide controls (sliders) never overlap.
   local half = right and (w / 2) or w
@@ -62,13 +103,13 @@ function Page:Row(left, right)
     if cell and cell[1] then
       local x0 = (i - 1) * half
       local label = W.Text(row, 13, 0.95, 0.95, 0.95)
-      label:SetPoint("LEFT", row, "LEFT", x0 + 18, 0)
+      label:SetPoint("LEFT", row, "LEFT", x0 + 14, 0)
       label:SetText(cell[1])
       local ctl = cell[2]
       if ctl then
         ctl:SetParent(row)
         ctl:ClearAllPoints()
-        ctl:SetPoint("RIGHT", row, "LEFT", x0 + half - 18, 0)
+        ctl:SetPoint("RIGHT", row, "LEFT", x0 + half - 12, 0)
         -- Keep the label left of its control: wrap to two lines if needed.
         label:SetPoint("RIGHT", ctl, "LEFT", -12, 0)
         label:SetWordWrap(true)
@@ -90,24 +131,25 @@ function Page:Row(left, right)
     end
   end
   if not right then div:Hide() end
-  self.y = self.y - 48
-  self.c:SetHeight(-self.y + 10)
 end
 
 function Page:Text(text)
-  local fs = W.Text(self.c, 12, 0.82, 0.82, 0.85)
-  fs:SetPoint("TOPLEFT", 2, self.y)
-  fs:SetWidth(self.c:GetWidth() - 10)
+  local holder = self.card or self.c
+  local fs = W.Text(holder, 12, 0.78, 0.78, 0.82)
   fs:SetWordWrap(true)
   fs:SetJustifyV("TOP")
   fs:SetSpacing(3)
+  local inset = self.card and 14 or 2
+  fs:SetWidth((holder:GetWidth() or 600) - 2 * inset)
   fs:SetText(text)
-  self.y = self.y - fs:GetStringHeight() - 12
-  self.c:SetHeight(-self.y + 10)
+  local h = (tonumber((fs:GetStringHeight())) or 14) + 8
+  local parent, x, y = self:Spot(h, inset)
+  fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(y + 2))
 end
 
 -- A block that lays itself out: make(parent, width) returns its frame and height.
 function Page:Block(make)
+  self:EndCard()
   local f, h = make(self.c, self.c:GetWidth())
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", self.c, "TOPLEFT", 0, self.y)
@@ -116,24 +158,37 @@ function Page:Block(make)
   self.c:SetHeight(-self.y + 10)
 end
 
--- Command reference: the command in gold on the left, what it does on the right.
+-- Command reference: the command in gold, what it does under it; two
+-- columns in a card.
 function Page:Commands(list)
-  for i, item in ipairs(list) do
-    local row = CreateFrame("Frame", nil, self.c)
-    row:SetPoint("TOPLEFT", 0, self.y)
-    row:SetSize(self.c:GetWidth(), 30)
-    local bg = W.Flat(row, "BACKGROUND", 1, 1, 1, i % 2 == 1 and 0.035 or 0.02)
-    bg:SetAllPoints()
-    local cmd = W.Text(row, 12, W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
-    cmd:SetPoint("LEFT", 18, 0)
-    cmd:SetText(item[1])
-    local desc = W.Text(row, 12, 0.85, 0.85, 0.88, "RIGHT")
-    desc:SetPoint("RIGHT", -18, 0)
-    desc:SetText(item[2])
-    self.y = self.y - 32
+  local cols = 2
+  local holder = self.card or self.c
+  local w = (holder:GetWidth() or 600) - 20
+  local cw = math.floor((w - 8) / cols)
+  for i = 1, #list, cols do
+    local parent, x, y = self:Spot(40)
+    for k = 0, cols - 1 do
+      local item = list[i + k]
+      if item then
+        local cell = CreateFrame("Frame", nil, parent)
+        cell:SetPoint("TOPLEFT", parent, "TOPLEFT", x + k * (cw + 8), -y)
+        cell:SetSize(cw, 40)
+        local bg = W.Flat(cell, "BACKGROUND", 1, 1, 1, 0.025)
+        bg:SetAllPoints()
+        local cmd = W.Text(cell, 12, W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
+        cmd:SetPoint("TOPLEFT", 12, -6)
+        cmd:SetWidth(cw - 20)
+        cmd:SetText(item[1])
+        local desc = W.Text(cell, 11, 0.6, 0.6, 0.64)
+        desc:SetPoint("TOPLEFT", 12, -22)
+        desc:SetWidth(cw - 20)
+        desc:SetText(item[2])
+      end
+    end
   end
-  self.c:SetHeight(-self.y + 10)
 end
+
+function Page:Finish() self:EndCard() end
 
 function Page:Refresh()
   for _, wdg in ipairs(self.widgets) do wdg.Refresh() end
@@ -175,6 +230,7 @@ local function buildPages(parent)
           "The session pauses while you are in a capital city and resumes when you leave. Your day, week and month gold still count everything." },
         { "Pause on flight paths", W.Toggle(p.c, function() return S().pauseOnTaxi ~= false end, function(v) S().pauseOnTaxi = v ns.Session.CheckAuto() end),
           "The session pauses while you are on a flight path." })
+  p:Finish()
   pages[#pages + 1] = p
 
   -- Prices
@@ -213,6 +269,7 @@ local function buildPages(parent)
   p:Section("Detected")
   p:Text(#found > 0 and ("Price addons found: |cffe8b860" .. table.concat(found, ", ") .. "|r.")
     or "No price addon found. Items are valued at the vendor price.")
+  p:Finish()
   pages[#pages + 1] = p
 
   -- Map pins
@@ -246,6 +303,7 @@ local function buildPages(parent)
   p:Row({ "Hide minimap pins near you", W.Slider(p.c, 0, 150, 10, function() return S().pinHideYards or 0 end,
           function(v) S().pinHideYards = v if ns.Pins then ns.Pins.HideNear() end end, function(v) return v == 0 and "Off" or (v .. " yd") end),
           "Node pins on the minimap fade out when you are this close, so the dot from Find Minerals or Find Herbs is easy to see and tells you whether the node is really up. Routes stay visible. Off shows pins at any distance." })
+  p:Finish()
   pages[#pages + 1] = p
 
   -- Tracking
@@ -286,6 +344,7 @@ local function buildPages(parent)
           "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
   p:Section("Ledger")
   p:Text("Every gold change is sorted by source (loot, vendor, auction sales, AH deposits and purchases, mail, repairs, flights, quests, trades) and saved per character per day. Weeks start on Monday.")
+  p:Finish()
   pages[#pages + 1] = p
 
   -- Data
@@ -352,6 +411,7 @@ local function buildPages(parent)
   p:Section("Bug reports")
   p:Row({ "Debug report", W.Button(p.c, 220, "Open debug report", function() ns.Debug.Show() end),
           "Version, client, data sizes and recent errors, ready to copy into a bug report. Same as /loa debug." })
+  p:Finish()
   pages[#pages + 1] = p
 
   -- About
@@ -422,6 +482,7 @@ local function buildPages(parent)
   p:Row({ "Items with their own target", W.Button(p.c, 220, "Clear item rules", function()
             wipe(S().mailItems) ns.Print("Item rules cleared.") if ns.MailPanel then ns.MailPanel.Refresh() end end),
           "Click an item in the Send to alts panel to send that one item somewhere else, or never send it. /loa mail opens the panel anywhere." })
+  p:Finish()
   pages[#pages + 1] = p
 
   -- What's New: the notes for every released version (UI/WhatsNew.lua).
@@ -430,50 +491,60 @@ local function buildPages(parent)
   p:Row({ "Show what's new after each update", W.Toggle(p.c, function() return S().whatsNew ~= false end, function(v) S().whatsNew = v end),
           "Once after you install a new version, a small window shows what changed." },
         { "Show that window again", W.Button(p.c, 150, "Show what's new", function() ns.News.Show() end) })
-  p:Section("Versions")
+  p:Section("Versions", true)
   for _, e in ipairs(ns.News.Released()) do
     p:Block(function(parent, width)
       local card = ns.News.NewCard(parent)
       return card, card:Fill(e, width)
     end)
   end
+  p:Finish()
   pages[#pages + 1] = p
 
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
   p:Section("Ledger of Azeroth")
   p:Text("An all-in-one tracker and gold-making companion for WoW Forever. Ledger keeps a ledger of every copper you earn and spend, values your loot at TradeSkillMaster or Auctionator prices, and follows your sessions, farms, sales and auctions, crafting, alts, dungeon runs and WoW statistics. Node pins, farming routes and guides help you decide where to farm; the sell list, price trends and crafting verdicts help you decide what to sell, craft or keep.")
   p:Text("Version " .. ns.VERSION .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request. What changed in each version is on the What's New page.")
-  p:Section("Commands")
+  p:Section("Commands: window and tabs")
   p:Commands({
     { "/loa", "Open or close the ledger window" },
     { "/loa options", "Open this options window" },
-    { "/loa loot | profit | stats | sales | farms | guides | runs | gathering | crafting | combat | wealth", "Open the ledger on that tab" },
-    { "/loa stats import", "Re-read your character statistics from WoW" },
-    { "/loa craftgph <gold>", "Gold per hour crafting must beat" },
+    { "/loa loot | profit | stats | sales | farms", "Open the ledger on that tab" },
+    { "/loa guides | runs | gathering | crafting", "Open the ledger on that tab" },
+    { "/loa combat | wealth | goals | flips", "Open the ledger on that tab" },
+    { "/loa news", "What's New: the changes in each version" },
+    { "/loa welcome", "Start the guided tour again" },
+    { "/loa help", "List every command in chat" },
+  })
+  p:Section("Commands: sessions and farming")
+  p:Commands({
     { "/loa pause", "Pause or resume the session" },
     { "/loa reset", "Start a new session" },
     { "/loa farm", "Start or stop a farm session" },
-    { "/loa goals | flips", "Open the gold goals or the flips tab" },
-    { "/loa goal <gold> [days] [me] [note]", "Add a gold goal; me = this character only. Example: /loa goal 50 Dual spec" },
-    { "/loa export <what>", "Copyable CSV: ledger, sales, auctions, flips, sessions, farms, zones, runs, wealth" },
-    { "/loa sell", "The sell list: what to sell where, on all characters" },
-    { "/loa auctions | insights", "Your auctions and posting history, or what sells and how fast" },
-    { "/loa hud", "Show or hide the HUD bar" },
-    { "/loa minimap", "Show or hide the minimap button" },
-    { "/loa pins ...", "Map pin settings (see /loa help)" },
-    { "/loa char <name> | me", "Show another character's data, or yours again" },
-    { "/loa debug", "Open a copyable debug report for bug reports" },
-    { "/loa bankalt add | remove <name>", "Mark a bank alt, also one on another account" },
-    { "/loa welcome", "Start the guided tour again" },
-    { "/loa news", "What's New: the changes in each version" },
-    { "/loa mail", "Show the Send to alts panel" },
-    { "/loa routes", "Open the map with the Nodes & routes panel" },
-    { "/loa guides", "Open the Guides tab (beta)" },
+    { "/loa target <200g | 45m | off>", "Target for the running farm session" },
     { "/loa guide stop | import", "Stop the running guide, or paste a guide or result" },
+    { "/loa routes", "Open the map with the Nodes & routes panel" },
+    { "/loa pins ...", "Map pin settings (see /loa help)" },
+    { "/loa hud", "Show or hide the HUD bar" },
     { "/loa track <item> [how many]", "Watch an item on the HUD bar" },
     { "/loa untrack <item> | all", "Stop watching an item, or all of them" },
-    { "/loa target <200g | 45m | off>", "Target for the running farm session" },
-    { "/loa help", "List every command in chat" },
+  })
+  p:Section("Commands: gold and selling")
+  p:Commands({
+    { "/loa sell", "The sell list: what to sell where" },
+    { "/loa auctions | insights", "Your auctions, or what sells and how fast" },
+    { "/loa goal <gold> [days] [me] [note]", "Add a gold goal; me = this character only" },
+    { "/loa craftgph <gold>", "Gold per hour crafting must beat" },
+    { "/loa export <what>", "Copyable CSV of ledger, sales, auctions and more" },
+    { "/loa mail", "Show the Send to alts panel" },
+  })
+  p:Section("Commands: characters and help")
+  p:Commands({
+    { "/loa char <name> | me", "Show another character's data, or yours again" },
+    { "/loa bankalt add | remove <name>", "Mark a bank alt, also on another account" },
+    { "/loa stats import", "Re-read your character statistics from WoW" },
+    { "/loa minimap", "Show or hide the minimap button" },
+    { "/loa debug", "Copyable debug report for bug reports" },
   })
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
@@ -481,6 +552,7 @@ local function buildPages(parent)
     .. "|cffe8b860Wowhead|r (wowhead.com): source of the known node spawn coordinates.\n"
     .. "|cffe8b860HereBeDragons|r by Nevcairiel (BSD): map positions and pins.\n"
     .. "|cffe8b860LibStub|r and |cffe8b860CallbackHandler|r (Ace3 team).")
+  p:Finish()
   pages[#pages + 1] = p
 end
 
