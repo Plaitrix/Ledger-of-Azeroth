@@ -80,7 +80,11 @@ function H.Lines(id, link)
     local looted = H.Looted(id)
     local sold = H.Sold(name)
     local soldQty = sold and sold.qty or 0
-    if looted > 0 or soldQty > 0 then out[#out + 1] = { "Looted / sold", looted .. " / " .. soldQty } end
+    -- Looted counts only start with 1.4.0, so items you sold but looted
+    -- before then show just the sold count instead of "0 looted".
+    if looted > 0 and soldQty > 0 then out[#out + 1] = { "Looted / sold", looted .. " / " .. soldQty }
+    elseif looted > 0 then out[#out + 1] = { "Looted", tostring(looted) }
+    elseif soldQty > 0 then out[#out + 1] = { "Sold", tostring(soldQty) } end
     if sold and sold.ahQty > 0 then
       out[#out + 1] = { "Average auction sale", ns.FormatMoney(sold.ahNet / sold.ahQty) .. " each, " .. H.Ago(sold.last) }
     elseif sold and sold.vendorQty > 0 then
