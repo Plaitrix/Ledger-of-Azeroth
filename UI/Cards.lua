@@ -724,6 +724,14 @@ local function newListRow(card)
       ChatEdit_InsertLink(d.link)
       return
     end
+    -- Alt-click: watch the item on the HUD bar.
+    if d.link and IsAltKeyDown and IsAltKeyDown() and ns.Tracker then
+      local id = ns.ItemIDFromLink(d.link)
+      local on = id and ns.Tracker.Toggle(id)
+      if on ~= nil then ns.Print((on and "Watching " or "Stopped watching ") .. d.link .. (on and " on the HUD bar." or ".")) end
+      if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
+      return
+    end
     if d.onClick then d.onClick(button) end
   end)
   return r
@@ -742,11 +750,46 @@ function C.List(parent)
   f.rows = C.Pool(function() return newListRow(f) end)
   f.empty = C.Para(f, 12, C.DIM)
   f.foot = C.Para(f, 11, C.DIM)
+  -- A caption that folds the list (d.onCaption, d.collapsed).
+  f.capBtn = CreateFrame("Button", nil, f)
+  f.capBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  f.capBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+  f.capBtn:SetHeight(33)
+  f.capBtn.click = false
+  f.capBtn:SetScript("OnClick", function(self) if self.click then self.click() end end)
+  f.capBtn:SetScript("OnEnter", function() C.PaintCard(f, true) end)
+  f.capBtn:SetScript("OnLeave", function() C.PaintCard(f) end)
+  f.chev = f:CreateTexture(nil, "ARTWORK")
+  f.chev:SetSize(12, 12)
+  f.chev:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
   function f.Set(_, width, d)
     f:SetWidth(width)
     local cap = d.caption
     f.cap:SetText(type(cap) == "table" and C.Caption(unpack(cap)) or C.Caption(cap or ""))
     f.note:SetText(d.note or "")
+    f.cap:ClearAllPoints()
+    if d.onCaption then
+      f.capBtn.click = d.onCaption
+      f.capBtn:Show()
+      C.SetIcon(f.chev, "chev", C.LABEL, not d.collapsed)
+      f.chev:Show()
+      f.cap:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -13)
+    else
+      f.capBtn.click = false
+      f.capBtn:Hide()
+      f.chev:Hide()
+      f.cap:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -13)
+    end
+    if d.collapsed then
+      f.heads.HideFrom(1)
+      f.rows.HideFrom(1)
+      f.empty:Hide()
+      f.foot:Hide()
+      f.line:Hide()
+      f:SetHeight(36)
+      return 36
+    end
+    f.line:Show()
     local cols, rows = d.cols or {}, d.rows or {}
     -- Column x positions, from the right edge of a row.
     local inner = width - 20

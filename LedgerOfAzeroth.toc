@@ -60,6 +60,7 @@ UI\MoneyViews.lua
 UI\FarmViews.lua
 UI\GuidesView.lua
 UI\CombatView.lua
+UI\SellingViews.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\WhatsNew.lua
