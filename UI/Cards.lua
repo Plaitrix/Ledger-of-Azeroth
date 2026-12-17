@@ -451,6 +451,7 @@ function C.Breakdown(parent, color)
       sum = sum + e.value
     end
     local amtW, pctW = 84, 34
+    for _, e in ipairs(entries) do if e.side then pctW = 64 break end end
     local x0 = 14 + 24 + 10
     local barW = math.max(width - x0 - 8 - pctW - 8 - amtW - 14, 30)
     local y = 40
@@ -459,7 +460,7 @@ function C.Breakdown(parent, color)
       r:ClearAllPoints()
       r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
       r:SetSize(width, ROW)
-      r.box:SetIcon(e.icon or "other")
+      if e.gameIcon then r.box:SetGameIcon(e.gameIcon) else r.box:SetIcon(e.icon or "other", e.iconColor) end
       r.name:ClearAllPoints()
       r.name:SetPoint("TOPLEFT", r, "TOPLEFT", x0, -4)
       r.name:SetWidth(barW)
@@ -471,7 +472,7 @@ function C.Breakdown(parent, color)
       r.pct:ClearAllPoints()
       r.pct:SetPoint("RIGHT", r, "LEFT", x0 + barW + 8 + pctW, 1)
       r.pct:SetWidth(pctW)
-      r.pct:SetText(share >= 1 and (math.floor(share + 0.5) .. "%") or (share > 0 and "<1%" or ""))
+      r.pct:SetText(e.side or (share >= 1 and (math.floor(share + 0.5) .. "%") or (share > 0 and "<1%" or "")))
       r.amt:ClearAllPoints()
       r.amt:SetPoint("RIGHT", r, "RIGHT", -14, 1)
       r.amt:SetWidth(amtW)
