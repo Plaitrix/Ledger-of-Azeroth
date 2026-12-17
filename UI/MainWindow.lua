@@ -14,7 +14,15 @@ local TOP = 146                      -- first pixel under the stat cards
 local FOOT = 56
 local win, list, tabs, cards
 local activeTab = "Session"
-local TAB_ORDER = { "Session", "Loot", "Profit", "Stats", "Wealth", "Goals", "Items", "Sales", "Flips", "Farms", "Guides", "Runs", "Gathering", "Crafting", "Combat" }
+-- Tabs in the sidebar, grouped by topic and A-Z inside each group.
+local TAB_GROUPS = {
+  { "Money", { "Goals", "Profit", "Stats", "Wealth" } },
+  { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Session" } },
+  { "Selling", { "Crafting", "Flips", "Items", "Sales" } },
+  { "Adventure", { "Combat", "Runs" } },
+}
+local TAB_ORDER = {}
+for _, g in ipairs(TAB_GROUPS) do for _, t in ipairs(g[2]) do TAB_ORDER[#TAB_ORDER + 1] = t end end
 local builders = {}
 MW.builders = builders -- the rows of each tab (also used by the tests)
 -- Tabs drawn as cards instead of rows (UI/StatsView.lua, UI/WealthView.lua):
@@ -68,91 +76,7 @@ end
 
 
 -- Combat: PvP matches and PvE numbers from WoW's statistics.
-local combatOpen = {}
-local function dayStart() local d = date("*t") return time({ year = d.year, month = d.month, day = d.day, hour = 0 }) end
-local function weekStart() local d = date("*t") return dayStart() - ((d.wday + 5) % 7) * 86400 end
-local function monthStart() local d = date("*t") return time({ year = d.year, month = d.month, day = 1, hour = 0 }) end
 
-builders.Combat = function()
-  local out, Cb = {}, ns.Combat
-  local P = { Cb.PvPTotals(dayStart()), Cb.PvPTotals(weekStart()), Cb.PvPTotals(monthStart()), Cb.PvPTotals() }
-  local function line(label, fn)
-    local d = row(label, nil)
-    d.cols = { fn(P[1]), fn(P[2]), fn(P[3]), fn(P[4]) }
-    out[#out + 1] = d
-  end
-  out[#out + 1] = { header = true, left = "PvP", cols = { "Today", "Week", "Month", "Lifetime" } }
-  if P[4].matches == 0 then
-    out[#out + 1] = row("|cff888888Play a battleground or arena to see PvP stats here.|r", "")
-  else
-    local n = BreakUpLargeNumbers
-    line("Matches", function(t) return n(t.matches) end)
-    line("Won / lost", function(t) return "|cff40ff40" .. t.wins .. "|r / |cffff6060" .. t.losses .. "|r" end)
-    line("Win rate", function(t) local c = t.wins + t.losses return c > 0 and (math.floor(t.wins * 100 / c + 0.5) .. "%") or "-" end)
-    line("Honorable kills", function(t) return n(t.hk) end)
-    line("Killing blows", function(t) return n(t.kb) end)
-    line("Deaths", function(t) return n(t.deaths) end)
-    line("Honor gained", function(t) return n(t.honor) end)
-    out[#out + 1] = header("By map |cff777777(lifetime)|r")
-    local maps = {}
-    for map, b in pairs(P[4].byMap) do maps[#maps + 1] = { map, b } end
-    table.sort(maps, function(a, b) return a[2].matches > b[2].matches end)
-    for _, m in ipairs(maps) do
-      out[#out + 1] = row(m[1], m[2].wins .. " won of " .. m[2].matches .. "  |cff777777(" .. math.floor(m[2].wins * 100 / m[2].matches + 0.5) .. "%)|r")
-    end
-    out[#out + 1] = header("Last matches")
-    local shown = 0
-    for _, m in ipairs(ns.db.pvp) do
-      if m.char == ns.ViewKey() then
-        shown = shown + 1
-        local res = m.won == true and "|cff40ff40Won|r" or m.won == false and "|cffff6060Lost|r" or "|cff777777?|r"
-        local d = row((m.map or "?") .. "  |cff777777" .. date("%m-%d %H:%M", m.t) .. (m.duration and (", " .. ns.FormatDuration(m.duration)) or "") .. "|r", nil)
-        d.cols = { false, (m.kb or "-") .. " KB", (m.hk or "-") .. " HK", res }
-        out[#out + 1] = d
-        if shown >= 15 then break end
-      end
-    end
-  end
-
-  -- PvE and everything else from statistics
-  local today, tkey = Cb.StatDeltas("day")
-  local week = Cb.StatDeltas("week") or {}
-  local month = Cb.StatDeltas("month") or {}
-  local ws = ns.char.wowStats
-  if ns.IsViewingOther() then
-    out[#out + 1] = header("PvE and more")
-    out[#out + 1] = row("|cff888888Daily PvE numbers are only shown for the character you are playing.|r", "")
-    return out
-  end
-  out[#out + 1] = { header = true, left = "PvE and more |cff777777(from WoW statistics)|r", cols = { false, "Today", "Week", "Month" } }
-  if not ws or not today then
-    out[#out + 1] = row("|cff888888Counting starts after your first statistics import (a few seconds after login).|r", "")
-    return out
-  end
-  local any = false
-  for _, g in ipairs(ws.groups) do
-    local rows = {}
-    for _, st in ipairs(g.stats) do
-      local a, b, c = today[st.id], week[st.id], month[st.id]
-      if a or b or c then
-        local d = row("   " .. st.name, nil)
-        local f = function(v) return v and BreakUpLargeNumbers(v) or "|cff5555550|r" end
-        d.cols = { false, f(a), f(b), f(c) }
-        rows[#rows + 1] = d
-      end
-    end
-    if #rows > 0 then
-      any = true
-      local open = combatOpen[g.name]
-      if open == nil then open = true end
-      out[#out + 1] = { header = true, left = (open and minus() or plus()) .. g.name .. " |cff777777(" .. #rows .. ")|r",
-        onToggle = function() combatOpen[g.name] = not open end }
-      if open then for _, d in ipairs(rows) do out[#out + 1] = d end end
-    end
-  end
-  if not any then out[#out + 1] = row("|cff888888Nothing has changed yet since " .. tkey .. ". Kill something!|r", "") end
-  return out
-end
 
 -- Items: search every character's bags and bank, and the wanted list.
 local itemSearch, itemOpen = "", {}
@@ -491,193 +415,6 @@ local guideUI = { search = "", fits = true }
 MW.guideFilter = guideUI
 MW.guideOpen = guideOpen
 
--- Long text cut into lines that fit a row.
-local function wrap(text, width)
-  local out = {}
-  for para in ((text or "") .. "\n"):gmatch("(.-)\n") do
-    local line = ""
-    for word in para:gmatch("%S+") do
-      if line ~= "" and #line + #word + 1 > width then out[#out + 1] = line line = word
-      else line = (line == "" and word) or (line .. " " .. word) end
-    end
-    out[#out + 1] = line
-  end
-  while #out > 0 and out[#out] == "" do out[#out] = nil end
-  return out
-end
-
-local function guideIcon(g)
-  local id = g.items and g.items[1]
-  local icon = id and select(10, ns.GetItemInfo(id))
-  if icon then return icon end
-  local PROF_ICONS = { Mining = "Interface\\Icons\\Trade_Mining", Herbalism = "Interface\\Icons\\Trade_Herbalism",
-    Skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", Fishing = "Interface\\Icons\\Trade_Fishing" }
-  return PROF_ICONS[g.prof] or "Interface\\Icons\\INV_Misc_Map_01"
-end
-
-local function action(text, fn)
-  local d = row("      " .. text, "")
-  d.action, d.onToggle = true, fn
-  return d
-end
-
-local function guideDetails(out, g, running)
-  local G = ns.Guides
-  local width = math.max(math.floor(((list and list.child:GetWidth() or 700) - 60) / 6.4), 40)
-  local function line(text, right) out[#out + 1] = row("      " .. text, right or "") end
-  -- What it is
-  local text = g.text
-  if g.starter then
-    text = "Every known spawn point of " .. g.nodes[1] .. " in " .. g.zone .. " (" .. g.spawns .. "), with a route through all of them. " ..
-      "Start it, follow the line on your map and minimap, and gather what is up. Nodes respawn while you go around, so keep looping."
-  end
-  for _, l in ipairs(wrap(text, width)) do line("|cffd8d8d8" .. l .. "|r") end
-  local needs = {}
-  if g.prof then needs[#needs + 1] = g.prof .. (g.skill and (" " .. g.skill) or "") end
-  if g.levelMin or g.levelMax then needs[#needs + 1] = "level " .. (g.levelMin or 1) .. (g.levelMax and ("-" .. g.levelMax) or "+") end
-  if g.faction then needs[#needs + 1] = g.faction end
-  local lo, hi = G.MapLevels(g.map)
-  local where = g.zone or (g.map and G.MapName(g.map))
-  if where or #needs > 0 then
-    line("|cff999999" .. (where and ("Zone: " .. where .. (lo and (" (level " .. lo .. "-" .. hi .. ")") or "") .. "   ") or "") ..
-      (#needs > 0 and ("Needs: " .. table.concat(needs, ", ")) or "") .. (g.author and ("   By " .. g.author) or "") .. "|r")
-  end
-  local fits, why = G.Fits(g)
-  if not fits then line("|cffff6060Not for this character yet: " .. why .. ".|r") end
-  -- Measured
-  local m = G.Measured(g)
-  if m.mine then
-    line("Your runs: " .. m.mine.runs .. ", " .. ns.FormatDuration(m.mine.time) ..
-      ((m.mine.gathers or 0) > 0 and (", " .. m.mine.gathers .. " gathered") or ""), ns.FormatMoney(m.mineGPH or 0, true) .. "/h")
-  end
-  if m.others then
-    line("Other players: " .. m.others.testers .. " sent results, " .. m.others.runs .. " runs, " .. ns.FormatDuration(m.others.time),
-      ns.FormatMoney(m.othersGPH or 0, true) .. "/h")
-  end
-  if m.authorGPH then line("The author's run: " .. ns.FormatDuration(g.rate.time), ns.FormatMoney(m.authorGPH, true) .. "/h") end
-  if not m.best then line("|cff888888Not measured yet. Start it and farm for a while: your result is saved when you stop.|r") end
-  -- Route
-  local r = G.RouteOf(g.id)
-  if r then
-    local yards = ns.Routes.Yards(r)
-    local st = ns.Routes.Stats(r)
-    line("Route: " .. ns.Routes.Points(r) .. " stops" .. (yards and (", " .. BreakUpLargeNumbers(math.floor(yards)) .. " yards") or "") ..
-      (st and (", " .. st.laps .. " laps" .. (st.avgLap and (", " .. ns.FormatDuration(st.avgLap) .. " a lap") or "")) or ""),
-      st and (ns.FormatMoney(st.gph, true) .. "/h on it") or "")
-  elseif g.route or (g.map and g.nodes) then
-    line("|cff999999Route: made when you start the guide.|r")
-  end
-  -- Items it is about, at today's prices
-  for _, id in ipairs(g.items or {}) do
-    local link = ns.Prices.LinkFor(id)
-    local ir = itemRow(link, 1)
-    ir.left = "      " .. ir.left:gsub("  |cffaaaaaax1|r", "  |cff777777each|r")
-    out[#out + 1] = ir
-  end
-  -- What you can do
-  if running then
-    local d = action("|cff66dd66Stop this guide|r  |cff777777(saves your result)|r", function() G.Stop() end)
-    out[#out + 1] = d
-  else
-    out[#out + 1] = action("Start this guide", function() G.Start(g.id) end)
-  end
-  if g.map and WorldMapFrame then
-    out[#out + 1] = action("Show the zone on the world map", function()
-      if not WorldMapFrame:IsShown() then if ToggleWorldMap then ToggleWorldMap() else WorldMapFrame:Show() end end
-      if WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, g.map) end
-    end)
-  end
-  if m.mine then out[#out + 1] = action("Send my result to the author  |cff777777(copy a line of text)|r", function() ns.GuideEditor.ShareResult(g.id) end) end
-  if not g.starter then out[#out + 1] = action("Share this guide  |cff777777(copy a line of text)|r", function() ns.GuideEditor.Share(g) end) end
-  if g.mine then out[#out + 1] = action("Change this guide", function() ns.GuideEditor.Open(g) end)
-  else out[#out + 1] = action("Make my own copy to change", function() ns.GuideEditor.CopyOf(g) end) end
-  for _, o in ipairs(G.Others(g.id)) do
-    local d = row("      |cff888888Result " .. (o.at and date("%m-%d", o.at) or "") .. ": " .. ns.FormatDuration(o.t) .. ", " .. (o.runs or 1) .. " runs" ..
-      (o.lv and (", level " .. o.lv) or "") .. "  (click to remove it)|r", ns.FormatMoney(G.PerHour({ time = o.t, coin = o.c, items = o.i }) or 0, true) .. "/h")
-    d.onToggle = function() G.ForgetOther(g.id, o.k) end
-    out[#out + 1] = d
-  end
-  if m.mine then out[#out + 1] = action("|cffff8080Forget my results|r", function()
-    StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", "Forget your results for \"" .. g.name .. "\"?", nil, function() G.ClearMine(g.id) end)
-  end) end
-  if not g.starter then out[#out + 1] = action("|cffff8080Delete this guide|r", function()
-    StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", "Delete the guide \"" .. g.name .. "\" and your results for it?", nil, function() G.Delete(g.id, true) end)
-  end) end
-end
-
-local function guideRows(out, list_, runId)
-  local G = ns.Guides
-  local items = {}
-  for _, g in ipairs(list_) do
-    local fits = G.Fits(g)
-    local hay = ((g.name or "") .. " " .. (g.zone or "")):lower()
-    if (not guideUI.fits or fits or g.id == runId) and (guideUI.search == "" or hay:find(guideUI.search, 1, true)) then
-      local m = G.Measured(g)
-      local _, _, price = G.MainItem(g)
-      items[#items + 1] = { g = g, m = m, price = price or 0, fits = fits }
-    end
-  end
-  table.sort(items, function(a, b)
-    if (a.m.best ~= nil) ~= (b.m.best ~= nil) then return a.m.best ~= nil end
-    if a.m.best and b.m.best and a.m.best ~= b.m.best then return a.m.best > b.m.best end
-    if a.price ~= b.price then return a.price > b.price end
-    return a.g.name < b.g.name
-  end)
-  for _, e in ipairs(items) do
-    local g, m = e.g, e.m
-    local open = guideOpen[g.id]
-    local running = g.id == runId
-    local sub = {}
-    if g.prof then sub[#sub + 1] = g.prof .. (g.skill and (" " .. g.skill) or "") end
-    if g.spawns then sub[#sub + 1] = g.spawns .. " spawns" end
-    if not g.starter and not g.mine then sub[#sub + 1] = "shared" end
-    local d = row((open and minus() or plus()) .. (running and "|cff66dd66" or (e.fits and "" or "|cff999999")) .. g.name .. "|r" ..
-      (#sub > 0 and ("  |cff777777" .. table.concat(sub, ", ") .. "|r") or "") .. (running and "  |cff66dd66running|r" or ""), nil, guideIcon(g))
-    local who = m.from == "others" and " |cff6fa8dc*|r" or m.from == "author" and " |cff999999*|r" or ""
-    d.cols = { false, false, e.price > 0 and ns.FormatMoney(e.price, true) or "-", m.best and (ns.FormatMoney(m.best, true) .. who) or "|cff777777-|r" }
-    d.onToggle = function() guideOpen[g.id] = not open end
-    out[#out + 1] = d
-    if open then guideDetails(out, g, running) end
-  end
-  return #items
-end
-
-builders.Guides = function()
-  local out, G = {}, ns.Guides
-  local g, run = G.Running()
-  if g and run.waiting then
-    local d = row("|cffe8b860Ready:|r " .. g.name .. "  |cff777777the farm session starts when you get to " .. (g.zone or "the zone") .. "; click to cancel|r", "")
-    d.notice, d.onToggle = true, function() G.Stop() end
-    out[#out + 1] = d
-  elseif g then
-    local fs = ns.Segments.Farm()
-    local d = row("|cff66dd66Running:|r " .. g.name .. "  |cff777777click to stop and save your result|r",
-      fs and (ns.FormatDuration(fs.time) .. "   " .. ns.FormatMoney(fs.coin + fs.value, true) .. "   " .. ns.FormatMoney(fs.gph, true) .. "/h") or "")
-    d.notice, d.onToggle = true, function() G.Stop() end
-    out[#out + 1] = d
-  else
-    local d = row("Beta: pick a guide, press Start and farm. What you make is saved under the guide when you stop.", "")
-    d.notice = true
-    out[#out + 1] = d
-  end
-  local cols = { false, false, "Item price", "Gold / h" }
-  out[#out + 1] = { header = true, left = "Your guides |cff777777(made by you or shared with you)|r", cols = cols }
-  local own = G.Own()
-  local n = guideRows(out, own, run and run.id)
-  if #own == 0 then
-    out[#out + 1] = row("|cff888888None yet. Make one from a farm session (Farms tab, click a past session), press New guide, or Import one.|r", "")
-  elseif n == 0 then
-    out[#out + 1] = row("|cff888888None match. Turn off \"Fits this character\" or clear the search to see all.|r", "")
-  end
-  out[#out + 1] = { header = true, left = "Starter gathering guides |cff777777(every known spawn of a node in a zone)|r", cols = cols }
-  n = guideRows(out, G.Starters(), run and run.id)
-  if n == 0 then
-    out[#out + 1] = row(guideUI.fits and "|cff888888None fit this character: they are for Mining and Herbalism. Turn off \"Fits this character\" to see them all.|r"
-      or "|cff888888None match the search.|r", "")
-  end
-  out[#out + 1] = row("|cff777777Gold / h is measured, at today's prices: white = your runs, |cff6fa8dcblue*|r|cff777777 = other players' results, grey* = the author's run.|r", "")
-  return out
-end
 
 
 
@@ -1139,11 +876,20 @@ local function build()
   sideTop:SetWidth(SIDEBAR - 1)
 
   tabs = {}
-  for i, name in ipairs(TAB_ORDER) do
+  local ty = 78
+  local i = 0
+  for _, grp in ipairs(TAB_GROUPS) do
+   local gl = W.Text(win, 9, 0.5, 0.5, 0.55)
+   gl:SetPoint("TOPLEFT", 20, -(ty + 6))
+   gl:SetText(grp[1]:upper())
+   ty = ty + 20
+   for _, name in ipairs(grp[2]) do
+    i = i + 1
     local b = CreateFrame("Button", nil, win)
     b.name = name
-    b:SetSize(SIDEBAR - 1, 30)
-    b:SetPoint("TOPLEFT", 1, -80 - (i - 1) * 31)
+    b:SetSize(SIDEBAR - 1, 26)
+    b:SetPoint("TOPLEFT", 1, -ty)
+    ty = ty + 27
     b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
     b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
     b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
@@ -1167,6 +913,7 @@ local function build()
     b:SetScript("OnLeave", function(self) self.hl:Hide() end)
     b:SetScript("OnClick", function() selectTab(name) end)
     tabs[i] = b
+   end
   end
   local version = ns.VERSION
   local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
