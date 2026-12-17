@@ -106,6 +106,26 @@ function Page:Text(text)
   self.c:SetHeight(-self.y + 10)
 end
 
+-- Notes: one paragraph per line, each with a small dot in front.
+function Page:Notes(lines)
+  local width = self.c:GetWidth() - 10
+  for _, t in ipairs(lines) do
+    local dot = W.Flat(self.c, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.9)
+    dot:SetSize(4, 4)
+    dot:SetPoint("TOPLEFT", 5, self.y - 6)
+    local fs = W.Text(self.c, 12, 0.85, 0.85, 0.88)
+    fs:SetPoint("TOPLEFT", 18, self.y)
+    fs:SetWidth(width - 16)
+    fs:SetWordWrap(true)
+    fs:SetJustifyV("TOP")
+    fs:SetSpacing(3)
+    fs:SetText(t)
+    self.y = self.y - fs:GetStringHeight() - 8
+  end
+  self.y = self.y - 4
+  self.c:SetHeight(-self.y + 10)
+end
+
 -- Command reference: the command in gold on the left, what it does on the right.
 function Page:Commands(list)
   for i, item in ipairs(list) do
@@ -414,40 +434,22 @@ local function buildPages(parent)
           "Click an item in the Send to alts panel to send that one item somewhere else, or never send it. /loa mail opens the panel anywhere." })
   pages[#pages + 1] = p
 
+  -- What's New: the notes for every released version (UI/WhatsNew.lua).
+  p = newPage(parent, "news", "What's New", "What changed in each version, newest first.")
+  p:Section("After an update")
+  p:Row({ "Show what's new after each update", W.Toggle(p.c, function() return S().whatsNew ~= false end, function(v) S().whatsNew = v end),
+          "Once after you install a new version, a small window shows what changed." },
+        { "Show that window again", W.Button(p.c, 150, "Show what's new", function() ns.News.Show() end) })
+  for _, e in ipairs(ns.News.Released()) do
+    p:Section("Version " .. e[1])
+    p:Notes(e[2])
+  end
+  pages[#pages + 1] = p
+
   p = newPage(parent, "about", "About", "Ledger of Azeroth, by Juns.")
-  p:Section("Version")
-  p:Text("Version " .. ns.VERSION
-    .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request.")
-  p:Section("New in 1.4.0")
-  p:Text("|cffe8b860Sell list|r: everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell.\n"
-    .. "|cffe8b860Your auctions|r: every auction you post and how it ended, with the time left on the ones that are up. An auction counts as sold as soon as the game tells you, with its gold marked as waiting in the mail. |cffe8b860Insights|r: how many items you posted and sold, how fast, the deposits you lose, and which auction length works best, per item. Both on the Sales tab.\n"
-    .. "|cffe8b860Item history|r on tooltips: looted and sold counts, your average sale and your auctions. |cffe8b860Price trends|r: today's price against the last 30 days, with a hint when it is a good time to sell.\n"
-    .. "|cffe8b860Vendor deals|r: merchant items that sell for more on the auction house glow green, with a line in chat (Prices page).\n"
-    .. "Clear your posting history or the price history on the Data page.")
-  p:Section("New in 1.3.1")
-  p:Text("|cffe8b860Goal notes|r: write a note on a gold goal, such as Dual spec, in the Goals tab or with /loa goal 50 Dual spec. Click the note under a goal to change it.\n"
-    .. "|cffe8b860Gold goals|r: reaching a goal now pops up at the top of the screen with a sound, like the big drop alert, as well as the line in chat. Turn the sound off under Tracking > Alerts.")
-  p:Section("New in 1.3.0")
-  p:Text("|cffe8b860Guides (beta)|r: a new Guides tab. Start a guide and its route, node filter and watched items are set up and a farm session starts; stop it and your result is saved under the guide, so every guide shows measured gold per hour at today's prices.\n"
-    .. "|cffe8b860Starter gathering guides|r for every ore and herb zone with enough known spawn points. Make your own from a farm session (Farms tab), and share guides and results with other players as a line of text.\n"
-    .. "|cffe8b860Watch items|r on the HUD bar, with an optional target: Alt-click an item in the ledger window, or /loa track.\n"
-    .. "|cffe8b860Big drop alert|r and your best drop of the session. |cffe8b860Farm targets|r: set gold or time for a farm session and get an alert when you reach it.\n"
-    .. "|cffe8b860Value per gather|r for every node type (Gathering tab and pin tooltips), and |cffe8b860route stats|r: laps, lap times and gold per hour on each route you follow.")
-  p:Section("New in 1.2.0")
-  p:Text("|cffe8b860Gold goals|r: set a gold target for all characters or one, with an optional deadline. The Goals tab shows progress, your pace and when you will get there.\n"
-    .. "|cffe8b860Flips|r: items bought on the auction house and sold there again are matched, with the profit per flip and the gold tied up in unsold buys.\n"
-    .. "|cffe8b860CSV export|r: copy your ledger, sales, flips, sessions, farms, runs or net worth into a spreadsheet, from Data > Export or /loa export.")
-  p:Section("New in 1.1.0")
-  p:Text("|cffe8b860New look|r: the ledger window now has the same design as this options window, with the tabs in a sidebar.\n"
-    .. "|cffe8b860Farm sessions|r: farms only count while a farm session is running. Start and stop it at the bottom of the ledger window, with /loa farm, a key binding, or Shift-click on the gold-per-hour bar.\n"
-    .. "|cffe8b860Minimap|r: node pins fade out when you are close, so the Find Minerals or Find Herbs dot is easy to see. Set the distance under Map Pins.\n"
-    .. "|cffe8b860Fix|r: trainer costs are no longer filed under Mail.")
-  p:Section("Credits")
-  p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
-    .. "|cffe8b860AltGlance|r by bizzal70 (MIT): the basis for the mailbox material sorting and the profession cooldown list.\n"
-    .. "|cffe8b860Wowhead|r (wowhead.com): source of the known node spawn coordinates.\n"
-    .. "|cffe8b860HereBeDragons|r by Nevcairiel (BSD): map positions and pins.\n"
-    .. "|cffe8b860LibStub|r and |cffe8b860CallbackHandler|r (Ace3 team).")
+  p:Section("Ledger of Azeroth")
+  p:Text("An all-in-one tracker and gold-making companion for WoW Forever. Ledger keeps a ledger of every copper you earn and spend, values your loot at TradeSkillMaster or Auctionator prices, and follows your sessions, farms, sales and auctions, crafting, alts, dungeon runs and WoW statistics. Node pins, farming routes and guides help you decide where to farm; the sell list, price trends and crafting verdicts help you decide what to sell, craft or keep.")
+  p:Text("Version " .. ns.VERSION .. ". Everything in the addon is subject to change based on testing and feedback. English first; other languages will come later, on request. What changed in each version is on the What's New page.")
   p:Section("Commands")
   p:Commands({
     { "/loa", "Open or close the ledger window" },
@@ -470,6 +472,7 @@ local function buildPages(parent)
     { "/loa debug", "Open a copyable debug report for bug reports" },
     { "/loa bankalt add | remove <name>", "Mark a bank alt, also one on another account" },
     { "/loa welcome", "Start the guided tour again" },
+    { "/loa news", "What's New: the changes in each version" },
     { "/loa mail", "Show the Send to alts panel" },
     { "/loa routes", "Open the map with the Nodes & routes panel" },
     { "/loa guides", "Open the Guides tab (beta)" },
@@ -479,6 +482,12 @@ local function buildPages(parent)
     { "/loa target <200g | 45m | off>", "Target for the running farm session" },
     { "/loa help", "List every command in chat" },
   })
+  p:Section("Credits")
+  p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
+    .. "|cffe8b860AltGlance|r by bizzal70 (MIT): the basis for the mailbox material sorting and the profession cooldown list.\n"
+    .. "|cffe8b860Wowhead|r (wowhead.com): source of the known node spawn coordinates.\n"
+    .. "|cffe8b860HereBeDragons|r by Nevcairiel (BSD): map positions and pins.\n"
+    .. "|cffe8b860LibStub|r and |cffe8b860CallbackHandler|r (Ace3 team).")
   pages[#pages + 1] = p
 end
 
@@ -492,6 +501,7 @@ local NAV = {
   { "tracking", "Tracking", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "data", "Data", "Interface\\Icons\\INV_Misc_Note_01" },
   { "mail", "Mail", "Interface\\Icons\\INV_Letter_15" },
+  { "news", "What's New", "Interface\\Icons\\INV_Scroll_03" },
   { "about", "About", "Interface\\Icons\\INV_Misc_Book_09" },
 }
 

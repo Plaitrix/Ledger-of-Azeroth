@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 (in progress)
+
+**What's New**
+- After an update, a small window shows what changed in the new version, once. It waits until you are out of combat, and a new install gets the welcome tour instead.
+- The notes for every version moved to a new What's New page in the options (`/loa news`), where you can also turn the window off or show it again.
+- The About page now holds the description of the addon, the commands and the credits.
+
+**Fixes**
+- WoW statistics on the Stats tab show their parent category (such as Character: Wealth), so two categories with the same name, like World, can be told apart.
+
 ## 1.4.0
 
 **Selling smarter**

@@ -43,7 +43,7 @@ local STEPS = {
   { "Options: Tracking", "What counts as a farm, and how crafting is judged: against your best farm, your own gold per hour target, or nothing.", options("tracking") },
   { "Options: Mail", "Pick which character gets each kind of material: ore to one, cloth to another, recipes to whoever has the profession.\n\nAt a mailbox the \"Send to alts\" panel shows what goes where. Click an item there to give it its own target or to never send it. Sending gold and sending automatically are here too, both off until you turn them on.", options("mail") },
   { "Options: Data", "Pick the character to look at, mark your bank alts, clear parts of your data, and open the debug report for bug reports.", options("data") },
-  { "That's it", "Key bindings: Game Menu > Options > Keybindings > AddOns > Ledger of Azeroth.\n\nType /loa help for every command, and /loa welcome to see this tour again. Good farming!", ledger("Session") },
+  { "That's it", "Key bindings: Game Menu > Options > Keybindings > AddOns > Ledger of Azeroth.\n\nType /loa help for every command, /loa news for what changed in each version, and /loa welcome to see this tour again. Good farming!", ledger("Session") },
 }
 
 local function show()

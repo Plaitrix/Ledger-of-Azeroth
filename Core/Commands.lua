@@ -69,6 +69,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.RoutePanel.Open()
   elseif cmd == "welcome" then
     ns.ShowWelcome()
+  elseif cmd == "news" or cmd == "whatsnew" or cmd == "changelog" then
+    ns.Options.Open("news")
   elseif cmd == "debug" then
     ns.Debug.Show()
   elseif cmd == "char" then
@@ -173,6 +175,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa char <name> | me  - show another character's data, or yours again")
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa welcome  - start the guided tour again")
+    print("  /loa news  - what's new: the changes in each version")
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")

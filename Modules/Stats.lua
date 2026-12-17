@@ -21,15 +21,23 @@ function St.Import()
   if not St.Available() or not ns.char then return false end
   local ok, cats = pcall(GetStatisticsCategoryList)
   if not ok or type(cats) ~= "table" then return false end
-  local names = {}
+  local names, inList = {}, {}
+  for _, id in ipairs(cats) do inList[id] = true end
+  -- A subcategory gets its parent's name ("Character: Wealth"), so two
+  -- categories with the same name (World) can be told apart. Top-level
+  -- categories have parent -1. A root container (not in the list, no parent
+  -- of its own, or named Statistics) stays out of the label.
+  local root = type(STATISTICS) == "string" and STATISTICS or "Statistics"
   local function catName(id)
     if names[id] ~= nil then return names[id] end
     local okI, title, parent = pcall(GetCategoryInfo, id)
     title = okI and title or tostring(id)
-    if okI and parent and parent > 0 and parent ~= id then
+    if okI and type(parent) == "number" and parent > 0 and parent ~= id then
       local okP, ptitle, pparent = pcall(GetCategoryInfo, parent)
-      -- Skip the root "Statistics" category in the label.
-      if okP and ptitle and pparent and pparent > 0 then title = ptitle .. ": " .. title end
+      local real = inList[parent] or (type(pparent) == "number" and pparent > 0)
+      if okP and real and type(ptitle) == "string" and ptitle ~= "" and ptitle ~= root then
+        title = ptitle .. ": " .. title
+      end
     end
     names[id] = title
     return title

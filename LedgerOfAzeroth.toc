@@ -53,6 +53,7 @@ UI\HUD.lua
 UI\MainWindow.lua
 UI\GuideEditor.lua
 UI\Pins.lua
+UI\WhatsNew.lua
 UI\Options.lua
 UI\MinimapButton.lua
 UI\Summary.lua
