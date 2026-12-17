@@ -791,7 +791,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS", "REPUTATION", "CHARACTERS", "QUESTS", "WISHLIST" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS", "REPUTATION", "CHARACTERS", "QUESTS", "WISHLIST", "BIS" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end

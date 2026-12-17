@@ -23,7 +23,7 @@ local function icon(id) return select(10, ns.GetItemInfo(id)) or 134400 end
 
 local Wv = {}
 MW.views["Wish list"] = Wv
-local ui = MW.wishUI or { pick = false, tag = "upgrade", showGot = false }
+local ui = MW.wishUI or { pick = false, tag = "upgrade", showGot = false, mode = "wish", list = false }
 MW.wishUI = ui
 
 local function button(parent, width, text, onClick)
@@ -34,6 +34,9 @@ end
 
 function Wv:Build(f)
   self.f = f
+  self.mode = C.Switch(f, { { "wish", "My wish list" }, { "suggest", "Suggested gear" }, { "lists", "Player BIS lists" } },
+    function() return ui.mode end, function(v) ui.mode = v MW.Refresh() end)
+  self:BuildSuggest(f)
   self.strip = C.Strip(f, 4)
   -- Add bar.
   local a = C.Card(f)
@@ -142,6 +145,19 @@ function Wv:Detail(w, y, it)
 end
 
 function Wv:Render(w)
+  self.mode.Refresh()
+  place(self.mode, self.f, 0, 0)
+  self.mode:Show()
+  local top = 24 + GAP
+  if ui.mode ~= "wish" then
+    for _, k in ipairs({ "strip", "add", "detail", "list", "gotList" }) do self[k]:Hide() end
+    return top + self:RenderSuggest(w, top)
+  end
+  self:HideSuggest()
+  return top + self:RenderWish(w, top)
+end
+
+function Wv:RenderWish(w, top)
   local Wi, f = ns.WishList, self.f
   local list = Wi.List(ns.ViewKey())
   local open, got, cost, priced, unpriced = {}, {}, 0, 0, 0
@@ -160,8 +176,9 @@ function Wv:Render(w)
     { "In farm time", hours(fh), best and ("at " .. best.zone) or "farm a while to see this" },
     { "Got", tostring(#got), "ticked off when it reaches your bags" },
   })
-  place(self.strip, f, 0, 0)
-  local y = C.STRIP_H + GAP
+  place(self.strip, f, 0, top)
+  self.strip:Show()
+  local y = top + C.STRIP_H + GAP
 
   -- Add bar (only for the character you play).
   local a = self.add
@@ -224,5 +241,206 @@ function Wv:Render(w)
   else
     self.gotList:Hide()
   end
-  return y - GAP + 6
+  return y - GAP + 6 - top
+end
+
+---------------------------------------------------------------------------
+-- Suggested gear and player BIS lists
+---------------------------------------------------------------------------
+local KIND = {
+  crafted = { "anvil", "|cff6fa8ffcrafted|r" }, boe = { "coins", "|cffffd100BoE|r" }, vendor = { "cart", "vendor" },
+  pvp = { "swords", "|cffd05050PvP|r" }, raid = { "skull", "|cffa335eeraid|r" }, drop = { "loot", "drop" },
+}
+
+function Wv:BuildSuggest(f)
+  local h = C.Card(f)
+  self.sHead = h
+  h.cap = C.Label(h)
+  h.cap:SetPoint("TOPLEFT", h, "TOPLEFT", 14, -12)
+  h.specCap = C.Label(h)
+  h.phaseCap = C.Label(h)
+  h.specs = C.Pool(function() return W.Button(h, 120, "", function() end) end)
+  h.phase = C.Switch(h, { { "pre", "Pre-Raid" }, { "raid", "Raid" }, { "pvp", "PvP" } },
+    function() return ns.Bis.Phase() end, function(v) ns.Bis.SetPhase(v) MW.Refresh() end)
+  h.text = C.Para(h, 11, C.SUB)
+  h.wishAll = button(h, 170, "Add all to my wish list", function()
+    local n = ns.Bis.WishAll() ns.Print(n .. " items added to the wish list as best in slot.") MW.Refresh()
+  end)
+  h.save = button(h, 150, "Save as my BIS list", function()
+    local l = ns.Bis.SaveList() if l then ns.Print("Saved \"" .. l.name .. "\" under Player BIS lists.") ui.mode = "lists" ui.list = l.id MW.Refresh() end
+  end)
+  h.links = button(h, 150, "Read a BIS guide", function()
+    local links, q = ns.Bis.Links()
+    local t = {}
+    for _, l in ipairs(links) do t[#t + 1] = l[1] .. ": " .. l[2] end
+    ns.Debug.ShowText("BIS guides on the web", "Copy a link (Ctrl+C) and open it in your browser. Search for: " .. q, table.concat(t, "\n"))
+  end)
+  h.import = button(h, 120, "Import a list", function()
+    ns.Debug.ShowText("Import a BIS list", "Paste the text here (Ctrl+V), then press Import.", "",
+      { "Import", function(text)
+        local ok, msg = ns.Bis.Import(text)
+        if ok then ui.mode = "lists" MW.Refresh() end
+        return ok, msg
+      end, "BIS lists are one line of text that starts with LOAB1." })
+  end)
+  self.sList = C.List(f)
+  self.lists = C.List(f)
+  self.listItems = C.List(f)
+  local lc = C.Card(f)
+  self.listCard = lc
+  lc.cap = C.Label(lc)
+  lc.cap:SetPoint("TOPLEFT", lc, "TOPLEFT", 14, -12)
+  lc.title = W.Text(lc, 15, 1, 1, 1)
+  lc.title:SetPoint("TOPLEFT", lc, "TOPLEFT", 14, -28)
+  lc.close = button(lc, 70, "Close", function() ui.list = false MW.Refresh() end)
+  lc.close:SetPoint("TOPRIGHT", lc, "TOPRIGHT", -14, -14)
+  lc.del = button(lc, 80, "Delete", function() if ui.list then ns.Bis.Delete(ui.list) ui.list = false MW.Refresh() end end)
+  lc.del:SetPoint("TOPRIGHT", lc.close, "TOPLEFT", -8, 0)
+  lc.share = button(lc, 80, "Share", function()
+    local l = ui.list and ns.Bis.Lists()[ui.list]
+    if l then ns.Debug.ShowText("Share \"" .. l.name .. "\"", "Press Ctrl+C to copy, then send it to other players. They paste it under Import a list.", ns.Bis.Export(l)) end
+  end)
+  lc.share:SetPoint("TOPRIGHT", lc.del, "TOPLEFT", -8, 0)
+  lc.wish = button(lc, 170, "Add all to my wish list", function()
+    if ui.list then local n = ns.Bis.WishList(ui.list) ns.Print(n .. " items added to the wish list as best in slot.") MW.Refresh() end
+  end)
+  lc.wish:SetPoint("TOPRIGHT", lc.share, "TOPLEFT", -8, 0)
+end
+
+function Wv:HideSuggest()
+  for _, k in ipairs({ "sHead", "sList", "lists", "listItems", "listCard" }) do self[k]:Hide() end
+end
+
+local function slotLabel(key)
+  for _, sl in ipairs(ns.Bis.SLOTS) do if sl[1] == key then return sl[3] end end
+  return key
+end
+
+local function header(self, w, y)
+  local B, h = ns.Bis, self.sHead
+  place(h, self.f, 0, y)
+  h:SetWidth(w)
+  local c = ns.ViewChar()
+  local cname = c and c.class and ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class]) or c.class) or "?"
+  h.cap:SetText(C.Caption("Your spec", { ns.CharLabel(ns.ViewKey()), cname .. ", level " .. (c and c.level or "?") }))
+  local specs = B.Specs()
+  local cur = B.SpecIndex()
+  local x = 14
+  for i, sp in ipairs(specs) do
+    local b = h.specs(i)
+    b:SetText((i == cur) and ("|cffffd100" .. sp[1] .. "|r") or sp[1])
+    b:SetWidth(math.max(90, (#sp[1]) * 7 + 24))
+    b:SetHeight(24)
+    b:SetScript("OnClick", function() B.SetSpec(i) MW.Refresh() end)
+    place(b, h, x, 32)
+    b:Show()
+    x = x + b:GetWidth() + 6
+  end
+  h.specs.HideFrom(#specs + 1)
+  h.phase.Refresh()
+  place(h.phase, h, 14, 64)
+  local yy = 64 + 34
+  local bx = 14
+  for _, b in ipairs({ h.wishAll, h.save, h.links, h.import }) do
+    place(b, h, bx, yy)
+    bx = bx + b:GetWidth() + 8
+    if bx > w - 100 then bx, yy = 14, yy + 30 end
+  end
+  if bx ~= 14 then yy = yy + 30 end
+  h.text:SetText("Suggestions are picked by Ledger's own stat weights from the gear it has seen: your loot and runs, vendors you visited, recipes your characters know and items with an auction price. "
+    .. "They grow as you play. Crafted soulbound items only show when this character can make them. BIS lists from guide sites are not copied into Ledger; Read a BIS guide gives you the links.")
+  place(h.text, h, 14, yy + 4)
+  local th = h.text.Fit(w - 28)
+  if #specs == 0 then h.text:SetText("Log in on this character once so Ledger knows its class.") end
+  h:SetHeight(yy + th + 16)
+  h:Show()
+  return yy + th + 16
+end
+
+function Wv:RenderSuggest(w, top)
+  local B, f = ns.Bis, self.f
+  local y = top
+  y = y + header(self, w, y) + GAP
+  if ui.mode == "suggest" then
+    self.lists:Hide() self.listItems:Hide() self.listCard:Hide()
+    local best = B.Suggest()
+    local rows = {}
+    local spec = B.Spec()
+    for _, sl in ipairs(B.SLOTS) do
+      local e = best[sl[1]]
+      if e then
+        local k = KIND[e.kind] or KIND.drop
+        local sub = { sl[3], k[2], e.source }
+        local val
+        if e.equipped then val = "|cff40ff40wearing it|r"
+        elseif e.gain then val = (e.gain > 0 and "|cff40ff40+" or "|cffff8040") .. math.floor(e.gain * 100 + 0.5) .. "%|r"
+        else val = "-" end
+        local wished = ns.WishList.Get(e.id)
+        rows[#rows + 1] = { gameIcon = icon(e.id), name = ns.Inventory.Name(e.id) .. (wished and "  |cffffd100(wished)|r" or ""),
+          sub = table.concat(sub, C.SEP), vals = { e.price and coins(e.price) or "", val }, link = ns.Prices.LinkFor(e.id),
+          tip = hint("Click to put it on your wish list as best in slot."),
+          onClick = function() if not ns.WishList.Get(e.id) then ns.WishList.Add(e.id, "bis") end ui.mode = "wish" ui.pick = e.id MW.Refresh() end }
+      end
+    end
+    place(self.sList, f, 0, y)
+    y = y + self.sList:Set(w, { caption = { "Suggested gear", { (spec and spec[1] or "?") .. ", " .. B.PHASE_NAME[B.Phase()] } },
+      note = ns.IsViewingOther() and nil or "upgrade over what you wear",
+      cols = { { "Price", 90 }, { "Upgrade", 80 } }, rows = rows,
+      empty = "Nothing to suggest yet. Ledger needs to have seen some gear first: loot, vendors, recipes or items with an auction price." }) + GAP
+    self.sList:Show()
+    return y - GAP + 6 - top
+  end
+  -- Player lists.
+  self.sList:Hide()
+  local lists = B.Lists()
+  local sel = ui.list and lists[ui.list]
+  if ui.list and not sel then ui.list = false end
+  if sel then
+    local lc = self.listCard
+    place(lc, f, 0, y)
+    lc:SetWidth(w)
+    lc.cap:SetText(C.Caption("BIS list", { sel.mine and "yours" or "shared", (sel.spec or "?") .. " " .. (sel.class and sel.class:sub(1, 1) .. sel.class:sub(2):lower() or ""), B.PHASE_NAME[sel.phase] or "" }))
+    lc.title:SetText(sel.name)
+    lc.title:SetWidth(w - 28 - 430)
+    lc.share:SetShown(sel.mine and true or false)
+    local rows = {}
+    for _, sl in ipairs(B.SLOTS) do
+      local id = sel.items[sl[1]]
+      if id then
+        local kind, src = B.Source(id)
+        local k = KIND[kind or "drop"] or KIND.drop
+        rows[#rows + 1] = { gameIcon = icon(id), name = ns.Inventory.Name(id), sub = sl[3] .. C.SEP .. k[2] .. (src and (C.SEP .. src) or ""),
+          vals = { ns.WishList.Get(id) and "|cffffd100wished|r" or "" }, link = ns.Prices.LinkFor(id),
+          tip = hint(sel.mine and "Click to wish for it. Right-click to take it off this list." or "Click to wish for it."),
+          onClick = function(btn)
+            if btn == "RightButton" and sel.mine then B.RemoveItem(sel.id, sl[1])
+            elseif not ns.WishList.Get(id) then ns.WishList.Add(id, "bis") end
+            MW.Refresh()
+          end }
+      end
+    end
+    place(self.listItems, lc, 8, 56)
+    local lh = self.listItems:Set(w - 16, { caption = "Items", cols = { { "", 70 } }, rows = rows })
+    self.listItems:Show()
+    lc:SetHeight(56 + lh + 8)
+    lc:Show()
+    y = y + 56 + lh + 8 + GAP
+  else
+    self.listCard:Hide() self.listItems:Hide()
+  end
+  local rows = {}
+  local myClass = B.Class()
+  for id, l in pairs(lists) do
+    local n = 0 for _ in pairs(l.items) do n = n + 1 end
+    rows[#rows + 1] = { icon = "star", iconColor = (l.class == myClass) and C.GOLD or nil, name = l.name,
+      sub = (l.spec or "?") .. " " .. (l.class and (l.class:sub(1, 1) .. l.class:sub(2):lower()) or "") .. C.SEP .. (B.PHASE_NAME[l.phase] or "") .. C.SEP .. (l.mine and "yours" or "shared with you"),
+      vals = { n .. " items" }, onClick = function() ui.list = (ui.list ~= id) and id or false MW.Refresh() end,
+      sortClass = l.class == myClass and 0 or 1 }
+  end
+  table.sort(rows, function(a, b) if a.sortClass ~= b.sortClass then return a.sortClass < b.sortClass end return a.name:lower() < b.name:lower() end)
+  place(self.lists, f, 0, y)
+  y = y + self.lists:Set(w, { caption = { "Player BIS lists", { "your class first" } }, cols = { { "", 80 } }, rows = rows,
+    empty = "No lists yet. Save the suggestions as your own list, or import one another player shared with you." }) + GAP
+  self.lists:Show()
+  return y - GAP + 6 - top
 end

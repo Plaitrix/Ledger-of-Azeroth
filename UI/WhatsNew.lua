@@ -19,6 +19,7 @@ News.LIST = {
     { "person", "Characters", "Every character at a glance: level, gold, zone, rested XP, play time this week and where it went, /played, lockouts and professions. Keep items stocked on a character and your alts top them up by mail." },
     { "up", "Leveling", "XP per hour and time to level, a journal of every level with how long it took, quest gold and reward value, and a coin on the quest reward that is worth the most." },
     { "star", "Wish list", "Ctrl+Alt-click any item (or /loa wish) to want it. See its auction price, the farm time it is worth, which alt has one and where it comes from, learned from your runs, loot and vendors. Turn a price into a gold goal with Save for it." },
+    { "chart", "Suggested gear", "Pick your spec and Pre-Raid, Raid or PvP, and the Wish list tab suggests the best item per slot from the gear Ledger has seen, scored with its own stat weights, with the upgrade over what you wear. Save it as a BIS list and share it with other players as a line of text." },
     { "door", "Best dungeon for your level", "The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or gold per hour at the top level." },
     { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news)." },
   }, {

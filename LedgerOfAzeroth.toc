@@ -50,6 +50,7 @@ Modules\Reputation.lua
 Modules\Characters.lua
 Modules\Leveling.lua
 Modules\WishList.lua
+Modules\Bis.lua
 Modules\GuideSteps.lua
 UI\Skin.lua
 UI\Widgets.lua

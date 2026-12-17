@@ -41,6 +41,8 @@
 - Items that can be bought show their auction price and trend, and the farm time that price is worth at your best farm. Save for it turns the price into a gold goal.
 - Where it comes from is learned as you play: boss drops in your runs, your own loot, and vendors that sell it. A wished item that drops pops up, and an item that reaches your bags is ticked off.
 - Item tooltips say who wants an item.
+- **Suggested gear:** pick your spec and a phase (Pre-Raid, Raid or PvP). Ledger suggests the best item per slot from the gear it has seen (your loot and runs, vendors you visited, recipes your characters know, items with an auction price), scored with its own stat weights, with the upgrade over what you wear. Each item says whether it is crafted, BoE, PvP, a raid drop, a vendor item or a drop. Crafted soulbound items only show when that character can make them. Two-handers are weighed against a main hand plus off hand.
+- **Player BIS lists:** save the suggestions as your own list, share it as a line of text (LOAB1), import lists other players share, and add a whole list to your wish list. Read a BIS guide gives links to Wowhead and Icy Veins; their lists are not copied into Ledger.
 
 **Runs**
 - Runs keep the level they were run at. The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or by gold per hour at the top level.
