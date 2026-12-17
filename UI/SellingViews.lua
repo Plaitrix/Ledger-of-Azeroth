@@ -176,7 +176,7 @@ function It:Render(w)
       local list = {}
       for _, h in ipairs(who) do list[#list + 1] = { key = h.key, n = h.n } end
       rows[#rows + 1] = { gameIcon = itemIcon(wt.id) or 134400, name = Inv.Name(wt.id) .. "  |cff9a9aa0x" .. wt.qty .. "|r",
-        sub = "for " .. ns.CharLabel(wt.key) .. C.SEP .. (#list > 0 and ("has it: " .. holders(list)) or "|cffff8040nobody has it|r"),
+        sub = "for " .. ns.CharLabel(wt.key) .. (wt.keep and (C.SEP .. "|cff6fa8ffkeep stocked|r") or "") .. C.SEP .. (#list > 0 and ("has it: " .. holders(list)) or "|cffff8040nobody has it|r"),
         vals = { wt.missing > 0 and tostring(wt.missing) or "|cff40ff40on its way|r" }, link = ns.Prices.LinkFor(wt.id),
         tip = hint("Right-click to take it off the wanted list."),
         onClick = function(button) if button == "RightButton" then Inv.Want(wt.id, 0, wt.key) MW.Refresh() end end }

@@ -222,6 +222,7 @@ function Rn:Build(f)
   self.f = f
   self.strip = C.Strip(f, 4)
   self.inst = C.List(f)
+  self.best = C.List(f)
   self.hist = C.List(f)
   local d = C.Card(f)
   self.detail = d
@@ -315,12 +316,30 @@ function Rn:Render(w)
 
   local irows = {}
   for _, a in ipairs(sum) do
-    irows[#irows + 1] = { icon = (a.type == "pvp") and "swords" or "door", name = a.name, sub = a.type or "",
+    irows[#irows + 1] = { icon = (a.type == "Battleground" or a.type == "Arena") and "swords" or "door", name = a.name, sub = a.type or "",
       vals = { tostring(a.runs), ns.FormatDuration(a.time / a.runs), ns.FormatCoins(a.value / a.runs, true), perHour(a.gph) } }
   end
   place(self.inst, f, 0, y)
   y = y + self.inst:Set(w, { caption = "By instance", cols = { { "Runs", 44 }, { "Avg time", 70 }, { "Avg value", 90 }, { "Gold / h", 90 } },
     rows = irows, empty = "No runs recorded yet. Runs shorter than a minute are not saved." }) + GAP
+
+  -- Best instances for the level of the character you look at.
+  local vc = ns.ViewChar()
+  local level = (not ns.IsViewingOther() and UnitLevel("player")) or (vc and vc.level) or 0
+  local maxed = GetMaxPlayerLevel and level >= GetMaxPlayerLevel()
+  local brows = {}
+  for i, a in ipairs(ns.Segments.BestForLevel(level, maxed)) do
+    if i > 6 then break end
+    brows[#brows + 1] = { icon = a.type == "Raid" and "skull" or "door", iconColor = i == 1 and C.GOLD or nil, name = a.name,
+      sub = "run at level " .. (a.minLevel == a.maxLevel and a.minLevel or (a.minLevel .. "-" .. a.maxLevel)) .. C.SEP .. a.runs .. (a.runs == 1 and " run" or " runs")
+        .. C.SEP .. ns.FormatDuration(a.time / a.runs):gsub(" %d+s$", "") .. " a run",
+      vals = { a.xph > 0 and BreakUpLargeNumbers(math.floor(a.xph)) or "-", perHour(a.gph) } }
+  end
+  place(self.best, f, 0, y)
+  y = y + self.best:Set(w, { caption = { "Best for level " .. level, { maxed and "by gold per hour" or "by XP per hour", "runs by any of your characters within 3 levels" } },
+    cols = { { "XP / h", 70 }, { "Gold / h", 90 } }, rows = brows,
+    empty = "No dungeon runs near this level yet. Runs keep the level they were done at from 1.5.0 on, so this fills up as you play." }) + GAP
+  self.best:Show()
 
   local sel
   for _, e in ipairs(runs) do if runKey(e.r, e.i) == picked.key then sel = e.r end end

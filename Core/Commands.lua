@@ -156,12 +156,20 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "farmmin" and tonumber(arg) then
     s.minFarmMinutes = tonumber(arg)
     ns.Print("Farms need at least", arg, "minutes to rank.")
-  elseif ns.MainWindow and (cmd == "loot" or cmd == "profit" or cmd == "sales" or cmd == "farms" or cmd == "runs" or cmd == "gathering" or cmd == "crafting" or cmd == "stats" or cmd == "combat" or cmd == "wealth" or cmd == "goals" or cmd == "flips" or cmd == "items" or cmd == "session") then
+  elseif ns.MainWindow and (cmd == "loot" or cmd == "profit" or cmd == "sales" or cmd == "farms" or cmd == "runs" or cmd == "gathering" or cmd == "crafting" or cmd == "stats" or cmd == "combat" or cmd == "wealth" or cmd == "goals" or cmd == "flips" or cmd == "items" or cmd == "session"
+      or cmd == "reputation" or cmd == "characters" or cmd == "leveling") then
     ns.MainWindow.Show(cmd:sub(1, 1):upper() .. cmd:sub(2))
+  elseif (cmd == "wish" or cmd == "wishlist") and arg ~= "" and ns.WishList then
+    ns.WishList.AddText(arg)
+  elseif ns.MainWindow and (cmd == "rep" or cmd == "alts" or cmd == "chars" or cmd == "wish" or cmd == "wishlist" or cmd == "xp") then
+    local map = { rep = "Reputation", alts = "Characters", chars = "Characters", wish = "Wish list", wishlist = "Wish list", xp = "Leveling" }
+    ns.MainWindow.Show(map[cmd])
   else
     ns.Print("Commands:")
     print("  /loa  - open or close the window")
     print("  /loa loot | profit | stats | sales | farms | runs | gathering | crafting | combat | wealth  - open a tab")
+    print("  /loa rep | alts | leveling | wish  - reputation, your characters, leveling, gear wish list")
+    print("  /loa wish <item>  - put an item on your wish list (or Ctrl+Alt-click it)")
     print("  /loa stats import  - re-read your character statistics from WoW")
     print("  /loa options  - open the options panel")
     print("  /loa minimap  - show or hide the minimap button")

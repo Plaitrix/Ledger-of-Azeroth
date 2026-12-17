@@ -4,8 +4,8 @@ local UI = ns.UI
 local MW = {}
 ns.MainWindow = MW
 
-local WIDTH, HEIGHT = 960, 620
-local MIN_W, MIN_H = 860, 590
+local WIDTH, HEIGHT = 960, 660
+local MIN_W, MIN_H = 860, 640
 -- Same layout as the options window: a sidebar on the left, a big title
 -- with a subtitle, then the content.
 local SIDEBAR = 180
@@ -16,10 +16,10 @@ local win, list, tabs, cards
 local activeTab = "Session"
 -- Tabs in the sidebar, grouped by topic and A-Z inside each group.
 local TAB_GROUPS = {
-  { "Money", { "Goals", "Profit", "Stats", "Wealth" } },
+  { "Money", { "Characters", "Goals", "Profit", "Stats", "Wealth" } },
   { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Session" } },
   { "Selling", { "Crafting", "Flips", "Items", "Sales" } },
-  { "Adventure", { "Combat", "Runs" } },
+  { "Adventure", { "Combat", "Leveling", "Reputation", "Runs", "Wish list" } },
 }
 local TAB_ORDER = {}
 for _, g in ipairs(TAB_GROUPS) do for _, t in ipairs(g[2]) do TAB_ORDER[#TAB_ORDER + 1] = t end end
@@ -43,6 +43,10 @@ local NAV = {
   Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
   Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
   Combat = { "Interface\\Icons\\INV_Sword_27", "PvP matches and PvE numbers." },
+  Reputation = { "Interface\\Icons\\INV_Misc_Note_02", "Every faction, what you gained, rep per hour and time to the next standing." },
+  Characters = { "Interface\\Icons\\INV_Misc_GroupNeedMore", "All your characters: level, gold, time played, professions and lockouts." },
+  Leveling = { "Interface\\Icons\\Spell_Holy_SurgeOfLight", "XP per hour, time per level, and what quests pay." },
+  ["Wish list"] = { "Interface\\Icons\\INV_Chest_Chain_15", "Gear you want, what it costs on the auction house and where it drops." },
 }
 
 ---------------------------------------------------------------------------
@@ -298,14 +302,14 @@ local function build()
    local gl = W.Text(win, 9, 0.5, 0.5, 0.55)
    gl:SetPoint("TOPLEFT", 20, -(ty + 6))
    gl:SetText(grp[1]:upper())
-   ty = ty + 20
+   ty = ty + 18
    for _, name in ipairs(grp[2]) do
     i = i + 1
     local b = CreateFrame("Button", nil, win)
     b.name = name
-    b:SetSize(SIDEBAR - 1, 26)
+    b:SetSize(SIDEBAR - 1, 23)
     b:SetPoint("TOPLEFT", 1, -ty)
-    ty = ty + 27
+    ty = ty + 24
     b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
     b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
     b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
@@ -787,7 +791,7 @@ end
 -- Keep the window live without rebuilding on every event.
 local dirty = false
 local function markDirty() dirty = true end
-for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS" }) do ns:Listen(msg, markDirty) end
+for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS", "REPUTATION", "CHARACTERS", "QUESTS", "WISHLIST" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
   C_Timer.NewTicker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end

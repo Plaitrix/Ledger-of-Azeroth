@@ -110,13 +110,15 @@ local function wanted()
   return s.wanted
 end
 
-function Inv.Want(id, qty, charKey)
+-- keep = true: a keep-stocked rule. It stays after it is filled, so the
+-- alts top it up again whenever it runs low.
+function Inv.Want(id, qty, charKey, keep)
   charKey = charKey or ns.charKey
   local w = wanted()
   w[charKey] = w[charKey] or {}
   if not qty or qty <= 0 then w[charKey][id] = nil else
     local a, b = Inv.Count(charKey, id)
-    w[charKey][id] = { qty = qty, sent = 0, have = a + b }
+    w[charKey][id] = { qty = qty, sent = 0, have = a + b, keep = keep and true or nil }
   end
   ns:Fire("INVENTORY")
   ns:Fire("MAILER_UPDATE")
@@ -137,7 +139,7 @@ function Inv.Wants()
   local out = {}
   for key, list in pairs(wanted()) do
     if ns.db.chars[key] then
-      for id, e in pairs(list) do out[#out + 1] = { key = key, id = id, qty = e.qty, missing = Inv.Missing(key, id) } end
+      for id, e in pairs(list) do out[#out + 1] = { key = key, id = id, qty = e.qty, keep = e.keep, missing = Inv.Missing(key, id) } end
     end
   end
   table.sort(out, function(a, b) if a.key ~= b.key then return a.key < b.key end return a.id < b.id end)
@@ -161,7 +163,9 @@ local function settleWants()
     local have = a + b
     if have > (e.have or 0) then e.sent = math.max(0, (e.sent or 0) - (have - (e.have or 0))) end
     e.have = have
-    if have >= e.qty then
+    if e.keep then
+      if have >= e.qty then e.sent = 0 end
+    elseif have >= e.qty then
       w[id] = nil
       ns.Print("You now have " .. have .. " " .. Inv.Name(id) .. " (wanted " .. e.qty .. "). Removed from the wanted list.")
     end

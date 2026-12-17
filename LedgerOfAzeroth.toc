@@ -46,6 +46,10 @@ Modules\Trends.lua
 Modules\History.lua
 Modules\SellList.lua
 Modules\VendorDeals.lua
+Modules\Reputation.lua
+Modules\Characters.lua
+Modules\Leveling.lua
+Modules\WishList.lua
 UI\Skin.lua
 UI\Widgets.lua
 UI\Cards.lua
@@ -61,6 +65,8 @@ UI\FarmViews.lua
 UI\GuidesView.lua
 UI\CombatView.lua
 UI\SellingViews.lua
+UI\AdventureViews.lua
+UI\WishView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\WhatsNew.lua

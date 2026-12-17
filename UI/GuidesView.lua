@@ -275,7 +275,11 @@ local function fillPage(p, w, e, runId)
   local by = g.author or (g.starter and "Ledger" or (g.mine and "you" or nil))
   local where = {}
   where[#where + 1] = g.instance or g.zone
-  if g.rep then where[#where + 1] = g.rep .. (g.standing and (" to " .. g.standing) or "") end
+  if g.rep then
+    local now = ns.Reputation and ns.Reputation.Find(g.rep)
+    where[#where + 1] = g.rep .. (g.standing and (" to " .. g.standing) or "")
+      .. (now and (" (you are " .. C.Hex(ns.Reputation.Color(now.reaction)) .. ns.Reputation.Name(now.reaction) .. "|r)") or "")
+  end
   if by then where[#where + 1] = "by " .. by end
   h.sub:SetText(table.concat(where, SEP))
   h.sub:SetWidth(w - 74 - 130)

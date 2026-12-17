@@ -333,6 +333,13 @@ local function buildPages(parent)
           "Big drops, gold goals, watched items reaching their target, and farm session targets." },
         { "Chat line for each lap", W.Toggle(p.c, function() return S().lapAlert ~= false end, function(v) S().lapAlert = v end),
           "When you finish a lap of a route during a farm session, the lap time is printed in chat." })
+  p:Section("Characters and leveling")
+  p:Row({ "Read /played at login", W.Toggle(p.c, function() return S().playedAtLogin end, function(v) S().playedAtLogin = v end),
+          "Keeps the total played time on the Characters tab up to date. The game prints the /played lines in chat when it is read, so this is off by default; the Read /played button on the Characters tab does the same once." },
+        { "Mark the best quest reward", W.Toggle(p.c, function() return S().questBest ~= false end, function(v) S().questBest = v end),
+          "When a quest lets you pick a reward, a coin marks the one worth the most (auction price, else vendor price) and a line in chat says what it is worth." })
+  p:Row({ "Reputation alerts", W.Toggle(p.c, function() return S().repAlert ~= false end, function(v) S().repAlert = v end),
+          "A popup when a faction reaches a new standing, and when you reach a reputation goal." })
   p:Section("Guides (beta)")
   p:Text("Starting a guide shows its route and only its nodes, watches its items on the HUD bar and starts a farm session; stopping it puts everything back and saves your result under the guide. "
     .. "A result you send to an author holds your time, gold, items looted and level, plus a random number so a newer result replaces the older one. No names.")

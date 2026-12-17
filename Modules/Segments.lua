@@ -34,6 +34,7 @@ local function newSegment()
     cur.instance = name
     cur.instanceID = instanceID
     cur.difficulty = difficultyName
+    cur.level = UnitLevel("player")
   end
   ns:Fire("SEGMENT_START", cur)
 end
@@ -58,7 +59,7 @@ local function closeSegment()
       type = s.run, instance = s.instance, difficulty = s.difficulty,
       char = ns.charKey, startTime = s.startTime, duration = dur,
       coin = s.coin, value = value, xp = s.xp, bosses = s.bosses, items = s.items,
-      bossLoot = s.bossLoot, zone = s.zone,
+      bossLoot = s.bossLoot, zone = s.zone, level = s.level,
     })
     while #runs > 300 do table.remove(runs) end
   elseif s.farm then
@@ -218,6 +219,34 @@ function Seg.RunSummary(charKey)
   end
   for _, a in ipairs(list) do a.gph = ns.PerHour(a.value, a.time) end
   table.sort(list, function(x, y) return x.gph > y.gph end)
+  return list
+end
+
+-- Dungeons and raids run by any of your characters near a level (runs from
+-- 1.5.0 on keep the level they were run at), best first: by XP per hour
+-- below the top level, else by gold per hour.
+-- Returns { name, type, runs, time, value, xp, gph, xph, minLevel, maxLevel }.
+function Seg.BestForLevel(level, byGold, spread)
+  spread = spread or 3
+  local map, list = {}, {}
+  for _, r in ipairs(ns.db.runs) do
+    if r.level and math.abs(r.level - level) <= spread and r.type ~= "Battleground" and r.type ~= "Arena" and (r.duration or 0) > 0 then
+      local key = r.instance or "?"
+      local a = map[key]
+      if not a then
+        a = { name = key, type = r.type, runs = 0, time = 0, value = 0, xp = 0, minLevel = r.level, maxLevel = r.level }
+        map[key] = a list[#list + 1] = a
+      end
+      a.runs, a.time = a.runs + 1, a.time + r.duration
+      a.value, a.xp = a.value + (r.coin or 0) + (r.value or 0), a.xp + (r.xp or 0)
+      a.minLevel, a.maxLevel = math.min(a.minLevel, r.level), math.max(a.maxLevel, r.level)
+    end
+  end
+  for _, a in ipairs(list) do a.gph, a.xph = ns.PerHour(a.value, a.time), ns.PerHour(a.xp, a.time) end
+  table.sort(list, function(x, y)
+    if byGold or x.xph == y.xph then return x.gph > y.gph end
+    return x.xph > y.xph
+  end)
   return list
 end
 
