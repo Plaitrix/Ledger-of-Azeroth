@@ -198,9 +198,9 @@ ns:Listen("LOOT_ITEM", function(entry)
   learn(id, (entry.src == "quest" and "Quest reward in " or "Looted in ") .. where)
   local names = {}
   for _, w in ipairs(wanted) do names[#names + 1] = ns.CharLabel(w.key) end
-  if ns.Toast then ns.Toast(select(10, ns.GetItemInfo(id)), "Wish list item!", (entry.link or "") .. " for " .. table.concat(names, ", ")) end
-  local s = ns.db.settings.alertSound
-  if s ~= false and PlaySound and SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST then pcall(PlaySound, SOUNDKIT.UI_EPICLOOT_TOAST) end
+  local txt = (entry.link or "") .. " for " .. table.concat(names, ", ")
+  if ns.Toast then ns.Toast(select(10, ns.GetItemInfo(id)), "Wish list item!", txt, "wish") end
+  if ns.Sound then ns.Sound.Play("wish") ns.Sound.Speak("wish", "Wish list item", txt) end
 end)
 
 -- A vendor sells a wished item: remember the vendor and the price.

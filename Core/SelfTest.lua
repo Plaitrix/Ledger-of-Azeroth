@@ -63,11 +63,15 @@ function ST.Run()
     end
   end
   local tex = probe:CreateTexture()
-  for _, name in ipairs({ "round_fill", "cut_fill", "round_stroke1", "glow_corner", "bg_stone", "vignette" }) do
+  for _, name in ipairs({ "round_fill", "cut_fill", "scoop_fill", "notch_fill", "step_fill", "ornate_fill", "round_stroke1", "glow_corner", "bg_stone", "bg_parchment", "seal", "ribbon", "vignette" }) do
     local ok = tex:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\" .. name)
     add(ok ~= false, "texture " .. name)
   end
   add(probe.SetClipsChildren ~= nil, "frame clipping (sidebar corners)")
+
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "Checks for coming features (to plan what Ledger can build):"
+  for _, l in ipairs(ST.Probes()) do lines[#lines + 1] = "     " .. l end
 
   lines[#lines + 1] = ""
   lines[#lines + 1] = "Saved data:"
@@ -90,6 +94,76 @@ function ST.Run()
   end
   table.insert(lines, 2, bad == 0 and "Everything Ledger needs is here." or (bad .. " things are missing (see MISS below). Optional ones are fine to miss."))
   return table.concat(lines, "\n"), bad
+end
+
+-- Read-only checks of game functions later features would use. Nothing is
+-- changed in the game: a waypoint is not set, nothing is learned.
+local PREFIX = "LedgerST"
+ST.selfMsg = nil -- nil = not sent, false = sent, true = arrived
+ns:On("CHAT_MSG_ADDON", function(_, prefix, msg)
+  if prefix == PREFIX and msg == "ping" then ST.selfMsg = true end
+end)
+
+local function try(fn, ...)
+  if type(fn) ~= "function" then return "missing" end
+  local ok, a, b = pcall(fn, ...)
+  if not ok then return "error: " .. tostring(a):sub(1, 80) end
+  if b ~= nil then return tostring(a) .. ", " .. tostring(b) end
+  return tostring(a)
+end
+local function count(fn, ...)
+  if type(fn) ~= "function" then return "missing" end
+  local ok, t = pcall(fn, ...)
+  if not ok then return "error: " .. tostring(t):sub(1, 80) end
+  return type(t) == "table" and tostring(#t) or tostring(t)
+end
+
+function ST.Probes()
+  local out = {}
+  local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  out[#out + 1] = "map " .. tostring(map)
+  -- 1. Waypoints.
+  out[#out + 1] = "waypoint: SetUserWaypoint " .. (has("C_Map.SetUserWaypoint") and "yes" or "no") ..
+    ", SetSuperTrackedUserWaypoint " .. (has("C_SuperTrack.SetSuperTrackedUserWaypoint") and "yes" or "no") ..
+    ", can set on this map " .. (map and C_Map.CanSetUserWaypointOnMap and try(C_Map.CanSetUserWaypointOnMap, map) or "?")
+  -- 2. Quests on the map.
+  if map then
+    if C_QuestLine and C_QuestLine.RequestQuestLinesForMap then pcall(C_QuestLine.RequestQuestLinesForMap, map) end
+    out[#out + 1] = "quests on map " .. count(C_QuestLog and C_QuestLog.GetQuestsOnMap, map) ..
+      ", quest lines " .. count(C_QuestLine and C_QuestLine.GetAvailableQuestLines, map) .. " (run again if 0: the game loads them)"
+  end
+  -- 3. Addon message to yourself.
+  if ST.selfMsg == nil then
+    local C = C_ChatInfo
+    if C and C.RegisterAddonMessagePrefix and C.SendAddonMessage then
+      pcall(C.RegisterAddonMessagePrefix, PREFIX)
+      local name, realm = UnitFullName and UnitFullName("player")
+      local to = name and (realm and realm ~= "" and (name .. "-" .. realm) or name) or UnitName("player")
+      local ok = pcall(C.SendAddonMessage, PREFIX, "ping", "WHISPER", to)
+      ST.selfMsg = false
+      out[#out + 1] = "addon message to yourself: " .. (ok and "sent, run /loa selftest again to see if it arrived" or "send failed")
+    else
+      out[#out + 1] = "addon message to yourself: C_ChatInfo.SendAddonMessage missing"
+    end
+  else
+    out[#out + 1] = "addon message to yourself: " .. (ST.selfMsg and "arrived" or "not arrived yet")
+  end
+  -- 4. Talents.
+  out[#out + 1] = "talents: GetNumTalentTabs " .. try(GetNumTalentTabs) .. ", LearnTalent " .. (type(LearnTalent) == "function" and "yes" or "no") ..
+    ", C_ClassTalents.GetActiveConfigID " .. (C_ClassTalents and try(C_ClassTalents.GetActiveConfigID) or "missing")
+  -- 5. Guild bank.
+  out[#out + 1] = "guild bank: enabled " .. (C_GuildBank and try(C_GuildBank.IsGuildBankEnabled) or "missing") ..
+    ", GetGuildBankMoney " .. try(GetGuildBankMoney) .. ", QueryGuildBankLog " .. (type(QueryGuildBankLog) == "function" and "yes" or "no")
+  -- 6. Text to speech.
+  out[#out + 1] = "text to speech voices " .. count(C_VoiceChat and C_VoiceChat.GetTtsVoices) ..
+    ", SpeakText " .. (has("C_VoiceChat.SpeakText") and "yes" or "no")
+  -- 7. Auctionator.
+  out[#out + 1] = "Auctionator: MultiSearch " .. (has("Auctionator.API.v1.MultiSearch") and "yes" or "no") ..
+    ", CreateShoppingList " .. (has("Auctionator.API.v1.CreateShoppingList") and "yes" or "no")
+  out[#out + 1] = "Screenshot " .. (type(Screenshot) == "function" and "yes" or "no") ..
+    ", PlaySoundFile " .. (type(PlaySoundFile) == "function" and "yes" or "no") ..
+    ", texture rotation " .. ((CreateFrame("Frame"):CreateTexture()).SetRotation and "yes" or "no")
+  return out
 end
 
 function ST.Show()

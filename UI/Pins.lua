@@ -143,6 +143,16 @@ local function getPin(which, i)
       mask2:SetAllPoints(f.shadow)
       f.shadow:AddMaskTexture(mask2)
     end
+    -- Theme parts: a ring around the icon and a soft glow behind it.
+    local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\"
+    f.glow = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+    f.glow:SetTexture(ART .. "glow_disc")
+    f.glow:SetPoint("CENTER")
+    if f.glow.SetBlendMode then f.glow:SetBlendMode("ADD") end
+    f.ring = f:CreateTexture(nil, "OVERLAY")
+    f.ring:SetTexture(ART .. "pin_ring")
+    f.ring:SetPoint("TOPLEFT", -2, 2)
+    f.ring:SetPoint("BOTTOMRIGHT", 2, -2)
     f:EnableMouse(true)
     f:SetScript("OnEnter", onEnter)
     f:SetScript("OnLeave", GameTooltip_Hide)
@@ -150,7 +160,17 @@ local function getPin(which, i)
   end
   local s = ns.db.settings
   local size = which == "world" and s.pinSizeWorld or s.pinSizeMinimap
+  -- Pins follow the theme: size, ring and glow.
+  local T = ns.Theme
+  local m = T and T.Get and T.Get().map or {}
+  size = size * (m.scale or 1)
   f:SetSize(size, size)
+  local pc, ac = T and T.C("pin") or { 1, 1, 1 }, T and T.C("accent") or { 1, 1, 1 }
+  f.ring:SetVertexColor(pc[1], pc[2], pc[3], m.ring or 0)
+  f.ring:SetShown((m.ring or 0) > 0)
+  f.glow:SetSize(size * 2, size * 2)
+  f.glow:SetVertexColor(ac[1], ac[2], ac[3], m.glow or 0)
+  f.glow:SetShown((m.glow or 0) > 0)
   return f
 end
 
@@ -272,5 +292,7 @@ ns:On("SKILL_LINES_CHANGED", onSkills)
 ns:On("LEARNED_SPELL_IN_TAB", onSkills)
 ns:On("SPELLS_CHANGED", onSkills)
 
-ns:Listen("READY", function() C_Timer.NewTicker(0.25, Pins.HideNear) hookWorldMap() updateProfessions() C_Timer.After(1, function() updateProfessions() Pins.Refresh() end) end)
+ns:Listen("READY", function()
+  if ns.Theme and ns.Theme.OnChange then ns.Theme.OnChange(function() Pins.Refresh() if ns.RoutePanel and ns.RoutePanel.DrawWorld then pcall(ns.RoutePanel.DrawWorld) end end) end
+  C_Timer.NewTicker(0.25, Pins.HideNear) hookWorldMap() updateProfessions() C_Timer.After(1, function() updateProfessions() Pins.Refresh() end) end)
 ns:Listen("NODE_ADDED", queueRefresh)

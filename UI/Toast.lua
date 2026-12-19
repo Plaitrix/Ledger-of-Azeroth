@@ -38,6 +38,12 @@ local function get()
   t.icon:SetSize(30, 30)
   t.icon:SetPoint("LEFT", 8, 0)
   t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- Goals reached get a wax seal in place of the icon.
+  t.seal = t:CreateTexture(nil, "OVERLAY")
+  t.seal:SetSize(40, 40)
+  t.seal:SetPoint("CENTER", t.icon, "CENTER", 0, 0)
+  t.seal:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\seal")
+  t.seal:Hide()
   t.title = W.Text(t, 12, W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
   t.title:SetPoint("TOPLEFT", t.icon, "TOPRIGHT", 10, -1)
   t.title:SetPoint("RIGHT", -10, 0)
@@ -54,7 +60,7 @@ local function get()
   return t
 end
 
-function ns.Toast(icon, title, text)
+function ns.Toast(icon, title, text, kind)
   if ns.Advisor then ns.Advisor.Record(icon, title, text) end
   if not anchor then
     anchor = CreateFrame("Frame", nil, UIParent)
@@ -64,6 +70,13 @@ function ns.Toast(icon, title, text)
   if #toasts >= MAX then remove(toasts[#toasts]) end
   local t = get()
   t.icon:SetTexture(icon or "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  local sealed = kind == "goal"
+  t.seal:SetShown(sealed)
+  t.icon:SetShown(not sealed)
+  if sealed and ns.Theme then
+    local c = ns.Theme.C("seal")
+    t.seal:SetVertexColor(c[1], c[2], c[3], 1)
+  end
   t.title:SetText(title or "")
   t.text:SetText(text or "")
   local w = math.max(t.title:GetStringWidth() or 0, t.text:GetStringWidth() or 0)

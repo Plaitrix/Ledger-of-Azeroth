@@ -291,7 +291,7 @@ end
 
 function MW.LayoutSidebar()
   if not (win and MW.tabByName) then return end
-  local ty = 78
+  local ty = 112
   local placed = {}
   local hide = hidden()
   local function place(name)
@@ -301,6 +301,7 @@ function MW.LayoutSidebar()
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -ty)
     b:Show()
+    if ns.Theme.PinMark then ns.Theme.PinMark(b, MW.IsPinnedTab(name)) end
     ty = ty + 24
   end
   local p = {}
@@ -350,6 +351,13 @@ local function build()
   sideRule:SetHeight(1)
   sideRule:SetPoint("TOPLEFT", 1, -72)
   sideRule:SetWidth(SIDEBAR - 1)
+  -- Search box: finds tabs, characters, guides and items in the ledger.
+  local find = ns.Search.Box(sideTop, "ledger", SIDEBAR - 28)
+  find:SetHeight(26)
+  find:SetPoint("TOPLEFT", sideTop, "TOPLEFT", 14, -82)
+  find.search.frame:ClearAllPoints()
+  find.search.frame:SetPoint("TOPLEFT", find, "TOPRIGHT", 8, 0)
+  win.search = find
 
   -- One button per tab; MW.LayoutSidebar places them (pinned tabs first,
   -- hidden tabs left out).
@@ -439,8 +447,6 @@ local function build()
     GameTooltip:Show()
   end)
   win.bell:SetScript("OnLeave", GameTooltip_Hide)
-  local find = W.Button(win, 70, "Search", function() ns.Search.Toggle() end)
-  find:SetPoint("RIGHT", win.bell, "LEFT", -6, 0)
   win.charPick:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Character", 1, 0.82, 0)
@@ -501,6 +507,7 @@ local function build()
     bar:Hide()
     MW.itemBar = bar
     local box = CreateFrame("EditBox", nil, bar)
+    ns.Theme.Edit(box)
     box:SetSize(280, 26)
     box:SetPoint("LEFT", 0, 0)
     UI.W.Box(box)
@@ -564,6 +571,7 @@ local function build()
     MW.goalBar = bar
     local function input(width, hintText, anchor, isText)
       local box = CreateFrame("EditBox", nil, bar)
+      ns.Theme.Edit(box)
       box:SetSize(width, 26)
       if anchor then box:SetPoint("LEFT", anchor, "RIGHT", 6, 0) else box:SetPoint("LEFT", 0, 0) end
       W.Box(box)
@@ -626,6 +634,7 @@ local function build()
     bar:Hide()
     MW.guideBar = bar
     local box = CreateFrame("EditBox", nil, bar)
+    ns.Theme.Edit(box)
     box:SetSize(220, 26)
     box:SetPoint("LEFT", 0, 0)
     W.Box(box)
@@ -686,6 +695,7 @@ local function build()
   tb:Hide()
   MW.toolbar = tb
   local search = CreateFrame("EditBox", nil, tb)
+  ns.Theme.Edit(search)
   search:SetSize(170, 26)
   search:SetPoint("LEFT", 0, 0)
   W.Box(search)
@@ -815,6 +825,15 @@ local function build()
     GameTooltip:Show()
   end)
   farm:HookScript("OnLeave", GameTooltip_Hide)
+  local share = W.Button(win, 110, "Share card", function() ns.ShareCard.Toggle() end)
+  share:SetPoint("LEFT", farm, "RIGHT", 6, 0)
+  share:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Share card", 1, 0.82, 0)
+    GameTooltip:AddLine("A summary of today, this week, this month or this session, made for screenshots. Take picture hides everything else for a moment.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  share:HookScript("OnLeave", GameTooltip_Hide)
   local hint = W.Text(win, 11, 0.5, 0.5, 0.55, "RIGHT")
   local prices = {}
   if ns.Prices.HasTSM() then prices[#prices + 1] = "TSM" end
@@ -869,6 +888,8 @@ local function build()
   layoutToolbar()
   hint:ClearAllPoints()
   hint:SetPoint("BOTTOMRIGHT", -26, 22)
+  hint:SetPoint("LEFT", share, "RIGHT", 12, 0) -- cut with ... when the window is narrow
+  hint:SetWordWrap(false)
 
   win:SetScript("OnShow", render)
   win:Hide()

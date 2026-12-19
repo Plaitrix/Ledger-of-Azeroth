@@ -44,6 +44,13 @@ local function newGoalCard(parent)
   c.goalId = false
   c.box = C.IconBox(c, 30)
   c.box:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -14)
+  -- A wax seal pressed on goals you reached.
+  c.seal = c:CreateTexture(nil, "OVERLAY")
+  c.seal:SetSize(54, 54)
+  c.seal:SetPoint("TOPRIGHT", c, "TOPRIGHT", -58, -2)
+  c.seal:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\seal")
+  if c.seal.SetRotation then pcall(c.seal.SetRotation, c.seal, -0.25) end
+  c.seal:Hide()
   c.title = W.Text(c, 16, 1, 1, 1)
   c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 54, -14)
   c.tag = C.Tag(c)
@@ -66,6 +73,8 @@ local function fillGoal(c, w, d)
   c.goalId = g.id
   c:SetWidth(w)
   c.box:SetIcon(d.done and "check" or "coins", d.done and C.KEPT or nil)
+  c.seal:SetShown(d.done and true or false)
+  if d.done then local sc = ns.Theme.C("seal") c.seal:SetVertexColor(sc[1], sc[2], sc[3], 1) end
   c.title:SetText("Reach " .. ns.FormatCoins(g.target, true))
   local tw = C.TextWidth(c.title, 120)
   c.tag:Set(ns.Goals.ScopeLabel(g.scope))

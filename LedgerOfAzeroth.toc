@@ -22,6 +22,7 @@ Core\Share.lua
 Data\Nodes.lua
 Data\SeedNodes.lua
 Modules\Profiles.lua
+Modules\Sound.lua
 Modules\Ledger.lua
 Modules\Session.lua
 Modules\Loot.lua
@@ -81,6 +82,7 @@ UI\Options.lua
 UI\Search.lua
 UI\MinimapButton.lua
 UI\Summary.lua
+UI\ShareCard.lua
 UI\MailPanel.lua
 UI\RoutePanel.lua
 UI\Welcome.lua

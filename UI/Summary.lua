@@ -21,11 +21,13 @@ local function build()
   icon:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   frame.title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+  ns.Theme.Adopt(frame.title)
   frame.title:SetText("Session summary")
   frame.sub = W.Text(frame, 11, 0.65, 0.65, 0.68)
   frame.sub:SetPoint("TOPLEFT", 16, -42)
   frame.big = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
   frame.big:SetPoint("TOPLEFT", 16, -62)
+  ns.Theme.Adopt(frame.big)
   frame.lines = {}
   for i = 1, 12 do
     local l = W.Text(frame, 12, 0.9, 0.9, 0.9)

@@ -68,6 +68,7 @@ function D.ShowText(titleText, hintText, text, accept)
     scroll:SetPoint("BOTTOMRIGHT", -34, 14)
     frame.scroll = scroll
     local box = CreateFrame("EditBox", nil, scroll)
+    ns.Theme.Edit(box)
     box:SetMultiLine(true)
     box:SetAutoFocus(true)
     box:SetFontObject(GameFontHighlightSmall)

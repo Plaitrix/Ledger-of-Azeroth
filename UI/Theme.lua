@@ -33,6 +33,7 @@ T.FONTS = {
   { "fell", "IM FELL English SC", FONTS .. "IMFellEnglishSC-Regular.ttf" },
   { "germania", "Germania One", FONTS .. "GermaniaOne-Regular.ttf" },
   { "marcellus", "Marcellus", FONTS .. "Marcellus-Regular.ttf" },
+  { "garamond", "EB Garamond", FONTS .. "EBGaramond-Medium.ttf" },
 }
 local FONT_PATH = {}
 for _, f in ipairs(T.FONTS) do FONT_PATH[f[1]] = f[3] end
@@ -67,7 +68,16 @@ T.FontPath = fontPath
 T.TEXTURES = {
   { "", "None" }, { "bg_grain", "Film grain" }, { "bg_stone", "Stone" }, { "bg_iron", "Hammered iron" },
   { "bg_linen", "Linen" }, { "bg_nebula", "Nebula" }, { "bg_frost", "Frost" }, { "bg_pixels", "Pixel stripes" },
+  { "bg_parchment", "Parchment (own colors)" }, { "bg_paper", "Paper" }, { "bg_leather", "Leather" }, { "bg_wood", "Wood" },
+  { "bg_grid", "Blueprint grid" }, { "bg_glass", "Stained glass" }, { "bg_marble", "Marble" },
 }
+-- Corner shapes: square plus these (each has a fill and three stroke widths).
+T.CORNERS = {
+  { "square", "Square" }, { "round", "Rounded" }, { "cut", "Cut" }, { "scoop", "Scooped" },
+  { "notch", "Notched" }, { "step", "Pixel steps" }, { "ornate", "Ornate" },
+}
+local CORNER_OK = {}
+for _, c in ipairs(T.CORNERS) do CORNER_OK[c[1]] = true end
 local function texPath(name)
   if type(name) ~= "string" or name == "" then return nil end
   if name:find("\\") then return name end
@@ -86,11 +96,13 @@ T.TexPath = texPath
 --   art    per surface: tex, alpha, color, blend, size (tile size);
 --          plus vignette and shine (top highlight) per surface
 --   glow   per surface: outer glow size and alpha, in the accent color
---   nav    sidebar style: bar, fill, slant or plate
+--   nav    sidebar style: bar, fill, slant, plate or ribbon
+--   light  true for light pages with dark ink: bright text colors are
+--          darkened so they stay readable (see T.Ink)
 local function rgba(r, g, b, a) return { r, g, b, a or 1 } end
 
 local BASE = {
-  name = "Ledger", desc = "The classic Ledger look: dark panels, warm gold.",
+  name = "Ledger Classic", desc = "The first Ledger look: dark panels, warm gold.",
   font = { display = "game", heading = "game", body = "game", scale = 1, outline = "", upper = false },
   nav = "bar",
   color = {
@@ -107,6 +119,7 @@ local BASE = {
     gold = rgba(0.84, 0.66, 0.24), cost = rgba(0.78, 0.35, 0.31), kept = rgba(0.36, 0.77, 0.42),
     items = rgba(0.36, 0.56, 0.78), bank = rgba(0.48, 0.44, 0.72), blue = rgba(0.47, 0.68, 0.88),
     icon = rgba(0.8, 0.73, 0.56), good = rgba(0.35, 0.85, 0.4), bad = rgba(0.95, 0.35, 0.3),
+    ribbon = rgba(0.78, 0.6, 0.28), seal = rgba(0.66, 0.12, 0.1), pin = rgba(1, 1, 1), route = rgba(0.91, 0.72, 0.38),
   },
   shape = {
     window = { corner = "square", radius = 0, border = 1 },
@@ -119,6 +132,9 @@ local BASE = {
   },
   art = {},
   glow = {},
+  -- Map pins and route lines: ring around the pin (alpha), glow behind it,
+  -- size factor; routes as ribbons (a darker edge) with direction arrows.
+  map = { ring = 0.85, glow = 0, scale = 1, ribbon = true, arrows = true },
 }
 
 local function merge(base, over)
@@ -149,6 +165,38 @@ local function shapes(corner, r, border, over)
 end
 
 T.TEMPLATES = {
+  { id = "book", t = {
+    name = "Ledger Book", desc = "The ledger itself: parchment pages, ink numbers, ribbon bookmarks and wax seals.",
+    light = true,
+    font = { display = "fell", heading = "garamond", body = "garamond", scale = 1.08, upper = false },
+    nav = "ribbon",
+    color = {
+      accent = rgba(0.56, 0.15, 0.1), onAccent = rgba(0.98, 0.93, 0.82),
+      window = rgba(0.93, 0.87, 0.74, 1), windowBorder = rgba(0.33, 0.2, 0.1, 1),
+      sidebar = rgba(0.86, 0.78, 0.62, 1), line = rgba(0.35, 0.22, 0.1, 0.22), overlay = rgba(0.3, 0.18, 0.07, 1),
+      card = rgba(0.45, 0.3, 0.12, 0.06), cardBorder = rgba(0.42, 0.28, 0.13, 0.4),
+      box = rgba(0.95, 0.9, 0.79, 0.98), boxBorder = rgba(0.42, 0.28, 0.13, 0.65),
+      inset = rgba(0.45, 0.3, 0.12, 0.08), insetBorder = rgba(0.42, 0.28, 0.13, 0.3),
+      hud = rgba(0.93, 0.87, 0.74, 0.97), hudBorder = rgba(0.33, 0.2, 0.1, 1),
+      title = rgba(0.16, 0.09, 0.04), text = rgba(0.21, 0.13, 0.06), sub = rgba(0.37, 0.27, 0.16),
+      label = rgba(0.41, 0.29, 0.16), dim = rgba(0.5, 0.4, 0.28), logo = rgba(0.48, 0.1, 0.07),
+      gold = rgba(0.58, 0.4, 0.05), cost = rgba(0.62, 0.15, 0.1), kept = rgba(0.17, 0.44, 0.15),
+      items = rgba(0.17, 0.32, 0.55), bank = rgba(0.35, 0.24, 0.55), blue = rgba(0.14, 0.34, 0.6),
+      icon = rgba(0.45, 0.3, 0.12), good = rgba(0.15, 0.48, 0.15), bad = rgba(0.68, 0.14, 0.1),
+      ribbon = rgba(0.6, 0.12, 0.1), seal = rgba(0.64, 0.1, 0.08), pin = rgba(0.3, 0.17, 0.07), route = rgba(0.6, 0.12, 0.1),
+    },
+    shape = shapes("round", 5, 3, { card = { corner = "scoop", radius = 7, border = 1 }, box = { corner = "round", radius = 3, border = 1 },
+      inset = { corner = "scoop", radius = 5, border = 1 }, button = { corner = "notch", radius = 4, border = 1 },
+      nav = { corner = "square", radius = 0, border = 0 }, hud = { corner = "scoop", radius = 8, border = 2 } }),
+    art = {
+      window = { tex = "bg_parchment", alpha = 1, color = rgba(1, 1, 1), size = 512, burn = 0.6 },
+      sidebar = { tex = "bg_paper", alpha = 0.35, color = rgba(0.55, 0.4, 0.2), size = 256, burn = 0.5 },
+      hud = { tex = "bg_parchment", alpha = 1, color = rgba(1, 1, 1), size = 512, burn = 0.45 },
+      box = { tex = "bg_parchment", alpha = 0.6, color = rgba(1, 1, 1), size = 512 },
+    },
+    map = { ring = 1, scale = 1.05 },
+    sounds = { drop = "coin", goal = "seal", target = "quill", wish = "chime", alert = "page" },
+  } },
   { id = "ledger", t = {} },
   { id = "oldschool", t = {
     name = "Old School", desc = "Worn stone, iron and candle-lit gold. Gritty and heavy.",
@@ -309,6 +357,155 @@ T.TEMPLATES = {
       hud = { tex = "bg_nebula", alpha = 0.25, color = rgba(0.6, 0.4, 1), size = 512 },
     },
     glow = { window = { size = 14, alpha = 0.22 }, hud = { size = 10, alpha = 0.2 } },
+    map = { glow = 0.55, ring = 1 },
+  } },
+  { id = "paper", t = {
+    name = "Paper", desc = "Clean and light: white paper, soft gray lines, blue ink.",
+    light = true,
+    font = { display = "interBold", heading = "interBold", body = "inter", upper = false },
+    nav = "fill",
+    color = {
+      accent = rgba(0.16, 0.42, 0.85), onAccent = rgba(1, 1, 1),
+      window = rgba(0.975, 0.975, 0.97, 0.99), windowBorder = rgba(0.75, 0.76, 0.78, 1),
+      sidebar = rgba(0.93, 0.935, 0.94, 1), line = rgba(0.1, 0.12, 0.16, 0.1), overlay = rgba(0.1, 0.15, 0.3, 1),
+      card = rgba(1, 1, 1, 1), cardBorder = rgba(0.82, 0.83, 0.86, 1),
+      box = rgba(1, 1, 1, 1), boxBorder = rgba(0.75, 0.76, 0.8, 1),
+      inset = rgba(0.94, 0.95, 0.96, 1), insetBorder = rgba(0.85, 0.86, 0.88, 1),
+      hud = rgba(0.98, 0.98, 0.975, 0.96), hudBorder = rgba(0.75, 0.76, 0.78, 1),
+      title = rgba(0.08, 0.09, 0.12), text = rgba(0.15, 0.16, 0.2), sub = rgba(0.38, 0.4, 0.46),
+      label = rgba(0.4, 0.42, 0.48), dim = rgba(0.55, 0.57, 0.62), logo = rgba(0.12, 0.35, 0.78),
+      gold = rgba(0.62, 0.45, 0.04), cost = rgba(0.78, 0.2, 0.18), kept = rgba(0.12, 0.55, 0.3),
+      items = rgba(0.16, 0.4, 0.75), bank = rgba(0.42, 0.3, 0.7), blue = rgba(0.16, 0.42, 0.85),
+      icon = rgba(0.35, 0.4, 0.5), good = rgba(0.12, 0.55, 0.3), bad = rgba(0.8, 0.2, 0.18),
+      ribbon = rgba(0.16, 0.42, 0.85), seal = rgba(0.16, 0.42, 0.85), pin = rgba(0.15, 0.2, 0.35), route = rgba(0.16, 0.42, 0.85),
+    },
+    shape = shapes("round", 10, 1, { card = { corner = "round", radius = 8, border = 1 }, box = { corner = "round", radius = 6, border = 1 },
+      inset = { corner = "round", radius = 6, border = 0 }, button = { corner = "round", radius = 6, border = 1 }, nav = { corner = "round", radius = 7, border = 0 } }),
+  } },
+  { id = "tavern", t = {
+    name = "Tavern", desc = "Dark wood, leather and lamp light. Warm and cosy.",
+    font = { display = "marcellus", heading = "marcellus", body = "game", upper = false },
+    nav = "plate",
+    color = {
+      accent = rgba(0.95, 0.66, 0.3), onAccent = rgba(0.12, 0.07, 0.03),
+      window = rgba(0.13, 0.085, 0.055, 0.98), windowBorder = rgba(0.42, 0.27, 0.14, 1),
+      sidebar = rgba(0.09, 0.06, 0.04, 0.95), line = rgba(1, 0.8, 0.55, 0.12), overlay = rgba(1, 0.85, 0.6, 1),
+      card = rgba(0.22, 0.14, 0.08, 0.55), cardBorder = rgba(0.45, 0.3, 0.16, 0.7),
+      box = rgba(0.11, 0.075, 0.05, 0.96), boxBorder = rgba(0.45, 0.3, 0.16, 0.8),
+      inset = rgba(0.06, 0.04, 0.025, 0.45), insetBorder = rgba(0.45, 0.3, 0.16, 0.45),
+      hud = rgba(0.13, 0.085, 0.055, 0.95), hudBorder = rgba(0.42, 0.27, 0.14, 1),
+      title = rgba(1, 0.92, 0.78), text = rgba(0.95, 0.87, 0.75), sub = rgba(0.75, 0.64, 0.5),
+      label = rgba(0.78, 0.64, 0.46), dim = rgba(0.55, 0.45, 0.35), logo = rgba(1, 0.74, 0.36),
+      icon = rgba(0.92, 0.7, 0.45), ribbon = rgba(0.75, 0.25, 0.15), route = rgba(0.95, 0.66, 0.3),
+    },
+    shape = shapes("round", 6, 2, { card = { corner = "round", radius = 5, border = 1 }, box = { corner = "round", radius = 4, border = 1 },
+      inset = { corner = "round", radius = 4, border = 1 }, button = { corner = "round", radius = 4, border = 1 }, nav = { corner = "round", radius = 4, border = 1 } }),
+    art = {
+      window = { tex = "bg_wood", alpha = 0.32, color = rgba(0.7, 0.45, 0.25), size = 256, vignette = 0.65 },
+      sidebar = { tex = "bg_leather", alpha = 0.4, color = rgba(0.55, 0.35, 0.2), size = 256 },
+      hud = { tex = "bg_wood", alpha = 0.3, color = rgba(0.7, 0.45, 0.25), size = 256 },
+    },
+    glow = { window = { size = 14, alpha = 0.12, color = rgba(1, 0.6, 0.2) } },
+  } },
+  { id = "workshop", t = {
+    name = "Workshop", desc = "Brass plates, rivets and tooled leather from an engineer's bench.",
+    font = { display = "rajdhani", heading = "rajdhani", body = "game", scale = 1.04, upper = true },
+    nav = "plate",
+    color = {
+      accent = rgba(0.88, 0.66, 0.3), onAccent = rgba(0.1, 0.07, 0.03),
+      window = rgba(0.1, 0.075, 0.055, 0.98), windowBorder = rgba(0.72, 0.53, 0.25, 0.95),
+      sidebar = rgba(0.16, 0.11, 0.07, 0.95), line = rgba(0.9, 0.7, 0.4, 0.15), overlay = rgba(1, 0.85, 0.55, 1),
+      card = rgba(0.2, 0.15, 0.09, 0.6), cardBorder = rgba(0.72, 0.53, 0.25, 0.55),
+      box = rgba(0.09, 0.065, 0.045, 0.96), boxBorder = rgba(0.72, 0.53, 0.25, 0.7),
+      inset = rgba(0.05, 0.035, 0.02, 0.5), insetBorder = rgba(0.72, 0.53, 0.25, 0.4),
+      hud = rgba(0.1, 0.075, 0.055, 0.95), hudBorder = rgba(0.72, 0.53, 0.25, 0.95),
+      title = rgba(1, 0.93, 0.8), text = rgba(0.93, 0.87, 0.76), sub = rgba(0.72, 0.63, 0.5),
+      label = rgba(0.82, 0.66, 0.42), dim = rgba(0.52, 0.45, 0.35), logo = rgba(0.95, 0.72, 0.35),
+      icon = rgba(0.88, 0.68, 0.4), ribbon = rgba(0.88, 0.66, 0.3), route = rgba(0.88, 0.66, 0.3),
+    },
+    shape = shapes("notch", 8, 2, { card = { corner = "notch", radius = 6, border = 1 }, box = { corner = "notch", radius = 4, border = 1 },
+      inset = { corner = "notch", radius = 4, border = 1 }, button = { corner = "notch", radius = 5, border = 1 }, nav = { corner = "notch", radius = 5, border = 1 } }),
+    art = {
+      window = { tex = "bg_leather", alpha = 0.35, color = rgba(0.6, 0.42, 0.25), size = 256, vignette = 0.55 },
+      sidebar = { tex = "bg_iron", alpha = 0.3, color = rgba(0.85, 0.65, 0.35), size = 256 },
+      card = { tex = "bg_iron", alpha = 0.08, color = rgba(0.9, 0.7, 0.4), size = 256 },
+      hud = { tex = "bg_leather", alpha = 0.3, color = rgba(0.6, 0.42, 0.25), size = 256 },
+    },
+  } },
+  { id = "blueprint", t = {
+    name = "Blueprint", desc = "An engineer's plan: deep blue paper, white grid lines, pixel-stepped corners.",
+    font = { display = "rajdhani", heading = "rajdhani", body = "inter", upper = true },
+    nav = "bar",
+    color = {
+      accent = rgba(0.78, 0.92, 1), onAccent = rgba(0.04, 0.12, 0.25),
+      window = rgba(0.07, 0.2, 0.4, 0.98), windowBorder = rgba(0.75, 0.88, 1, 0.75),
+      sidebar = rgba(0.05, 0.15, 0.31, 0.96), line = rgba(0.8, 0.9, 1, 0.18), overlay = rgba(0.85, 0.95, 1, 1),
+      card = rgba(0.1, 0.26, 0.5, 0.55), cardBorder = rgba(0.75, 0.88, 1, 0.45),
+      box = rgba(0.06, 0.17, 0.34, 0.97), boxBorder = rgba(0.75, 0.88, 1, 0.6),
+      inset = rgba(0.03, 0.1, 0.22, 0.5), insetBorder = rgba(0.75, 0.88, 1, 0.3),
+      hud = rgba(0.07, 0.2, 0.4, 0.94), hudBorder = rgba(0.75, 0.88, 1, 0.75),
+      title = rgba(1, 1, 1), text = rgba(0.9, 0.95, 1), sub = rgba(0.65, 0.76, 0.9),
+      label = rgba(0.7, 0.82, 0.95), dim = rgba(0.48, 0.58, 0.72), logo = rgba(0.85, 0.95, 1),
+      icon = rgba(0.78, 0.9, 1), ribbon = rgba(1, 0.8, 0.3), route = rgba(1, 1, 1), pin = rgba(0.85, 0.95, 1),
+    },
+    shape = shapes("step", 8, 1, { card = { corner = "step", radius = 6, border = 1 }, box = { corner = "step", radius = 4, border = 1 },
+      inset = { corner = "step", radius = 4, border = 1 }, button = { corner = "step", radius = 4, border = 1 }, nav = { corner = "square", radius = 0, border = 0 } }),
+    art = {
+      window = { tex = "bg_grid", alpha = 0.14, color = rgba(0.85, 0.95, 1), size = 128, vignette = 0.35 },
+      sidebar = { tex = "bg_grid", alpha = 0.08, color = rgba(0.85, 0.95, 1), size = 128 },
+      hud = { tex = "bg_grid", alpha = 0.12, color = rgba(0.85, 0.95, 1), size = 128 },
+    },
+  } },
+  { id = "arcane", t = {
+    name = "Arcane Glass", desc = "Stained glass lit from behind, scooped corners, a soft teal glow.",
+    font = { display = "marcellus", heading = "marcellus", body = "inter", upper = true },
+    nav = "fill",
+    color = {
+      accent = rgba(0.35, 0.92, 0.85), onAccent = rgba(0.03, 0.1, 0.1),
+      window = rgba(0.07, 0.05, 0.12, 0.97), windowBorder = rgba(0.45, 0.85, 0.85, 0.6),
+      sidebar = rgba(0.05, 0.035, 0.09, 0.92), line = rgba(0.6, 0.95, 0.95, 0.12), overlay = rgba(0.7, 1, 1, 1),
+      card = rgba(0.18, 0.12, 0.3, 0.45), cardBorder = rgba(0.45, 0.85, 0.85, 0.35),
+      box = rgba(0.07, 0.05, 0.12, 0.96), boxBorder = rgba(0.45, 0.85, 0.85, 0.5),
+      inset = rgba(0.02, 0.02, 0.05, 0.45), insetBorder = rgba(0.45, 0.85, 0.85, 0.25),
+      hud = rgba(0.07, 0.05, 0.12, 0.94), hudBorder = rgba(0.45, 0.85, 0.85, 0.6),
+      title = rgba(0.95, 1, 1), text = rgba(0.88, 0.92, 0.96), sub = rgba(0.65, 0.68, 0.8),
+      label = rgba(0.62, 0.8, 0.85), dim = rgba(0.45, 0.48, 0.6), logo = rgba(0.5, 1, 0.92),
+      icon = rgba(0.55, 0.9, 0.88), ribbon = rgba(0.7, 0.45, 1), route = rgba(0.35, 0.92, 0.85), pin = rgba(0.7, 1, 0.95),
+    },
+    shape = shapes("scoop", 10, 1, { card = { corner = "scoop", radius = 8, border = 1 }, box = { corner = "scoop", radius = 6, border = 1 },
+      inset = { corner = "scoop", radius = 6, border = 1 }, button = { corner = "scoop", radius = 6, border = 1 }, nav = { corner = "round", radius = 7, border = 0 } }),
+    art = {
+      window = { tex = "bg_glass", alpha = 0.16, color = rgba(0.55, 0.4, 1), size = 256, vignette = 0.5 },
+      sidebar = { tex = "bg_glass", alpha = 0.12, color = rgba(0.3, 0.9, 0.85), size = 256 },
+      hud = { tex = "bg_glass", alpha = 0.14, color = rgba(0.55, 0.4, 1), size = 256 },
+    },
+    glow = { window = { size = 12, alpha = 0.22 }, hud = { size = 8, alpha = 0.18 } },
+    map = { glow = 0.45 },
+    sounds = { drop = "chime", target = "chime" },
+  } },
+  { id = "moonlit", t = {
+    name = "Moonlit", desc = "Silver and marble under the moon, with ornate corners.",
+    font = { display = "garamond", heading = "garamond", body = "inter", scale = 1.04, upper = true },
+    nav = "plate",
+    color = {
+      accent = rgba(0.78, 0.85, 0.97), onAccent = rgba(0.06, 0.08, 0.12),
+      window = rgba(0.08, 0.09, 0.12, 0.97), windowBorder = rgba(0.72, 0.78, 0.88, 0.7),
+      sidebar = rgba(0.05, 0.06, 0.085, 0.92), line = rgba(0.85, 0.9, 1, 0.12), overlay = rgba(0.9, 0.94, 1, 1),
+      card = rgba(0.16, 0.18, 0.24, 0.5), cardBorder = rgba(0.72, 0.78, 0.88, 0.4),
+      box = rgba(0.08, 0.09, 0.12, 0.96), boxBorder = rgba(0.72, 0.78, 0.88, 0.55),
+      inset = rgba(0.03, 0.035, 0.05, 0.45), insetBorder = rgba(0.72, 0.78, 0.88, 0.3),
+      hud = rgba(0.08, 0.09, 0.12, 0.94), hudBorder = rgba(0.72, 0.78, 0.88, 0.7),
+      title = rgba(0.97, 0.98, 1), text = rgba(0.88, 0.9, 0.94), sub = rgba(0.64, 0.67, 0.75),
+      label = rgba(0.7, 0.75, 0.85), dim = rgba(0.47, 0.5, 0.58), logo = rgba(0.86, 0.9, 1),
+      icon = rgba(0.78, 0.83, 0.92), ribbon = rgba(0.55, 0.62, 0.85), route = rgba(0.8, 0.87, 1), pin = rgba(0.9, 0.94, 1),
+    },
+    shape = shapes("ornate", 10, 1, { card = { corner = "ornate", radius = 8, border = 1 }, box = { corner = "ornate", radius = 6, border = 1 },
+      inset = { corner = "cut", radius = 4, border = 1 }, button = { corner = "cut", radius = 4, border = 1 }, nav = { corner = "cut", radius = 4, border = 1 } }),
+    art = {
+      window = { tex = "bg_marble", alpha = 0.12, color = rgba(0.75, 0.8, 0.95), size = 256, vignette = 0.55, shine = 0.05 },
+      sidebar = { tex = "bg_marble", alpha = 0.08, color = rgba(0.75, 0.8, 0.95), size = 256 },
+      hud = { tex = "bg_marble", alpha = 0.1, color = rgba(0.75, 0.8, 0.95), size = 256 },
+    },
   } },
   { id = "contrast", t = {
     name = "High contrast", desc = "Pure black, white text and bold yellow. Easy to read.",
@@ -369,7 +566,7 @@ function T.Choice()
 end
 
 function T.Build(base, custom)
-  local tp = T.BY_ID[base or "ledger"] or T.BY_ID.ledger
+  local tp = T.BY_ID[base or "book"] or T.BY_ID.book
   local th = merge(tp.theme, custom or {})
   th.id = tp.id
   return th
@@ -408,6 +605,7 @@ local function newSkin(f)
   -- Art layers.
   s.art = tex(f, "BACKGROUND", -7)
   s.vig = tex(f, "BACKGROUND", -6)
+  s.burn = tex(f, "BACKGROUND", -6)
   s.shine = tex(f, "BACKGROUND", -6)
   -- Border: 4 corner strokes, 4 lines.
   for i = 1, 4 do s.stroke[i] = tex(f, "BORDER", -8) end
@@ -428,6 +626,7 @@ end
 local function layout(s, shape)
   local f = s.f
   local corner = shape.corner or "square"
+  if corner ~= "slant" and not CORNER_OK[corner] then corner = "square" end
   local r = (corner == "square") and 0 or (shape.radius or 0)
   local b = shape.border or 1
   s.corner, s.r, s.b = corner, r, b
@@ -467,7 +666,7 @@ local function layout(s, shape)
   end
   s.shape = shape
 
-  local fillTex = (corner == "round" and ART .. "round_fill") or (corner == "cut" and ART .. "cut_fill") or FLAT
+  local fillTex = (corner ~= "square") and (ART .. corner .. "_fill") or FLAT
   -- Corners.
   for i = 1, 4 do
     local t = F[i]
@@ -495,7 +694,7 @@ local function layout(s, shape)
   -- Border.
   if b > 0 then
     if r > 0 then
-      local st = strokeTex(corner == "round" and "round" or "cut", b, r)
+      local st = strokeTex(corner, b, r)
       for i = 1, 4 do
         local t = S[i]
         t:SetTexture(st)
@@ -553,6 +752,19 @@ local function art(s, a)
     s.vig:Show()
   else
     s.vig:Hide()
+  end
+  -- Burnt page edges (stretched), in the theme's ink.
+  if a and (a.burn or 0) > 0 then
+    s.burn:SetTexture(ART .. "edge_burn")
+    s.burn:SetTexCoord(0, 1, 0, 1)
+    s.burn:ClearAllPoints()
+    s.burn:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    s.burn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    local c = a.burnColor or rgba(0.35, 0.2, 0.08)
+    s.burn:SetVertexColor(c[1], c[2], c[3], a.burn)
+    s.burn:Show()
+  else
+    s.burn:Hide()
   end
   if a and (a.shine or 0) > 0 then
     s.shine:SetTexture(ART .. "gradient")
@@ -844,6 +1056,60 @@ local function isGray(r, g, b)
 end
 T.IsGray = isGray
 
+-- Light themes (paper and ink): a bright color written by older code, such
+-- as an item's quality color or a white value, would vanish on the page.
+-- T.Ink keeps the hue and darkens it to ink strength.
+local function hsl(r, g, b)
+  local mx, mn = math.max(r, g, b), math.min(r, g, b)
+  local l = (mx + mn) / 2
+  if mx == mn then return 0, 0, l end
+  local d = mx - mn
+  local sat = l > 0.5 and d / (2 - mx - mn) or d / (mx + mn)
+  local h
+  if mx == r then h = (g - b) / d + (g < b and 6 or 0)
+  elseif mx == g then h = (b - r) / d + 2
+  else h = (r - g) / d + 4 end
+  return h / 6, sat, l
+end
+local function hue2(p, q, t)
+  if t < 0 then t = t + 1 end
+  if t > 1 then t = t - 1 end
+  if t < 1 / 6 then return p + (q - p) * 6 * t end
+  if t < 1 / 2 then return q end
+  if t < 2 / 3 then return p + (q - p) * (2 / 3 - t) * 6 end
+  return p
+end
+local function rgb(h, sat, l)
+  if sat == 0 then return l, l, l end
+  local q = l < 0.5 and l * (1 + sat) or l + sat - l * sat
+  local p = 2 * l - q
+  return hue2(p, q, h + 1 / 3), hue2(p, q, h), hue2(p, q, h - 1 / 3)
+end
+function T.Ink(r, g, b)
+  if not cur.light or type(r) ~= "number" then return r, g, b end
+  local h, sat, l = hsl(r, g, b)
+  if l <= 0.4 then return r, g, b end
+  -- Bright colors land between 0.2 and 0.34 lightness, a bit more saturated.
+  local nl = 0.2 + (l - 0.4) * 0.23
+  return rgb(h, math.min(1, sat * 1.1), nl)
+end
+T.IsLight = function() return cur.light and true or false end
+
+local function inkHex(hex)
+  local r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+  if math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051 then
+    r, g, b = T.Gray((r + g + b) / 3)
+  else
+    r, g, b = T.Ink(r, g, b)
+  end
+  return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+-- Inline |cAARRGGBB codes in a text, inked for light themes.
+function T.InkText(text)
+  if not cur.light or type(text) ~= "string" or not text:find("|c", 1, true) then return text end
+  return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end))
+end
+
 -- Make a font string follow the theme's text colors.
 function T.TextColors(fs)
   if rawget(fs, "themedColor") then return end
@@ -852,7 +1118,7 @@ function T.TextColors(fs)
   -- An exact color, past the theme's gray mapping.
   rawset(fs, "SetRawTextColor", function(self, r, g, b, a)
     local e = fonts[self]
-    if e then e.gray, e.rgb = nil, { r, g, b, a } end
+    if e then e.gray, e.rgb = nil, nil end
     return orig(self, r, g, b, a or 1)
   end)
   fs.SetTextColor = function(self, r, g, b, a)
@@ -863,8 +1129,56 @@ function T.TextColors(fs)
       return orig(self, rr, gg, bb, a or 1)
     end
     if e then e.gray, e.rgb, e.key = nil, { r, g, b, a }, nil end
+    if cur.light then r, g, b = T.Ink(r, g, b) end
     return orig(self, r, g, b, a or 1)
   end
+  -- Inline color codes, for light themes. The text as written is kept so a
+  -- theme change can write it again.
+  local origSet, origFmt = fs.SetText, fs.SetFormattedText
+  fs.SetText = function(self, text, ...)
+    if type(text) == "string" and text:find("|c", 1, true) then
+      rawset(self, "ledgerRaw", text)
+      if cur.light then text = T.InkText(text) end
+    elseif rawget(self, "ledgerRaw") then
+      rawset(self, "ledgerRaw", nil)
+    end
+    return origSet(self, text, ...)
+  end
+  if origFmt then
+    fs.SetFormattedText = function(self, fmt, ...)
+      if cur.light then return fs.SetText(self, string.format(fmt, ...)) end
+      return origFmt(self, fmt, ...)
+    end
+  end
+  rawset(fs, "SetTextRaw", origSet)
+end
+
+-- Edit boxes: typed text in the theme's title color (dark ink on paper).
+local edits = setmetatable({}, { __mode = "k" })
+function T.Edit(box)
+  if not (box and box.SetTextColor) then return box end
+  if not edits[box] and hooksecurefunc then
+    -- A font object set later brings its own color: put ours back.
+    pcall(hooksecurefunc, box, "SetFontObject", function(self) local c = T.C("title") self:SetTextColor(c[1], c[2], c[3], 1) end)
+  end
+  edits[box] = true
+  local c = T.C("title")
+  box:SetTextColor(c[1], c[2], c[3], 1)
+  return box
+end
+
+-- A font string made from a game template (GameFontNormal...): follow the
+-- theme from its template color on.
+function T.Adopt(fs)
+  if not fs then return fs end
+  local sz = fs.GetFont and select(2, fs:GetFont())
+  if type(sz) == "number" and sz > 0 and not fonts[fs] then T.Font(fs, sz) end
+  T.TextColors(fs)
+  if fs.GetTextColor then
+    local r, g, b, a = fs:GetTextColor()
+    if type(r) == "number" then fs:SetTextColor(r, g, b, a) end
+  end
+  return fs
 end
 
 -- Text that is written in the display style (capitals in some themes) and
@@ -983,16 +1297,32 @@ function T.NavPaint(b, on)
   local plate = b.plate
   plate:ClearAllPoints()
   local A, O = T.C("accent"), T.C("line")
-  local inset = (style == "bar") and 0 or 8
+  local inset = (style == "bar" or style == "ribbon") and 0 or 8
   plate:SetPoint("TOPLEFT", inset, -1)
   plate:SetPoint("BOTTOMRIGHT", -inset, 1)
-  local shape = (style == "bar") and { corner = "square", radius = 0, border = 0 } or nil
+  local shape = (style == "bar" or style == "ribbon") and { corner = "square", radius = 0, border = 0 } or nil
   if style == "fill" then shape = { corner = cur.shape.nav.corner == "square" and "square" or "round", radius = cur.shape.nav.radius or 6, border = 0 } end
   if style == "slant" then shape = { corner = "slant", radius = 0, border = 0 } end
   T.Skin(plate, "nav", { shape = shape })
   local textC, iconC = nil, nil
   local hov = b.hover and not on
-  if style == "bar" then
+  if rawget(b, "rib") then b.rib:Hide() end
+  if style == "ribbon" then
+    -- A ribbon bookmark across the selected row, its tail cut like a swallowtail.
+    if not rawget(b, "rib") then
+      b.rib = plate:CreateTexture(nil, "ARTWORK")
+      b.rib:SetTexture(ART .. "ribbon")
+      b.rib:SetPoint("TOPLEFT", -4, 0)
+      b.rib:SetPoint("BOTTOMRIGHT", -6, 0)
+    end
+    T.SetRaw(plate, { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.8 or 0 }, { 0, 0, 0, 0 })
+    if on then
+      local R = T.C("ribbon")
+      b.rib:SetVertexColor(R[1], R[2], R[3], 1)
+      b.rib:Show()
+      textC = T.C("onAccent") iconC = T.C("onAccent")
+    end
+  elseif style == "bar" then
     T.SetRaw(plate, { O[1], O[2], O[3], on and math.min(1, (O[4] or 0.08) * 0.75) or hov and (O[4] or 0.08) * 0.4 or 0 }, { 0, 0, 0, 0 })
   elseif style == "fill" then
     T.SetRaw(plate, on and { A[1], A[2], A[3], 0.18 } or { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.6 or 0 }, { 0, 0, 0, 0 })
@@ -1018,6 +1348,22 @@ function T.NavPaint(b, on)
     b.icon:SetVertexColor(c[1], c[2], c[3])
     b.icon:SetAlpha(on and 1 or 0.85)
   end
+end
+
+-- A small bookmark ribbon on the right edge of a pinned sidebar tab.
+local marks = setmetatable({}, { __mode = "k" })
+function T.PinMark(b, on)
+  if not rawget(b, "mark") then
+    if not on then return end
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetTexture(ART .. "bookmark")
+    b.mark:SetSize(7, 15)
+    b.mark:SetPoint("TOPRIGHT", b, "TOPRIGHT", -14, 1)
+  end
+  marks[b] = on and true or nil
+  local R = T.C("ribbon")
+  b.mark:SetVertexColor(R[1], R[2], R[3], 0.95)
+  b.mark:SetShown(on and true or false)
 end
 
 ---------------------------------------------------------------------------
@@ -1060,9 +1406,15 @@ function T.Apply(th)
     elseif e.gray then
       local r, g, b = T.Gray(e.gray)
       fs:SetTextColor(r, g, b, e.alpha or 1)
+    elseif e.rgb then
+      fs:SetTextColor(e.rgb[1], e.rgb[2], e.rgb[3], e.rgb[4] or 1)
     end
+    local raw = rawget(fs, "ledgerRaw")
+    if raw and not e.disp then fs:SetText(raw) end
   end
   for b in pairs(navs) do T.NavPaint(b) end
+  for b in pairs(marks) do T.PinMark(b, true) end
+  for box in pairs(edits) do T.Edit(box) end
   for _, fn in ipairs(listeners) do pcall(fn, cur) end
 end
 
@@ -1105,7 +1457,7 @@ end
 -- Share: the base template and your changes as one line (LOAT1).
 function T.Export(name)
   local ch = T.Choice()
-  return ns.Share.Encode("LOAT1", { b = ch.base or "ledger", c = ch.custom or {}, n = name })
+  return ns.Share.Encode("LOAT1", { b = ch.base or "book", c = ch.custom or {}, n = name })
 end
 
 -- Only known keys and plain values come in.
@@ -1135,7 +1487,7 @@ end
 function T.Import(text)
   local tag, t = ns.Share.Decode(text)
   if tag ~= "LOAT1" or type(t) ~= "table" then return false, "That is not a Ledger theme (it starts with LOAT1)." end
-  local base = type(t.b) == "string" and T.BY_ID[t.b] and t.b or "ledger"
+  local base = type(t.b) == "string" and T.BY_ID[t.b] and t.b or "book"
   local ch = T.Choice()
   ch.base, ch.custom = base, clean(t.c, BASE, 0) or {}
   T.Load()
@@ -1147,7 +1499,7 @@ function T.Save(name)
   local st = themeSettings()
   st.saved = st.saved or {}
   local ch = T.Choice()
-  st.saved[name] = { base = ch.base or "ledger", custom = merge(ch.custom or {}, nil) }
+  st.saved[name] = { base = ch.base or "book", custom = merge(ch.custom or {}, nil) }
 end
 function T.LoadSaved(name)
   local st = themeSettings()

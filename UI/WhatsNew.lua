@@ -21,10 +21,13 @@ News.LIST = {
     { "star", "Wish list", "Ctrl+Alt-click any item (or /loa wish) to want it. See its auction price, the farm time it is worth, which alt has one and where it comes from, learned from your runs, loot and vendors. Turn a price into a gold goal with Save for it." },
     { "chart", "Suggested gear", "Pick your spec and Pre-Raid, Raid or PvP, and the Wish list tab suggests the best item per slot from the gear Ledger has seen, scored with its own stat weights, with the upgrade over what you wear. Save it as a BIS list and share it with other players as a line of text." },
     { "door", "Best dungeon for your level", "The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or gold per hour at the top level." },
-    { "spark", "Themes", "Nine looks to pick from in Options > Appearance (or /loa theme): Ledger, Old School, Slate, Frost, Neon, Horde, Alliance, Void and High contrast. Change any color, font, corner, border, texture or glow, use your own art, save your themes, give a character its own, and share them as text." },
+    { "spark", "The Ledger Book", "The new default look: parchment pages, numbers in ink, a ribbon bookmark on the open tab and on pinned tabs, and a wax seal on goals you reached. Liked the old look? Pick Ledger Classic in Options > Appearance." },
+    { "spark", "Themes", "16 looks to pick from in Options > Appearance (or /loa theme), from Paper and Slate to Tavern, Workshop, Blueprint, Arcane Glass and Moonlit, with corners that are rounded, cut, scooped, notched, pixel-stepped or ornate. Change any color, font, corner, border, texture or glow, use your own art, save your themes, give a character its own, and share them as text. Map pins and routes follow the theme, and digits line up in columns." },
+    { "coins", "Sounds and spoken alerts", "Ledger's own sounds: coins, a quill, a page turn, a wax seal and a chime, one per kind of alert, and the game's voice can read alerts aloud (Options > Tracking > Alerts)." },
+    { "chart", "Share card", "A summary of today, this week, this month or this session made for screenshots: the Share card button in the window footer, or /loa card." },
     { "chart", "Your own HUD", "Pick what the HUD shows from 16 widgets (gold per hour, farm, XP, reputation, goal, bags, best move now...), one line or cards, side by side or stacked, with size, lock, click-through, fade and combat hiding. Make a layout for farming, dungeons, questing or PvP and it switches by itself. Ctrl-click the HUD." },
     { "check", "Best move now and alerts", "The Alerts button in the window lists the most useful things to do now (full bags, a ready transmute, mail about to expire, things to sell, a goal falling behind) and every popup you may have missed." },
-    { "search", "Search everything", "Find tabs, settings, items on all your characters, guides and characters from one box: the Search button, /loa search, or a key binding." },
+    { "search", "Search", "The ledger window has a search box in its sidebar (tabs, characters, guides, items on all your characters), and the options window has one for settings that takes you right to them. /loa search or a key binding searches both." },
     { "person", "Your sidebar and profiles", "Right-click a tab to pin it to the top (with key bindings for pinned tabs), hide tabs you never use, pick the start tab, scale the window and let it fade while you move. Profiles save all your settings, per character too, and can be shared." },
     { "note", "Easier to read, easier to report", "Text size, window opacity, color-blind friendly colors and a high contrast theme. Hover a number to see how it is counted. /loa selftest checks your game for what Ledger needs, and a Ledger error now tells you how to report it." },
     { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news)." },
@@ -240,6 +243,7 @@ local function build()
   logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   frame.title:SetPoint("LEFT", logo, "RIGHT", 10, 0)
+  ns.Theme.Adopt(frame.title)
   local line = W.Flat(frame, "BORDER", 1, 1, 1, 0.08)
   line:SetHeight(1)
   line:SetPoint("TOPLEFT", 1, -48)

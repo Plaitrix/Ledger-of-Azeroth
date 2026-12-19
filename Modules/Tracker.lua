@@ -86,18 +86,13 @@ end
 -- Alerts
 ---------------------------------------------------------------------------
 function T.Sound(kind)
-  if ns.db.settings.alertSound == false or not PlaySound then return end
-  local id = 8959 -- raid warning
-  if SOUNDKIT then
-    if kind == "drop" or kind == "goal" then id = SOUNDKIT.UI_EPICLOOT_TOAST or SOUNDKIT.RAID_WARNING or id
-    else id = SOUNDKIT.RAID_WARNING or id end
-  end
-  pcall(PlaySound, id, "Master")
+  if ns.Sound then ns.Sound.Play(kind) end
 end
 
 local function alert(icon, title, text, kind)
-  if ns.Toast then ns.Toast(icon, title, text) else ns.Print(title, text or "") end
+  if ns.Toast then ns.Toast(icon, title, text, kind) else ns.Print(title, text or "") end
   T.Sound(kind)
+  if ns.Sound then ns.Sound.Speak(kind, title, text) end
 end
 T.Alert = alert
 
@@ -107,7 +102,7 @@ local function checkTargets()
       e.reached = true
       local link = ns.Prices.LinkFor(e.id)
       local name, _, _, _, _, _, _, _, _, icon = ns.GetItemInfo(link)
-      alert(icon, "Target reached", e.target .. " x " .. (name or link))
+      alert(icon, "Target reached", e.target .. " x " .. (name or link), "target")
     end
   end
 end
@@ -174,11 +169,11 @@ local function checkFarm()
   if t.gold and fs.coin + fs.value >= t.gold then
     t.done = true
     alert("Interface\\Icons\\INV_Misc_Coin_01", "Farm target reached",
-      ns.FormatMoney(fs.coin + fs.value, true) .. " in " .. ns.FormatDuration(fs.time) .. " (" .. ns.FormatMoney(fs.gph, true) .. "/h)")
+      ns.FormatMoney(fs.coin + fs.value, true) .. " in " .. ns.FormatDuration(fs.time) .. " (" .. ns.FormatMoney(fs.gph, true) .. "/h)", "target")
   elseif t.secs and fs.time >= t.secs then
     t.done = true
     alert("Interface\\Icons\\INV_Misc_PocketWatch_01", "Farm time is up",
-      ns.FormatDuration(fs.time) .. ": " .. ns.FormatMoney(fs.coin + fs.value, true) .. " (" .. ns.FormatMoney(fs.gph, true) .. "/h)")
+      ns.FormatDuration(fs.time) .. ": " .. ns.FormatMoney(fs.coin + fs.value, true) .. " (" .. ns.FormatMoney(fs.gph, true) .. "/h)", "target")
   end
 end
 

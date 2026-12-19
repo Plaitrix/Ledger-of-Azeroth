@@ -90,6 +90,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
       for _, tp in ipairs(T.TEMPLATES) do names[#names + 1] = tp.id end
       ns.Print("Themes: " .. table.concat(names, ", ") .. ".")
     end
+  elseif cmd == "card" or cmd == "share" then
+    ns.ShareCard.Toggle(arg ~= "" and arg or nil)
   elseif cmd == "search" or cmd == "find" then
     ns.Search.Open(arg ~= "" and arg or nil)
   elseif cmd == "selftest" or cmd == "test" then

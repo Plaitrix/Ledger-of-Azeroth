@@ -41,6 +41,8 @@ function UI.Text(parent, template, justify)
     local _, size, flags = fs:GetFont()
     if type(size) == "number" and size > 0 then T.Font(fs, size, flags) end
     T.TextColors(fs)
+    local r, g, b, a = fs:GetTextColor()
+    if type(r) == "number" then fs:SetTextColor(r, g, b, a) end
   end
   fs:SetJustifyH(justify or "LEFT")
   fs:SetWordWrap(false)

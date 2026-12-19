@@ -106,6 +106,7 @@ local function newTile(parent, tp)
   tile.name:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 0, -10)
   tile.name:SetPoint("RIGHT", tile, "RIGHT", -10, 0)
   tile.name:SetJustifyH("LEFT")
+  T.TextColors(tile.name)
   tile.name:SetTextColor(1, 1, 1)
   tile.desc = W.Text(tile, 11, 0.6, 0.6, 0.64)
   tile.desc:SetPoint("TOPLEFT", tile.name, "BOTTOMLEFT", 0, -4)
@@ -116,7 +117,7 @@ local function newTile(parent, tp)
   tile.check:SetPoint("TOPRIGHT", win, "BOTTOMRIGHT", 0, -12)
   tile:SetScript("OnClick", function(self)
     local ch = T.Choice()
-    if ch.custom and next(ch.custom) and (ch.base or "ledger") ~= self.id then
+    if ch.custom and next(ch.custom) and (ch.base or "book") ~= self.id then
       -- Your changes belong to the theme you made them on; a new pick starts clean.
       ns.Print("Theme: " .. T.BY_ID[self.id].theme.name .. ". Your earlier changes were cleared (save them first to keep them).")
     end
@@ -291,14 +292,14 @@ function TE.Fill(p)
           function() return T.Get().font.outline or "" end, function(v) T.SetValue({ "font", "outline" }, v) end) })
 
   p:Section("Shapes")
-  p:Row({ "Corners", W.Dropdown(p.c, 160, { { "square", "Square" }, { "round", "Rounded" }, { "cut", "Cut" } },
+  p:Row({ "Corners", W.Dropdown(p.c, 160, T.CORNERS,
           function() return shapeValue("corner") end, function(v) setShapes("corner", v) end),
           "The corners of windows, cards, boxes and buttons." },
         { "Corner size", W.Slider(p.c, 0, 16, 1, function() return shapeValue("radius") or 0 end,
           function(v) setShapes("radius", v) end) })
   p:Row({ "Border thickness", W.Slider(p.c, 0, 3, 1, function() return shapeValue("border") or 1 end,
           function(v) setShapes("border", v) end) },
-        { "Selected tab", W.Dropdown(p.c, 160, { { "bar", "Bar" }, { "fill", "Soft fill" }, { "slant", "Slanted tile" }, { "plate", "Framed plate" } },
+        { "Selected tab", W.Dropdown(p.c, 160, { { "bar", "Bar" }, { "fill", "Soft fill" }, { "slant", "Slanted tile" }, { "plate", "Framed plate" }, { "ribbon", "Ribbon bookmark" } },
           function() return T.Get().nav end, function(v) T.SetValue({ "nav" }, v) end),
           "How the selected tab in the sidebar looks." })
 
@@ -319,7 +320,7 @@ function TE.Fill(p)
           function(v) return v .. "%" end), "A soft light in the accent color around the window." },
         { "Undo my changes", W.Button(p.c, 150, "Reset to template", function()
           local ch = T.Choice()
-          T.Use(ch.base or "ledger", true)
+          T.Use(ch.base or "book", true)
         end) })
 
   p:Section("Easier to read")

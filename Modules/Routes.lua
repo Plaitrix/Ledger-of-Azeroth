@@ -19,7 +19,12 @@ local function all()
 end
 R.All = all
 
+-- The first color is the theme's route color.
 function R.Color(r)
+  if (r.color or 1) == 1 and ns.Theme and ns.Theme.C then
+    local c = ns.Theme.C("route")
+    return c[1], c[2], c[3]
+  end
   local c = R.COLORS[r.color or 1] or R.COLORS[1]
   return c[1], c[2], c[3]
 end

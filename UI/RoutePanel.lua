@@ -37,7 +37,8 @@ local function container() return WorldMapFrame and (WorldMapFrame.ScrollContain
 local lines, lUsed = {}, 0
 local dots, dUsed = {}, 0
 
-local function line(x1, y1, x2, y2, w, h, r, g, b, a, thick)
+local arrows, aUsed = {}, 0
+local function line(x1, y1, x2, y2, w, h, r, g, b, a, thick, sub)
   if not lineFrame.CreateLine then return end
   lUsed = lUsed + 1
   local l = lines[lUsed]
@@ -47,11 +48,31 @@ local function line(x1, y1, x2, y2, w, h, r, g, b, a, thick)
     lines[lUsed] = l
   end
   l:SetColorTexture(r, g, b, a)
+  if l.SetDrawLayer then l:SetDrawLayer("OVERLAY", sub or 1) end
   l:SetThickness(thick)
   l:SetStartPoint("TOPLEFT", lineFrame, x1 * w, -y1 * h)
   l:SetEndPoint("TOPLEFT", lineFrame, x2 * w, -y2 * h)
   l:Show()
 end
+-- A small arrow in the middle of a segment, pointing the way the route goes.
+local function arrow(x1, y1, x2, y2, w, h, size, r, g, b)
+  local dx, dy = (x2 - x1) * w, (y1 - y2) * h
+  if (dx * dx + dy * dy) < (size * 3) ^ 2 then return end
+  aUsed = aUsed + 1
+  local t = arrows[aUsed]
+  if not t then
+    t = lineFrame:CreateTexture(nil, "OVERLAY", nil, 3)
+    t:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\route_arrow")
+    arrows[aUsed] = t
+  end
+  t:SetSize(size, size)
+  t:SetVertexColor(r, g, b, 1)
+  t:ClearAllPoints()
+  t:SetPoint("CENTER", lineFrame, "TOPLEFT", (x1 + x2) / 2 * w, -(y1 + y2) / 2 * h)
+  if t.SetRotation then pcall(t.SetRotation, t, math.atan2(dy, dx)) end
+  t:Show()
+end
+
 local function dot(x, y, w, h, size, r, g, b)
   dUsed = dUsed + 1
   local d = dots[dUsed]
@@ -73,7 +94,8 @@ function RP.DrawWorld()
   end
   for i = 1, lUsed do lines[i]:Hide() end
   for i = 1, dUsed do dots[i]:Hide() end
-  lUsed, dUsed = 0, 0
+  for i = 1, aUsed do arrows[i]:Hide() end
+  lUsed, dUsed, aUsed = 0, 0, 0
   local id = mapID()
   if not id or not WorldMapFrame:IsShown() then return end
   local w, h = c:GetWidth() or 0, c:GetHeight() or 0
@@ -85,11 +107,19 @@ function RP.DrawWorld()
     if r.show ~= false or r == editing then
       local p, n = r.pts, R.Points(r)
       local cr, cg, cb = R.Color(r)
+      -- The theme decides the look: a ribbon (a darker edge under the line)
+      -- and arrows that show which way the route runs.
+      local m = ns.Theme and ns.Theme.Get().map or {}
+      local function seg(x1, y1, x2, y2, a)
+        if m.ribbon then line(x1, y1, x2, y2, w, h, cr * 0.3, cg * 0.3, cb * 0.3, a * 0.85, thick + 2 / scale, 0) end
+        line(x1, y1, x2, y2, w, h, cr, cg, cb, a, thick, 1)
+        if m.arrows then arrow(x1, y1, x2, y2, w, h, (thick * 2.6) + 4 / scale, math.min(1, cr * 0.35 + 0.65), math.min(1, cg * 0.35 + 0.65), math.min(1, cb * 0.35 + 0.65)) end
+      end
       for i = 1, n - 1 do
-        line(p[i * 2 - 1], p[i * 2], p[i * 2 + 1], p[i * 2 + 2], w, h, cr, cg, cb, 0.9, thick)
+        seg(p[i * 2 - 1], p[i * 2], p[i * 2 + 1], p[i * 2 + 2], 0.9)
       end
       if r.loop and n > 2 then
-        line(p[n * 2 - 1], p[n * 2], p[1], p[2], w, h, cr, cg, cb, r == editing and 0.4 or 0.9, thick)
+        seg(p[n * 2 - 1], p[n * 2], p[1], p[2], r == editing and 0.4 or 0.9)
       end
       if r == editing then
         for i = 1, n do
@@ -122,10 +152,11 @@ function RP.DrawMinimap()
       f:SetSize(4, 4)
       f.tex = f:CreateTexture(nil, "OVERLAY")
       f.tex:SetAllPoints()
+      f.tex:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\pin_disc")
       miniDots[used] = f
     end
     local cr, cg, cb = R.Color(r)
-    f.tex:SetColorTexture(cr, cg, cb, 0.9)
+    f.tex:SetVertexColor(cr, cg, cb, 0.9)
     HBDPins:AddMinimapIconMap(REF, f, zone, x, y, false, false)
   end
   for _, r in ipairs(R.List(zone)) do

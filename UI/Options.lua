@@ -87,11 +87,17 @@ end
 -- Every setting's name and help, for Search everything.
 Opt.index = {}
 function Page:Row(left, right)
+  local entries = {}
   for _, cell in ipairs({ left or false, right or false }) do
-    if cell and cell[1] then Opt.index[#Opt.index + 1] = { page = self.key, pageTitle = self.title, label = cell[1], tip = cell[3] } end
+    if cell and cell[1] then
+      local e = { page = self.key, pageTitle = self.title, label = cell[1], tip = cell[3] }
+      Opt.index[#Opt.index + 1] = e
+      entries[#entries + 1] = e
+    end
   end
   local parent, x, y, w = self:Spot(44)
   local row = CreateFrame("Frame", nil, parent)
+  for _, e in ipairs(entries) do e.row, e.y, e.scroll = row, y, self.scroll end
   row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
   row:SetSize(w, 44)
   self.rowIndex = self.rowIndex + 1
@@ -370,6 +376,40 @@ local function buildPages(parent)
           "Big drops, gold goals, watched items reaching their target, and farm session targets." },
         { "Chat line for each lap", W.Toggle(p.c, function() return S().lapAlert ~= false end, function(v) S().lapAlert = v end),
           "When you finish a lap of a route during a farm session, the lap time is printed in chat." })
+  -- Ledger's own sounds, one per kind of alert (the theme can pick them too).
+  do
+    local SD = ns.Sound
+    local opts = {}
+    for _, o in ipairs(SD.SOUNDS) do opts[#opts + 1] = { o[1], o[2] } end
+    local themeOpt = { { "", "Theme's choice" } }
+    for _, o in ipairs(opts) do themeOpt[#themeOpt + 1] = o end
+    local row = {}
+    for _, k in ipairs(SD.KINDS) do
+      local kind = k[1]
+      row[#row + 1] = { k[2] .. " sound", W.Dropdown(p.c, 150, themeOpt, function() return (S().soundFor or {})[kind] or "" end,
+        function(v)
+          S().soundFor = S().soundFor or {}
+          S().soundFor[kind] = (v ~= "") and v or nil
+          SD.PlayId(SD.For(kind), kind)
+        end), "Ledger's own sounds: coins, a quill, a page turn, a wax seal and a chime. Picking one plays it." }
+      if #row == 2 then p:Row(row[1], row[2]) row = {} end
+    end
+    if #row == 1 then p:Row(row[1]) end
+    p:Row({ "Read alerts aloud", W.Toggle(p.c, function() return S().speak end, function(v) S().speak = v and true or nil end),
+            "The game's text to speech reads each alert out loud (big drops, goals, targets, wish list items). Uses the voices your game has under Accessibility." },
+          { "Test the voice", W.Button(p.c, 140, "Say something", function()
+            if not SD.CanSpeak() then ns.Print("Text to speech is not available in this game client, or it has no voices.") return end
+            SD.Say("Ledger of Azeroth. Big drop: 12 gold.")
+          end) })
+    local voiceOpts = function()
+      local out = {}
+      for i, v in ipairs(SD.Voices()) do out[#out + 1] = { i, (type(v) == "table" and v.name) or ("Voice " .. i) } end
+      if #out == 0 then out[1] = { 1, "No voices found" } end
+      return out
+    end
+    p:Row({ "Voice", W.Dropdown(p.c, 200, voiceOpts(), function() return S().speakVoice or 1 end, function(v) S().speakVoice = v end) },
+          { "Speed", W.Slider(p.c, -5, 5, 1, function() return S().speakRate or 0 end, function(v) S().speakRate = v end) })
+  end
   p:Section("Characters and leveling")
   p:Row({ "Read /played at login", W.Toggle(p.c, function() return S().playedAtLogin end, function(v) S().playedAtLogin = v end),
           "Keeps the total played time on the Characters tab up to date. The game prints the /played lines in chat when it is read, so this is off by default; the Read /played button on the Characters tab does the same once." },
@@ -603,6 +643,7 @@ local function buildPages(parent)
     { "/loa rep | alts | leveling | wish", "Reputation, Characters, Leveling, Wish list" },
     { "/loa news", "What's New: the changes in each version" },
     { "/loa search [text]", "Search tabs, settings, items, guides, characters" },
+    { "/loa card [today|week|month|session]", "Share card for screenshots" },
     { "/loa theme [name]", "Appearance options, or switch to a theme (e.g. neon)" },
     { "/loa welcome", "Start the guided tour again" },
     { "/loa help", "List every command in chat" },
@@ -748,6 +789,10 @@ local function build()
   local close = W.Button(win, 30, "X", function() win:Hide() end)
   close:SetHeight(30)
   close:SetPoint("TOPRIGHT", -14, -14)
+  -- Search box: finds settings in these pages only.
+  local find = ns.Search.Box(win, "options", 200)
+  find:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  win.search = find
 
   -- Footer
   local footLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
@@ -820,6 +865,26 @@ function Opt.Open(page)
   if not win then build() end
   win:Show()
   if page then selectPage(page) end
+end
+
+-- Open the page of a setting found by search, scroll to it and flash it.
+function Opt.Reveal(e)
+  Opt.Open(e.page)
+  if e.scroll and e.y and e.scroll.SetVerticalScroll then
+    local max = e.scroll.GetVerticalScrollRange and e.scroll:GetVerticalScrollRange() or 0
+    pcall(e.scroll.SetVerticalScroll, e.scroll, math.max(0, math.min(max, e.y - 40)))
+  end
+  local row = e.row
+  if not row then return end
+  if not rawget(row, "flash") then
+    row.flash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    row.flash:SetTexture("Interface\\Buttons\\WHITE8x8")
+    row.flash:SetAllPoints()
+  end
+  local A = UI.W.ACCENT
+  row.flash:SetVertexColor(A[1], A[2], A[3], 0.25)
+  row.flash:Show()
+  C_Timer.After(1.6, function() row.flash:Hide() end)
 end
 
 -- Build the window (hidden) so its settings can be searched.

@@ -3,10 +3,20 @@
 ## 1.5.0
 
 **Themes** (Options > Appearance, `/loa theme`)
-- Nine themes: Ledger, Old School, Slate, Frost, Neon, Horde, Alliance, Void and High contrast. They change the ledger window, the options, the HUD and the small windows, with their own fonts, corner shapes (square, rounded, cut, slanted), borders, textures, glow and sidebar style.
-- Change any part: colors, the three fonts (fonts from other addons through LibSharedMedia too), corners, border thickness, the selected-tab style, a background texture or your own art, darker edges and glow.
+- The new default look is the **Ledger Book**: parchment pages, numbers in ink, a red ribbon bookmark on the open tab and on pinned tabs, and a wax seal on goals you reached.
+- 16 themes in all: Ledger Book, Ledger Classic (the old look), Old School, Slate, Frost, Neon, Horde, Alliance, Void, Paper (clean and light), Tavern (dark wood and leather), Workshop (brass and leather), Blueprint (an engineer's plan), Arcane Glass (stained glass), Moonlit (silver and marble) and High contrast. They change the ledger window, the options, the HUD and the small windows, with their own fonts, corner shapes, borders, textures, glow and sidebar style.
+- Corner shapes: square, rounded, cut, slanted, scooped, notched, pixel steps and ornate. Textures: parchment, paper, leather, wood, stone, iron, linen, marble, stained glass, blueprint grid, nebula, frost and more, or your own art.
+- Change any part: colors, the three fonts (fonts from other addons through LibSharedMedia too), corners, border thickness, the selected-tab style (now also a ribbon bookmark), darker edges and glow.
+- Digits in Ledger's own fonts are all the same width, so amounts line up in columns. New font: EB Garamond.
+- Light themes darken bright text colors (item quality colors too) so they stay readable on the page.
+- Map pins and route lines follow the theme: a ring and glow around pins, routes drawn as ribbons with arrows that show the way, and the first route color is the theme's.
 - Text size, window opacity, color-blind friendly colors (blue and orange for gains and losses).
 - Save your own themes, give a character its own theme, and share themes as a line of text (LOAT1).
+
+**Sounds, spoken alerts and the share card**
+- Ledger has its own sounds now: coins for a big drop, a wax seal for a goal reached, a quill for targets, a chime for wish list items and a page turn for other alerts. Pick another per alert, or the game's sound (Options > Tracking > Alerts).
+- Read alerts aloud: the game's text to speech says each alert out loud, with your pick of voice and speed. Off by default.
+- Share card (the button in the window footer, or `/loa card`): today, this week, this month or this session as a designed card for screenshots. Take picture hides everything else for a moment and saves the screenshot.
 
 **Your own HUD** (Ctrl-click the HUD, or `/loa hud edit`)
 - 16 widgets: gold per hour, session time, today, week, month, lifetime, gold on the character, farm session, XP, guide step, watched items, watched reputation, gold goal, free bag slots, best move now, next cooldown and unread alerts.
@@ -17,15 +27,17 @@
 **Best move now and alerts**
 - The Alerts button in the window header lists the most useful things to do now (full bags, a ready cooldown, mail about to expire, items worth selling, a gold goal falling behind, your best farm) and the last 50 popups. Alt-click the HUD to go to the best move.
 
-**Search everything** (`/loa search`, the Search button, or a key binding)
-- Tabs, settings, items on all your characters, guides and characters in one box.
+**Search**
+- The ledger window has a search box at the top of the sidebar: tabs, characters, guides and items on all your characters.
+- The options window has its own search box: it finds settings and takes you to them (the page opens, scrolls to the setting and flashes it).
+- `/loa search` or a key binding opens one box that searches both.
 
 **Sidebar, window and profiles**
 - Right-click a tab to pin it to the top; key bindings open pinned tabs 1 to 5. Hide tabs you never use, pick the tab the window opens on, scale the window, and let it fade while you move (Options > General).
 - Profiles: save all settings under a name, load them, give a character its own profile, and share profiles as text (LOAP1). Your data is never part of a profile.
 
 **For bug reports**
-- `/loa selftest` checks that the game gives Ledger the functions, fonts and art it needs.
+- `/loa selftest` checks that the game gives Ledger the functions, fonts and art it needs, and checks a few game functions for later features (waypoints, quests on the map, talents, guild bank, text to speech, Auctionator).
 - The first Ledger error of a session shows a popup that says how to copy it (`/loa debug`).
 - Ledger quietly starts recording where items come from, quest givers and objective spots, quest pay and time, boss drops and run times, for features in later versions.
 

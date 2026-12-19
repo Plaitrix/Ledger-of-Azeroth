@@ -211,6 +211,7 @@ end
 ---------------------------------------------------------------------------
 function W.EditBox(parent, width, get, set)
   local f = CreateFrame("EditBox", nil, parent)
+  ns.Theme.Edit(f)
   f:SetSize(width or 170, 24)
   W.Box(f)
   f:SetFontObject(GameFontHighlightSmall)

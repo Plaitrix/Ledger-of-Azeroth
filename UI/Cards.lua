@@ -502,6 +502,7 @@ end
 ---------------------------------------------------------------------------
 function C.Search(parent, width, hintText, onChange)
   local box = CreateFrame("EditBox", nil, parent)
+  ns.Theme.Edit(box)
   box:SetSize(width, 24)
   W.Box(box)
   box:SetBackdropColor(0.04, 0.04, 0.05, 0.8)
