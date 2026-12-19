@@ -90,9 +90,16 @@ local function onTakeMail(index)
     -- fallback: the subject reads "Auction successful: Copper Ore (35)"
     count = type(subject) == "string" and tonumber(subject:match("%((%d+)%)%s*$")) or 1
   end
+  -- The same mail can be taken twice in a moment (money, then the item, or
+  -- by a mail addon). Two sales of the same item at the same price are two
+  -- mails, though: they were sent at different times, or sit at another
+  -- place in the inbox.
   local key = tostring(subject) .. tostring(money) .. tostring(itemName)
-  if handled[key] and GetTime() - handled[key] < 5 then return end
-  handled[key] = GetTime()
+  local sent = (type(daysLeft) == "number" and not ns.IsSecret(daysLeft)) and (daysLeft * 86400) or nil
+  local now = GetTime()
+  local last = handled[key]
+  if last and now - last.at < 5 and last.index == index and (not sent or not last.sent or math.abs(sent - last.sent) < 6) then return end
+  handled[key] = { at = now, index = index, sent = sent }
   if money and money > 0 and ns.Ledger then
     deposit = math.min(deposit or 0, money)
     ns.Ledger.Expect(money, "ahsale", { ahsale = money - deposit, ahrefund = deposit })

@@ -68,6 +68,26 @@ Doc.Add("auctions", "Auction history", function(fix)
       end
     end
   end
+  -- Sold, but its gold never came, while a twin sale of the same item at
+  -- the same price was taken from the mail later. Before 1.5.0 two equal
+  -- sale mails taken together counted as one: the second sale comes back.
+  local sales = ns.db.sales or {}
+  for _, a in ipairs(list) do
+    if type(a) == "table" and (a.pend or 0) > 0 and a.status == "sold" and a.soldAt and not a.pendGuess then
+      local twin
+      for _, sl in ipairs(sales) do
+        if sl.kind == "auction" and sl.char == a.char and sl.name == a.name and (sl.qty or 1) == a.pend
+          and sl.gross == (a.unit or 0) * a.pend and (sl.t or 0) > a.soldAt + 60 then twin = sl break end
+      end
+      if twin then
+        out[#out + 1] = "auction " .. tostring(a.name) .. ": sold, but its sale mail was counted as a repeat of another" .. (fix and " (sale added back)" or "")
+        if fix and ns.Sales and ns.Sales.Add then
+          ns.Sales.Add({ t = twin.t, kind = "auction", char = a.char, name = a.name, link = twin.link, qty = a.pend,
+            gross = twin.gross, net = twin.net, cut = twin.cut, soldAt = a.soldAt, repaired = true })
+        end
+      end
+    end
+  end
   sweep(list, function(a)
     if bad(a.qty) or bad(a.unit) or bad(a.t) then return "a number is broken" end
     if (a.qty or 1) <= 0 then return "quantity " .. tostring(a.qty) end
