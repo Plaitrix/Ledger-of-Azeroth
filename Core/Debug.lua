@@ -56,8 +56,9 @@ function ns.SaveReport(kind, text)
   for line in (text .. "\n"):gmatch("(.-)\n") do R[kind].lines[#R[kind].lines + 1] = line end
 end
 
-function D.ShowText(titleText, hintText, text, accept)
-  if not accept then pcall(ns.SaveReport, titleText or "report", text) end
+-- noSave: not a report (a backup, data sizes): don't keep a copy for the developer.
+function D.ShowText(titleText, hintText, text, accept, noSave)
+  if not accept and not noSave then pcall(ns.SaveReport, titleText or "report", text) end
   if not accept and type(hintText) == "string" and hintText:find("developer") then
     hintText = hintText .. " Also saved for the developer at your next /reload."
   end

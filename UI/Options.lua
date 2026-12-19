@@ -573,6 +573,12 @@ local function buildPages(parent)
   p:Row({ "Data dump for the developer", W.Button(p.c, 160, "Open data dump", function() ns.DataDump.Show() end, true),
           "Everything Ledger has learned (runs, kills, boss loot, item sources, quests, nodes, sales, leveling) as text to send for better guides and bug fixes. Other players' names are left out. Same as /loa datadump; /loa datadump list shows the parts." },
         { "", W.Button(p.c, 160, "List the parts", function() ns.DataDump.Show("list") end) })
+  p:Section("Backup and size")
+  p:Row({ "Backup of all your data", W.Button(p.c, 160, "Make a backup", function() ns.Backup.Show() end, true),
+          "One line of text with everything Ledger keeps (all characters, settings, guides, history). Keep it in a text file. Same as /loa backup." },
+        { "", W.Button(p.c, 160, "Restore a backup", function() ns.Backup.ShowRestore() end) })
+  p:Row({ "How big your data is", W.Button(p.c, 160, "Show data sizes", function() ns.Backup.ShowSizes() end),
+          "How much each kind of record takes, biggest first. Same as /loa datasize." })
   p:Section("Everything")
   p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
           "Starts Ledger of Azeroth from scratch and reloads the UI." })
@@ -687,6 +693,8 @@ local function buildPages(parent)
     { "/loa theme [name]", "Appearance options, or switch to a theme (e.g. neon)" },
     { "/loa welcome", "Start the guided tour again" },
     { "/loa undo", "Undo the last delete (also a button for 10 seconds)" },
+    { "/loa backup | restore", "All your Ledger data as one line of text, and read it back" },
+    { "/loa datasize", "How big each kind of record is" },
     { "/loa quiet [minutes | off | dungeons]", "Mute alert pop-ups, sounds and speech for a while" },
     { "/loa ignore [item]", "List ignored items, or ignore an item in loot value" },
     { "/loa yesterday", "What you made yesterday, and your best farm" },

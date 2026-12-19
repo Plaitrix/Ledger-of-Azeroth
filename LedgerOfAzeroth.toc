@@ -59,6 +59,8 @@ Modules\Bis.lua
 Modules\GuideSteps.lua
 Modules\Advisor.lua
 Modules\Recorder.lua
+Modules\FarmLots.lua
+Modules\Backup.lua
 Modules\Comfort.lua
 UI\Skin.lua
 UI\Theme.lua

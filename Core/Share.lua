@@ -19,6 +19,7 @@ ns.Share = Share
 --   boolean T / F
 --   table   { key value key value ... }
 ---------------------------------------------------------------------------
+local SER_DEPTH = 8
 local function ser(v, out, depth)
   local t = type(v)
   if t == "string" then
@@ -31,7 +32,7 @@ local function ser(v, out, depth)
   elseif t == "boolean" then
     out[#out + 1] = v and "T" or "F"
   elseif t == "table" then
-    if depth > 8 then error("too deep") end
+    if depth > SER_DEPTH then error("too deep") end
     out[#out + 1] = "{"
     -- Sorted keys, so the same table always gives the same text.
     local keys = {}
@@ -56,17 +57,25 @@ local function ser(v, out, depth)
   end
 end
 
-function Share.Serialize(v)
+-- big: a whole-data backup (deeper tables allowed).
+function Share.Serialize(v, big)
   local out = {}
-  ser(v, out, 0)
+  SER_DEPTH = big and 24 or 8
+  local ok, err = pcall(ser, v, out, 0)
+  SER_DEPTH = 8
+  if not ok then error(err, 0) end
   return table.concat(out)
 end
 
 local MAX_STRING, MAX_ITEMS, MAX_DEPTH = 20000, 40000, 8
 
 -- Returns the value, or nil and a reason.
-function Share.Deserialize(s)
+-- big: your own whole-data backup, with much higher limits (it still only
+-- builds plain tables).
+function Share.Deserialize(s, big)
   if type(s) ~= "string" then return nil, "no text" end
+  local MAX_STRING, MAX_ITEMS, MAX_DEPTH = MAX_STRING, MAX_ITEMS, MAX_DEPTH
+  if big then MAX_STRING, MAX_ITEMS, MAX_DEPTH = 400000, 20000000, 24 end
   local pos, count = 1, 0
   local read
   read = function(depth)
@@ -155,20 +164,20 @@ local function checksum(s)
   return out
 end
 
-function Share.Encode(tag, value)
-  local data = Share.ToBase64(Share.Serialize(value))
+function Share.Encode(tag, value, big)
+  local data = Share.ToBase64(Share.Serialize(value, big))
   return tag .. "!" .. data .. "!" .. checksum(data)
 end
 
 -- Returns tag, value; or nil and a message for the player.
-function Share.Decode(text)
+function Share.Decode(text, big)
   text = (text or ""):gsub("%s+", "")
   local tag, data, sum = text:match("^(%u+%d+)!([%w%+/=]+)!(%w+)$")
   if not tag then return nil, "That is not a Ledger of Azeroth text. Copy the whole line." end
   if checksum(data) ~= sum:lower() then return nil, "The text is cut off or changed. Copy the whole line again." end
   local raw = Share.FromBase64(data)
   if not raw then return nil, "The text is damaged." end
-  local value = Share.Deserialize(raw)
+  local value = Share.Deserialize(raw, big)
   if type(value) ~= "table" then return nil, "The text is damaged." end
   return tag, value
 end

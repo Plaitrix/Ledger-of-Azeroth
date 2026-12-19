@@ -38,6 +38,10 @@ local APIS = {
   { "Auctionator.API.v1", "Auctionator prices (optional)" },
 }
 
+-- Limits for /loa selftest. Set from a year of demo data in tests/t_perf.lua
+-- (see tests/out/perf.txt) with room to spare.
+ST.BUDGET = { readyMs = 250, memoryKB = 60000, dataKB = 20000 }
+
 function ST.Run()
   local lines, bad = {}, 0
   local function add(ok, text)
@@ -84,6 +88,18 @@ function ST.Run()
   lines[#lines + 1] = "     runs " .. #(db.runs or {}) .. ", farms " .. count(db.farms) .. ", item origins " .. count(db.itemOrigin) ..
     ", quests seen " .. count(db.questData) .. ", bosses " .. count(db.bossDrops)
   lines[#lines + 1] = "     theme " .. tostring(ns.Theme.Get().id) .. ", HUD layout " .. tostring(select(2, ns.HUD.Active()))
+  -- Performance budget: start-up time, memory and data size against limits.
+  local _, bytes = ns.Backup.Sizes()
+  local mem = ns.Perf and ns.Perf.Memory and ns.Perf.Memory()
+  local B = ST.BUDGET
+  local kb = math.floor(bytes / 1024 + 0.5)
+  add(not ns.readyMs or ns.readyMs <= B.readyMs, "start-up " .. (ns.readyMs and (math.floor(ns.readyMs + 0.5) .. " ms") or "not measured") .. " (budget " .. B.readyMs .. " ms)")
+  add(not mem or mem <= B.memoryKB, "memory " .. (mem and (math.floor(mem + 0.5) .. " KB") or "unknown") .. " (budget " .. B.memoryKB .. " KB)")
+  add(kb <= B.dataKB, "saved data about " .. kb .. " KB (budget " .. B.dataKB .. " KB)")
+  if ns.FarmLots then
+    local c = ns.FarmLots.Counts()
+    lines[#lines + 1] = "     farm lots: " .. c.lots .. " open lots of " .. c.items .. " items, " .. c.farms .. " farms with sales"
+  end
 
   lines[#lines + 1] = ""
   local errs = ns.errors or {}

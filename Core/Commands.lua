@@ -10,6 +10,12 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.MainWindow.Toggle()
   elseif cmd == "options" or cmd == "config" or cmd == "settings" then
     ns.Options.Open()
+  elseif cmd == "backup" then
+    ns.Backup.Show()
+  elseif cmd == "restore" then
+    ns.Backup.ShowRestore()
+  elseif cmd == "datasize" or cmd == "sizes" then
+    if arg == "clear" then ns.Backup.ClearDev() else ns.Backup.ShowSizes() end
   elseif cmd == "undo" then
     ns.Undo.Undo()
   elseif cmd == "quiet" then
@@ -275,6 +281,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa pins size <4-32> | alpha <10-100>  - pin size and opacity")
     print("  /loa pause | reset  - pause or restart the session")
     print("  /loa undo  - undo the last delete")
+    print("  /loa backup | restore  - all your Ledger data as one line of text, and read it back")
+    print("  /loa datasize  - how big each kind of record is")
     print("  /loa quiet [minutes | off | dungeons]  - mute alert pop-ups, sounds and speech for a while")
     print("  /loa ignore [item]  - list ignored items, or ignore an item in loot value")
     print("  /loa yesterday  - what you made yesterday")

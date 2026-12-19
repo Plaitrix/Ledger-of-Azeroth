@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.5 (in progress)
+
+**Under the hood**
+- **Farm lots:** every stack you loot is remembered with the farm session it came from. When an item sells, the oldest stacks go first, and the money is credited to their farm. 1.6.0 uses this for real gold per hour; loot from before 1.5.5 counts as unknown origin.
+- **Backup:** `/loa backup` gives all your Ledger data as one line of text; `/loa restore` reads it back, asks first, and `/loa undo` puts your old data back. Also in Options > Data.
+- **Data sizes:** `/loa datasize` (or Options > Data) shows how big each kind of record is.
+- **Performance budget:** `/loa selftest` shows Ledger's start-up time, memory and data size against set limits. A test plays a year of made-up data to keep it fast.
+
 ## 1.5.0
 
 **Themes** (Options > Appearance, `/loa theme`)

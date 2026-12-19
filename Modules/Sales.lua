@@ -156,6 +156,7 @@ local function onBuyback(index)
     local s = list[i]
     if s.kind == "vendor" and ns.ItemIDFromLink(s.link) == id then
       table.remove(list, i)
+      s.boughtBack = true -- listeners take it back out (see FarmLots)
       ns:Fire("SALE", s)
       return
     end

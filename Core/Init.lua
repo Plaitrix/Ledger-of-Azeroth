@@ -322,7 +322,11 @@ ns:On("PLAYER_LOGIN", function()
   ns.char.faction = UnitFactionGroup and UnitFactionGroup("player") or ns.char.faction
   ns.char.fullName = full or first
   ns.char.level = UnitLevel("player")
+  -- How long Ledger's own start-up takes (the performance budget in /loa selftest).
+  local clock = debugprofilestop
+  local t0 = clock and clock()
   ns:Fire("READY")
+  ns.readyMs = t0 and (clock() - t0) or nil
 end)
 
 ---------------------------------------------------------------------------
