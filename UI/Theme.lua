@@ -755,10 +755,45 @@ function T.Choice()
   return st, false
 end
 
+-- Readable text on every theme: each text color must reach a minimum
+-- contrast against the window color. Colors that fall short are moved
+-- toward white (dark themes) or black (light themes) until they do.
+local function lum(c)
+  local function ch(v) v = v or 0 return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
+end
+local function ratio(a, b)
+  local la, lb = lum(a), lum(b)
+  if la < lb then la, lb = lb, la end
+  return (la + 0.05) / (lb + 0.05)
+end
+T.Contrast = ratio
+-- The art over the window lightens or darkens it a little, so aim a bit higher.
+local MIN_CONTRAST = { dim = 4.2, sub = 4.8, label = 4.8, icon = 3.5, text = 7, title = 8.5, gold = 5, logo = 4.5 }
+local function readable(th)
+  local col = th.color
+  local bg = col and col.window
+  if not bg then return end
+  local toward = lum(bg) > 0.4 and 0 or 1
+  for key, need in pairs(MIN_CONTRAST) do
+    local c = col[key]
+    if type(c) == "table" and ratio(c, bg) < need then
+      local r, g, b = c[1], c[2], c[3]
+      for _ = 1, 40 do
+        r, g, b = r + (toward - r) * 0.06, g + (toward - g) * 0.06, b + (toward - b) * 0.06
+        if ratio({ r, g, b }, bg) >= need then break end
+      end
+      col[key] = rgba(r, g, b, c[4])
+    end
+  end
+end
+T.Readable = readable
+
 function T.Build(base, custom)
   local tp = T.BY_ID[base or "book"] or T.BY_ID.book
   local th = merge(tp.theme, custom or {})
   th.id = tp.id
+  readable(th)
   return th
 end
 
@@ -1266,6 +1301,9 @@ local RAMP = { { 0.46, "dim" }, { 0.6, "sub" }, { 0.66, "label" }, { 0.92, "text
 function T.Gray(l)
   if l <= RAMP[1][1] then
     local c = T.C("dim")
+    -- Darker grays get darker still on light pages, but never darker than
+    -- "dim" on dark ones, where they would sink into the background.
+    if not cur.light then return c[1], c[2], c[3] end
     local k = math.max(l / RAMP[1][1], 0)
     return c[1] * k, c[2] * k, c[3] * k
   end
@@ -1334,9 +1372,10 @@ local function inkHex(hex)
   end
   return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
 end
--- Inline |cAARRGGBB codes in a text, inked for light themes.
+-- Inline |cAARRGGBB codes in a text: grays follow the theme's text ramp on
+-- every theme, other colors are inked on light themes.
 function T.InkText(text)
-  if not cur.light or type(text) ~= "string" or not text:find("|c", 1, true) then return text end
+  if type(text) ~= "string" or not text:find("|c", 1, true) then return text end
   return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end))
 end
 
@@ -1368,7 +1407,7 @@ function T.TextColors(fs)
   fs.SetText = function(self, text, ...)
     if type(text) == "string" and text:find("|c", 1, true) then
       rawset(self, "ledgerRaw", text)
-      if cur.light then text = T.InkText(text) end
+      text = T.InkText(text)
     elseif rawget(self, "ledgerRaw") then
       rawset(self, "ledgerRaw", nil)
     end
@@ -1376,8 +1415,7 @@ function T.TextColors(fs)
   end
   if origFmt then
     fs.SetFormattedText = function(self, fmt, ...)
-      if cur.light then return fs.SetText(self, string.format(fmt, ...)) end
-      return origFmt(self, fmt, ...)
+      return fs.SetText(self, string.format(fmt, ...))
     end
   end
   rawset(fs, "SetTextRaw", origSet)
