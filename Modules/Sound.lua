@@ -54,6 +54,7 @@ function S.PlayId(id, kind)
 end
 
 function S.Play(kind)
+  if ns.simulating then return end
   if settings().alertSound == false then return end
   S.PlayId(S.For(kind), kind)
 end
@@ -103,6 +104,7 @@ function S.Say(text)
 end
 
 function S.Speak(kind, title, text)
+  if ns.simulating then return end
   local st = settings()
   if not st.speak then return end
   kind = DEFAULT[kind or ""] and kind or "alert"

@@ -61,6 +61,7 @@ local function get()
 end
 
 function ns.Toast(icon, title, text, kind)
+  if ns.simulating then ns.simulated = (ns.simulated or 0) + 1 return end
   if ns.Advisor then ns.Advisor.Record(icon, title, text) end
   if not anchor then
     anchor = CreateFrame("Frame", nil, UIParent)

@@ -94,8 +94,14 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.ShareCard.Toggle(arg ~= "" and arg or nil)
   elseif cmd == "search" or cmd == "find" then
     ns.Search.Open(arg ~= "" and arg or nil)
-  elseif cmd == "selftest" or cmd == "test" then
+  elseif cmd == "selftest" then
     ns.SelfTest.Show()
+  elseif cmd == "simulate" or cmd == "sim" then
+    ns.Sim.Show(arg ~= "" and arg or nil)
+  elseif cmd == "autotest" or cmd == "layoutcheck" then
+    if arg == "tour" then ns.AutoTest.Tour() else ns.AutoTest.Run(arg == "all") end
+  elseif cmd == "lab" or cmd == "test" or cmd == "testlab" then
+    ns.TestLab.Toggle()
   elseif cmd == "debug" then
     ns.Debug.Show()
   elseif cmd == "char" then

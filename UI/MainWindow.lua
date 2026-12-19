@@ -1041,6 +1041,9 @@ function MW.Toggle()
   win:SetShown(not win:IsShown())
 end
 
+function MW.Frame() return win end
+function MW.Current() return activeTab end
+
 function MW.Show(tab)
   if not win then build() end
   win:Show()

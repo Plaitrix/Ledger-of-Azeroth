@@ -74,6 +74,7 @@ local function addSale(sale)
   while #list > 2000 do table.remove(list) end
   ns:Fire("SALE", sale)
 end
+Sales.Add = addSale -- the simulator sells through here too
 
 -- Called after the player takes money from mail #index (the mail's data is
 -- still readable right after the call; the server removes it later).

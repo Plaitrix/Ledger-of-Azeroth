@@ -22,3 +22,11 @@ A few rules the code follows:
 ## License of contributions
 
 Ledger of Azeroth is All Rights Reserved (see [LICENSE](LICENSE)). By sending a contribution you allow the author to use it in the addon under those terms. You keep the credit for your work, and contributors are named in the changelog.
+
+## Testing new features
+
+Every feature ships with its own tests, so testing stays fast as Ledger grows:
+
+- **Simulator** (`/loa simulate`): add a scenario with `ns.Sim.Add(id, name, expect, run)` that plays the feature's game moment through the real code and names the saved data it must change. The player's data is copied first and put back afterwards.
+- **Test lab** (`/loa lab`): add a row with `ns.TestLab.Add(id, name, whatToLookFor, buttonText, fn)` for anything a person has to see or hear (popups, sounds, the arrow).
+- **Layout check** (`/loa autotest`, `/loa autotest all`): needs nothing. New tabs and options pages are checked automatically for errors, overlapping or faint text and overlapping buttons.

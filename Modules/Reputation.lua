@@ -100,6 +100,7 @@ local function gained(id, delta, name)
   R.session.gains[id] = (R.session.gains[id] or 0) + delta
   ns:Fire("REPUTATION", id, delta, name)
 end
+R.Gained = gained -- the simulator gains reputation through here too
 
 local function standingChanged(f, oldReaction)
   local up = f.reaction > oldReaction

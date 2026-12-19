@@ -1,0 +1,249 @@
+-- Layout check (/loa autotest [all]): Ledger opens every tab and options
+-- page by itself, in the current theme or in every theme, and looks for
+-- problems a person would otherwise have to spot:
+--   errors while drawing, text running out of its window, text over text,
+--   buttons over buttons, text too faint to read, windows off the screen.
+-- Your theme choice is not changed: other themes are only shown, and your
+-- own theme and tab come back at the end.
+local _, ns = ...
+local AT = {}
+ns.AutoTest = AT
+
+local STEP = 0.25 -- seconds per screen, so each one is fully drawn
+local MAX_LINES = 250
+
+local function shown(r)
+  if not (r and r.IsVisible and r:IsVisible()) then return false end
+  local a = r.GetEffectiveAlpha and r:GetEffectiveAlpha() or 1
+  return (tonumber(a) or 1) > 0.05
+end
+
+-- Every shown font string and button below a frame.
+local function collect(f, texts, buttons, depth)
+  if depth > 40 or not shown(f) then return end
+  if f.GetRegions then
+    for _, r in ipairs({ f:GetRegions() }) do
+      if r.GetObjectType and r:GetObjectType() == "FontString" and shown(r) then
+        local t = r:GetText()
+        if t and t ~= "" and t:find("%S") then texts[#texts + 1] = r end
+      end
+    end
+  end
+  if f.GetObjectType and f:GetObjectType() == "Button" and f ~= nil then buttons[#buttons + 1] = f end
+  if f.GetChildren then
+    for _, c in ipairs({ f:GetChildren() }) do collect(c, texts, buttons, depth + 1) end
+  end
+end
+
+-- The box the letters of a font string really cover, in screen pixels.
+local function textRect(fs)
+  local l, r, t, b = fs:GetLeft(), fs:GetRight(), fs:GetTop(), fs:GetBottom()
+  if not (l and r and t and b) then return nil end
+  local s = fs:GetEffectiveScale()
+  local sw = math.min(fs:GetStringWidth() or 0, (r - l) > 1 and math.huge or 0)
+  local w = r - l
+  local tw = fs:GetStringWidth() or 0
+  local wraps = fs.CanWordWrap and fs:CanWordWrap() and fs:GetNumLines() and fs:GetNumLines() > 1
+  if wraps or tw > w then tw = math.min(tw, w) end
+  local j = fs:GetJustifyH()
+  local x1, x2
+  if j == "RIGHT" then x1, x2 = r - tw, r
+  elseif j == "CENTER" then x1, x2 = (l + r - tw) / 2, (l + r + tw) / 2
+  else x1, x2 = l, l + tw end
+  local th = math.min(fs:GetStringHeight() or (t - b), t - b)
+  local v = fs:GetJustifyV()
+  local y1, y2
+  if v == "TOP" then y1, y2 = t - th, t
+  elseif v == "BOTTOM" then y1, y2 = b, b + th
+  else y1, y2 = (t + b - th) / 2, (t + b + th) / 2 end
+  local _ = sw
+  return x1 * s, x2 * s, y1 * s, y2 * s
+end
+
+local function frameRect(f)
+  local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+  if not (l and r and t and b) then return nil end
+  local s = f:GetEffectiveScale()
+  return l * s, r * s, b * s, t * s
+end
+
+local function overlap(a1, a2, b1, b2) return math.min(a2, b2) - math.max(a1, b1) end
+
+local function snippet(fs)
+  local t = (fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("\n", " ")
+  if #t > 28 then t = t:sub(1, 26) .. ".." end
+  return "\"" .. t .. "\""
+end
+
+-- Is the font string inside a scroll frame's hidden part? Then it is fine
+-- for it to be outside the window.
+local function clipped(fs, win)
+  local p = fs:GetParent()
+  for _ = 1, 30 do
+    if not p or p == win then return false end
+    if p.GetObjectType and p:GetObjectType() == "ScrollFrame" then
+      local l, r, b, t = frameRect(p)
+      local x1, x2, y1, y2 = textRect(fs)
+      if l and x1 and (y2 < b or y1 > t or x2 < l or x1 > r) then return true end
+      return false
+    end
+    p = p:GetParent()
+  end
+  return false
+end
+
+local function check(win, where, out)
+  if not (win and win:IsVisible()) then return end
+  local texts, buttons = {}, {}
+  collect(win, texts, buttons, 0)
+  local wl, wr, wb, wt = frameRect(win)
+  local sl, sr, sb, st = frameRect(UIParent)
+  local function add(msg) if #out < MAX_LINES then out[#out + 1] = where .. ": " .. msg end end
+  if wl and sl and (wl < sl - 2 or wr > sr + 2 or wb < sb - 2 or wt > st + 2) then add("the window reaches past the screen") end
+  local bg = ns.Theme and ns.Theme.C("window")
+  local rects = {}
+  for _, fs in ipairs(texts) do
+    local x1, x2, y1, y2 = textRect(fs)
+    if x1 and not clipped(fs, win) then
+      rects[#rects + 1] = { fs, x1, x2, y1, y2 }
+      if wl and (x1 < wl - 1 or x2 > wr + 1 or y1 < wb - 1 or y2 > wt + 1) then add("text runs out of the window " .. snippet(fs)) end
+      -- Faint text: its color against the theme's window color.
+      if bg and ns.Theme.Contrast and fs.GetTextColor then
+        local r, g, b, a = fs:GetTextColor()
+        if r and (a or 1) > 0.5 and ns.Theme.Contrast({ r, g, b }, bg) < 2.6 then add("hard to read " .. snippet(fs)) end
+      end
+    end
+  end
+  for i = 1, #rects do
+    local a = rects[i]
+    for j = i + 1, #rects do
+      local b = rects[j]
+      if overlap(a[2], a[3], b[2], b[3]) > 3 and overlap(a[4], a[5], b[4], b[5]) > 3 then
+        add("text over text " .. snippet(a[1]) .. " and " .. snippet(b[1]))
+      end
+    end
+  end
+  local brects = {}
+  for _, bt in ipairs(buttons) do
+    local l, r, b, t = frameRect(bt)
+    if l and (r - l) > 8 and (t - b) > 8 then brects[#brects + 1] = { bt, l, r, b, t } end
+  end
+  for i = 1, #brects do
+    local a = brects[i]
+    for j = i + 1, #brects do
+      local b = brects[j]
+      if a[1]:GetParent() == b[1]:GetParent() and overlap(a[2], a[3], b[2], b[3]) > 4 and overlap(a[4], a[5], b[4], b[5]) > 4 then
+        local ta, tb = a[1].text or (a[1].GetFontString and a[1]:GetFontString()), b[1].text or (b[1].GetFontString and b[1]:GetFontString())
+        add("button over button " .. (ta and snippet(ta) or "?") .. " and " .. (tb and snippet(tb) or "?"))
+      end
+    end
+  end
+end
+
+-- One screen to look at: a theme plus a ledger tab or an options page.
+local function plan(allThemes)
+  local steps = {}
+  local themes = {}
+  if allThemes then for _, tp in ipairs(ns.Theme.TEMPLATES) do themes[#themes + 1] = tp.id end else themes[1] = false end
+  for _, th in ipairs(themes) do
+    for _, tab in ipairs(ns.MainWindow.TabNames()) do steps[#steps + 1] = { theme = th, tab = tab } end
+    for _, page in ipairs(ns.Options.Pages()) do steps[#steps + 1] = { theme = th, page = page } end
+    steps[#steps + 1] = { theme = th, card = true }
+  end
+  return steps
+end
+
+AT.running = false
+function AT.Run(allThemes)
+  if AT.running then ns.Print("Layout check is already running.") return end
+  if InCombatLockdown and InCombatLockdown() then ns.Print("Layout check: leave combat first.") return end
+  AT.running = true
+  local steps, out, i = plan(allThemes), {}, 0
+  local errorsBefore = #ns.errors
+  local firstError = ns.errors[1]
+  local startTab = ns.MainWindow.Current()
+  local curTheme
+  ns.Print("Layout check: " .. #steps .. " screens, about " .. math.ceil(#steps * STEP * 2) .. " seconds. Please don't click meanwhile.")
+  local function finish()
+    AT.running = false
+    if ns.Theme then ns.Theme.Load() end
+    if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+    if ns.ShareCard and LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end
+    ns.MainWindow.Show(startTab)
+    -- New errors caught while drawing.
+    local newErr = {}
+    for _, e in ipairs(ns.errors) do
+      if e == firstError then break end
+      newErr[#newErr + 1] = "ERROR " .. tostring(e.where) .. ": " .. tostring(e.err)
+    end
+    local lines = { "Ledger of Azeroth " .. tostring(ns.VERSION) .. " layout check: " .. #steps .. " screens, " ..
+      #out .. " problems, " .. #newErr .. " errors" .. (#out >= MAX_LINES and " (list cut at " .. MAX_LINES .. ")" or "") }
+    for _, l in ipairs(newErr) do lines[#lines + 1] = l end
+    for _, l in ipairs(out) do lines[#lines + 1] = l end
+    if #out == 0 and #newErr == 0 then lines[#lines + 1] = "Nothing found." end
+    local _ = errorsBefore
+    ns.Debug.ShowText("Ledger layout check", "Press Ctrl+C to copy it, then paste it to the developer.", table.concat(lines, "\n"))
+  end
+  local function nextStep()
+    i = i + 1
+    local s = steps[i]
+    if not s then finish() return end
+    if s.theme and s.theme ~= curTheme then
+      curTheme = s.theme
+      local T = ns.Theme
+      pcall(T.Apply, T.Build(s.theme))
+    end
+    local label = (s.theme and (s.theme .. " / ") or "")
+    local ok, err = pcall(function()
+      if s.tab then
+        if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+        ns.MainWindow.Show(s.tab)
+      elseif s.page then
+        ns.Options.Open(s.page)
+      elseif s.card then
+        if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+        ns.ShareCard.Show("session")
+      end
+    end)
+    if not ok then out[#out + 1] = label .. "could not open " .. tostring(s.tab or s.page or "share card") .. ": " .. tostring(err) end
+    C_Timer.After(STEP, function()
+      local ok2, err2 = pcall(function()
+        if s.tab then check(ns.MainWindow.Frame(), label .. "tab " .. s.tab, out)
+        elseif s.page then check(ns.Options.Frame(), label .. "options " .. s.page, out)
+        else check(LedgerOfAzerothShareCard, label .. "share card", out) if LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end end
+      end)
+      if not ok2 then out[#out + 1] = label .. "check failed: " .. tostring(err2) end
+      C_Timer.After(STEP, nextStep)
+    end)
+  end
+  nextStep()
+end
+
+-- Theme tour (/loa autotest tour): each theme on the tab you have open, one
+-- screenshot each (in your game's Screenshots folder), then your theme back.
+function AT.Tour()
+  if AT.running then return end
+  if InCombatLockdown and InCombatLockdown() then ns.Print("Theme tour: leave combat first.") return end
+  AT.running = true
+  local T, list, i = ns.Theme, ns.Theme.TEMPLATES, 0
+  local tab = ns.MainWindow.Current()
+  ns.MainWindow.Show(tab)
+  ns.Print("Theme tour: " .. #list .. " themes, one screenshot each. Please don't click meanwhile.")
+  local function step()
+    i = i + 1
+    local tp = list[i]
+    if not tp then
+      T.Load()
+      AT.running = false
+      ns.Print("Theme tour done: " .. #list .. " screenshots in your Screenshots folder.")
+      return
+    end
+    pcall(T.Apply, T.Build(tp.id))
+    ns.MainWindow.Show(tab)
+    C_Timer.After(0.6, function()
+      if Screenshot then pcall(Screenshot) end
+      C_Timer.After(0.9, step)
+    end)
+  end
+  step()
+end

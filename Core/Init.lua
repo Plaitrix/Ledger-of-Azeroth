@@ -323,7 +323,7 @@ function ns.IsBankAlt(name)
   if not id then return false end
   local qn = split(id)
   local qLast = qn:find(" ") ~= nil
-  for key in pairs(ns.db.settings.bankAlts) do
+  for key in pairs(ns.db.settings.bankAlts or {}) do
     local kn = split(key)
     -- A saved first name alone never marks a full "First Last" name:
     -- otherwise "Juns" would make every Juns a bank alt.

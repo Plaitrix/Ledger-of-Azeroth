@@ -75,6 +75,7 @@ local function record(link, qty, src, guid, ctx)
   }
   ns:Fire("LOOT_ITEM", entry, ctx)
 end
+Loot.Record = record -- the simulator loots through here too
 
 ns:On("LOOT_SLOT_CLEARED", function(_, slot)
   if moneySlots[slot] then

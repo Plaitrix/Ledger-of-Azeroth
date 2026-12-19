@@ -203,6 +203,7 @@ end
 
 -- Which situation you are in.
 function H.Context()
+  if H.force then return H.force end -- the test lab shows each situation
   local inInst, kind = false, nil
   if IsInInstance then inInst, kind = IsInInstance() end
   if inInst and (kind == "pvp" or kind == "arena") then return "pvp" end

@@ -684,6 +684,10 @@ local function buildPages(parent)
     { "/loa minimap", "Show or hide the minimap button" },
     { "/loa debug", "Copyable debug report for bug reports" },
     { "/loa selftest", "Check that the game gives Ledger all it needs" },
+    { "/loa lab", "Test lab: fire alerts, popups, the share card and HUD layouts on demand" },
+    { "/loa simulate", "Simulator: plays made-up loot, sales, gold, XP and more through Ledger and checks where it lands (your data is put back)" },
+    { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
+    { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
   })
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
@@ -868,6 +872,12 @@ local function build()
 
   buildPages(win)
   win:SetScript("OnShow", function() selectPage(current or "general") end)
+end
+
+function Opt.Pages()
+  local out = {}
+  for _, n in ipairs(NAV) do out[#out + 1] = n[1] end
+  return out
 end
 
 function Opt.Open(page)

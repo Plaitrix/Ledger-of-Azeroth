@@ -158,6 +158,11 @@ function ST.Probes()
       end
       try("w-short", "WHISPER", short)
       if full and full ~= short then try("w-full", "WHISPER", full) end
+      -- Forever names have a first and a last name: try the whole name too.
+      local whole = ns.charKey and ns.charKey:match("^([^%-]+)")
+      if whole and whole ~= short and whole ~= full then try("w-name", "WHISPER", whole) end
+      local gun = GetUnitName and GetUnitName("player", true)
+      if gun and gun ~= short and gun ~= full and gun ~= whole then try("w-unit", "WHISPER", gun) end
       if IsInGuild and IsInGuild() then try("guild", "GUILD") end
       if IsInGroup and IsInGroup() then try("party", "PARTY") end
       out[#out + 1] = "addon message to yourself: sent (prefix registered " .. st.reg .. "), run /loa selftest again to see what arrived"

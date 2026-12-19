@@ -1,0 +1,196 @@
+-- Test lab (/loa lab): every feature that waits on a game event can be fired
+-- on demand, through the same code the game event would run. Each row has a
+-- Pass and a Fail mark; "Copy report" puts all marks and the self-test into
+-- one text to paste into a bug report. Marks are kept per Ledger version.
+local _, ns = ...
+local UI = ns.UI
+local Lab = {}
+ns.TestLab = Lab
+
+local WIDTH, HEIGHT = 700, 600
+local win
+
+local function marks()
+  ns.db.testLab = ns.db.testLab or {}
+  local t = ns.db.testLab
+  if t.version ~= ns.VERSION then t.version, t.r = ns.VERSION, {} end
+  t.r = t.r or {}
+  return t.r
+end
+
+local function alert(title, text, kind)
+  if ns.Tracker and ns.Tracker.Alert then ns.Tracker.Alert(nil, title, text, kind) end
+end
+
+-- HUD layouts by situation, in turn.
+local CONTEXTS = { "default", "farming", "dungeon", "questing", "pvp" }
+local ctxIndex = 0
+local function nextHud()
+  local H = ns.HUD
+  if not H then return end
+  ctxIndex = ctxIndex % #CONTEXTS + 1
+  local key = CONTEXTS[ctxIndex]
+  if ctxIndex == 1 then H.force = nil else H.force = key end
+  H.Update()
+  local have = H.Layouts()[key] ~= nil
+  ns.Print("Test lab: HUD as if " .. key .. (have and "" or " (you have no layout for it, so the default shows; make one in the HUD editor)") ..
+    (ctxIndex == 1 and "" or ". Press again to go on, back to normal after pvp."))
+end
+
+local function arrow()
+  local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+  if not (pos and UiMapPoint and C_Map.SetUserWaypoint) then ns.Print("Test lab: no map position here.") return end
+  local x, y = pos:GetXY()
+  local ok = pcall(function()
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, math.min(0.98, x + 0.03), y))
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+  end)
+  ns.Print(ok and "Test lab: the game's arrow should point a little east of you. Press Clear arrow to remove it." or "Test lab: the game refused the waypoint.")
+end
+
+-- id, name, what to look for, run button text, run function
+Lab.TESTS = {
+  { "drop", "Big drop alert", "A popup, the drop sound, and the voice if spoken alerts are on.", "Fire", function() alert("Big drop: 52g", "Test item from the test lab", "drop") end },
+  { "target", "Farm target reached", "A popup with the quill sound.", "Fire", function() alert("Target reached", "20 x Test ore", "target") end },
+  { "goal", "Goal reached with a wax seal", "A popup with a wax seal on it and the seal sound.", "Fire", function() alert("Goal reached", "Test goal: 100g", "goal") end },
+  { "wish", "Wish list item arrived", "A popup with the chime sound.", "Fire", function() alert("Wish list", "Test item is in your bags", "wish") end },
+  { "alert", "Plain alert", "A popup with the page sound.", "Fire", function() alert("Ledger", "A test alert", "alert") end },
+  { "speak", "Spoken words", "You hear \"Ledger test\". Uses the voice set in Options > Tracking.", "Speak", function() if ns.Sound then ns.Sound.Say("Ledger test") end end },
+  { "history", "Alert history", "The alert list opens and shows the alerts fired above.", "Open", function() if ns.MainWindow then ns.MainWindow.Show() C_Timer.After(0.1, ns.MainWindow.ToggleNotices) end end },
+  { "card", "Share card", "The card for this session, even buttons, readable in your theme.", "Show", function() if ns.ShareCard then ns.ShareCard.Show("session") end end },
+  { "picture", "Share card picture", "The interface hides, a screenshot is taken, the interface comes back.", "Take", function()
+      if ns.ShareCard then ns.ShareCard.Show("session") C_Timer.After(0.3, ns.ShareCard.Picture) end end },
+  { "news", "What's New popup", "The popup with the newest version's card.", "Show", function() if ns.News then ns.News.Show("1.4.0") end end },
+  { "error", "Error popup", "A popup that says Ledger hit an error (once per session).", "Fire", function() if ns.OnError then ns.OnError("Test error from the test lab", "TestLab") end end },
+  { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
+  { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
+  { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },
+  { "arrow", "The game's arrow", "The game's own waypoint arrow points just east of you.", "Set", arrow },
+  { "arrowoff", "Clear the arrow", "The arrow and the map marker go away.", "Clear", function() if C_Map and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end end },
+  { "map", "Map pins and routes in the theme", "Pins and route lines on the world map in your theme's colors, with arrows.", "Map", function() if ToggleWorldMap then ToggleWorldMap() end end },
+  { "theme", "Theme editor", "Change a color, font, corner and art; save it; share and import it.", "Open", function() ns.Options.Open("appearance") end },
+  { "search", "Options search", "Type \"sound\" in the options search, click a result: the row scrolls into view and flashes.", "Open", function() ns.Options.Open("general") end },
+  { "profiles", "Profiles", "Save a profile, switch to it, copy it to another character.", "Open", function() ns.Options.Open("data") end },
+  { "pins", "Sidebar pins and hidden tabs", "Right-click a sidebar tab to pin it (bookmark), hide one in Options > General.", "Open", function() if ns.MainWindow then ns.MainWindow.Show() end end },
+  { "resize", "Window size", "Drag both windows' corners: more room, no zoom. Try the size slider and Fit to my screen.", nil, nil },
+  { "wishadd", "Add to wish list", "Ctrl+Alt-click any item link: it shows on the Wish list tab.", nil, nil },
+  { "steps", "Guide steps that tick themselves", "Start a guide with [loot] or [go] steps and watch them tick.", nil, nil },
+}
+
+-- New features add their own rows: ns.TestLab.Add(id, name, look, button, fn).
+function Lab.Add(id, name, look, button, fn)
+  Lab.TESTS[#Lab.TESTS + 1] = { id, name, look, button, fn }
+end
+
+local rows = {}
+local function paint()
+  local m = marks()
+  for _, r in ipairs(rows) do
+    local v = m[r.id]
+    r.pass:SetAlpha(v == "pass" and 1 or 0.45)
+    r.fail:SetAlpha(v == "fail" and 1 or 0.45)
+    r.state:SetText(v == "pass" and "|cff40d040PASS|r" or v == "fail" and "|cffe04040FAIL|r" or "")
+  end
+  local done, total = 0, #Lab.TESTS
+  for _, t in ipairs(Lab.TESTS) do if m[t[1]] then done = done + 1 end end
+  if win then win.count:SetText(done .. " of " .. total .. " marked") end
+end
+
+function Lab.Report()
+  local m, lines = marks(), {}
+  lines[#lines + 1] = "Ledger of Azeroth " .. tostring(ns.VERSION) .. " test lab"
+  for _, t in ipairs(Lab.TESTS) do
+    local v = m[t[1]]
+    lines[#lines + 1] = (v == "pass" and "PASS " or v == "fail" and "FAIL " or "---- ") .. t[2]
+  end
+  if ns.SelfTest and ns.SelfTest.Run then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = (ns.SelfTest.Run())
+  end
+  return table.concat(lines, "\n")
+end
+
+local function build()
+  local W, T = UI.W, ns.Theme
+  win = CreateFrame("Frame", "LedgerOfAzerothTestLab", UIParent, "BackdropTemplate")
+  win:SetSize(WIDTH, HEIGHT)
+  win:SetFrameStrata("DIALOG")
+  win:SetToplevel(true)
+  W.Box(win, nil, "window")
+  UI.MakeMovable(win, "labPos")
+  UI.RestorePos(win, "labPos", { "CENTER", "CENTER", 0, 0 })
+  tinsert(UISpecialFrames, "LedgerOfAzerothTestLab")
+
+  local title = W.Text(win, 20, 1, 1, 1)
+  W.Font(title, 20, "")
+  title:SetPoint("TOPLEFT", 20, -18)
+  T.SetText(title, "Test lab")
+  local sub = W.Text(win, 11, 0.7, 0.7, 0.74)
+  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+  sub:SetText("Fire each feature, look, then mark it. Copy the report when you're done.")
+  local close = W.Button(win, 30, "X", function() win:Hide() end)
+  close:SetPoint("TOPRIGHT", -14, -14)
+
+  local scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 14, -70)
+  scroll:SetPoint("BOTTOMRIGHT", -32, 56)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(WIDTH - 46, 10)
+  scroll:SetScrollChild(child)
+
+  local y, rowH = 0, 52
+  for i, t in ipairs(Lab.TESTS) do
+    local r = CreateFrame("Frame", nil, child)
+    r.id = t[1]
+    r:SetPoint("TOPLEFT", 0, -y)
+    r:SetSize(WIDTH - 46, rowH - 4)
+    W.Box(r, nil, "box")
+    local name = W.Text(r, 13, 0.95, 0.95, 0.95)
+    name:SetPoint("TOPLEFT", 10, -7)
+    name:SetText(i .. ". " .. t[2])
+    r.state = W.Text(r, 11, 1, 1, 1)
+    r.state:SetPoint("LEFT", name, "RIGHT", 8, 0)
+    local hint = W.Text(r, 10, 0.68, 0.68, 0.72)
+    hint:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
+    hint:SetPoint("RIGHT", r, "RIGHT", -200, 0)
+    hint:SetWordWrap(true)
+    hint:SetJustifyH("LEFT")
+    hint:SetText(t[3])
+    r.fail = W.Button(r, 46, "Fail", function() marks()[t[1]] = (marks()[t[1]] == "fail") and nil or "fail" paint() end)
+    r.fail:SetPoint("RIGHT", -8, 0)
+    r.pass = W.Button(r, 46, "Pass", function() marks()[t[1]] = (marks()[t[1]] == "pass") and nil or "pass" paint() end)
+    r.pass:SetPoint("RIGHT", r.fail, "LEFT", -4, 0)
+    if t[5] then
+      local run = W.Button(r, 70, t[4] or "Run", function()
+        local ok, err = pcall(t[5])
+        if not ok then ns.Print("Test lab: " .. tostring(err)) end
+      end, true)
+      run:SetPoint("RIGHT", r.pass, "LEFT", -8, 0)
+    end
+    rows[#rows + 1] = r
+    y = y + rowH
+  end
+  child:SetHeight(y)
+
+  local report = W.Button(win, 130, "Copy report", function()
+    ns.Debug.ShowText("Ledger test lab report", "Press Ctrl+C to copy it, then paste it to the developer.", Lab.Report())
+  end, true)
+  report:SetPoint("BOTTOMRIGHT", -20, 14)
+  local auto = W.Button(win, 150, "Layout check (all)", function() win:Hide() ns.AutoTest.Run(true) end)
+  auto:SetPoint("BOTTOMLEFT", 20, 14)
+  local simb = W.Button(win, 100, "Simulator", function() ns.Sim.Show() end)
+  simb:SetPoint("LEFT", auto, "RIGHT", 6, 0)
+  local clear = W.Button(win, 110, "Clear marks", function() ns.db.testLab = nil paint() end)
+  clear:SetPoint("RIGHT", report, "LEFT", -8, 0)
+  win.count = W.Text(win, 11, 0.7, 0.7, 0.74)
+  win.count:SetPoint("TOPRIGHT", -56, -24)
+  win:SetScript("OnShow", paint)
+  win:Hide()
+end
+
+function Lab.Toggle()
+  if not win then build() end
+  win:SetShown(not win:IsShown())
+  paint()
+end
