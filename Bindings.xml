@@ -11,4 +11,22 @@
   <Binding name="LEDGEROFAZEROTH_OPTIONS" category="ADDONS">
     LedgerOfAzeroth.Options.Open()
   </Binding>
+  <Binding name="LEDGEROFAZEROTH_PIN1" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.OpenPinned(1)
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_PIN2" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.OpenPinned(2)
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_PIN3" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.OpenPinned(3)
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_PIN4" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.OpenPinned(4)
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_PIN5" category="ADDONS">
+    LedgerOfAzeroth.MainWindow.OpenPinned(5)
+  </Binding>
+  <Binding name="LEDGEROFAZEROTH_SEARCH" category="ADDONS">
+    LedgerOfAzeroth.Search.Toggle()
+  </Binding>
 </Bindings>

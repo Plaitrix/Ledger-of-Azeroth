@@ -21,6 +21,7 @@ Core\Prices.lua
 Core\Share.lua
 Data\Nodes.lua
 Data\SeedNodes.lua
+Modules\Profiles.lua
 Modules\Ledger.lua
 Modules\Session.lua
 Modules\Loot.lua
@@ -77,6 +78,7 @@ UI\Pins.lua
 UI\WhatsNew.lua
 UI\ThemeEditor.lua
 UI\Options.lua
+UI\Search.lua
 UI\MinimapButton.lua
 UI\Summary.lua
 UI\MailPanel.lua

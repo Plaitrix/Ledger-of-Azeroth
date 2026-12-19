@@ -2,6 +2,33 @@
 
 ## 1.5.0
 
+**Themes** (Options > Appearance, `/loa theme`)
+- Nine themes: Ledger, Old School, Slate, Frost, Neon, Horde, Alliance, Void and High contrast. They change the ledger window, the options, the HUD and the small windows, with their own fonts, corner shapes (square, rounded, cut, slanted), borders, textures, glow and sidebar style.
+- Change any part: colors, the three fonts (fonts from other addons through LibSharedMedia too), corners, border thickness, the selected-tab style, a background texture or your own art, darker edges and glow.
+- Text size, window opacity, color-blind friendly colors (blue and orange for gains and losses).
+- Save your own themes, give a character its own theme, and share themes as a line of text (LOAT1).
+
+**Your own HUD** (Ctrl-click the HUD, or `/loa hud edit`)
+- 16 widgets: gold per hour, session time, today, week, month, lifetime, gold on the character, farm session, XP, guide step, watched items, watched reputation, gold goal, free bag slots, best move now, next cooldown and unread alerts.
+- One line or cards, side by side or stacked, size, lock, click-through, fading when you are not pointing at it, and show, fade or hide in combat. Thin progress bars under XP, reputation, goals, guide steps and farm targets.
+- A layout for farming, dungeons and raids, questing, or battlegrounds, and the HUD switches by itself. Share layouts as text (LOAH1).
+- Right-click a number at the top of the ledger window to pin it to the HUD. Hover the HUD or a number to see how it is counted.
+
+**Best move now and alerts**
+- The Alerts button in the window header lists the most useful things to do now (full bags, a ready cooldown, mail about to expire, items worth selling, a gold goal falling behind, your best farm) and the last 50 popups. Alt-click the HUD to go to the best move.
+
+**Search everything** (`/loa search`, the Search button, or a key binding)
+- Tabs, settings, items on all your characters, guides and characters in one box.
+
+**Sidebar, window and profiles**
+- Right-click a tab to pin it to the top; key bindings open pinned tabs 1 to 5. Hide tabs you never use, pick the tab the window opens on, scale the window, and let it fade while you move (Options > General).
+- Profiles: save all settings under a name, load them, give a character its own profile, and share profiles as text (LOAP1). Your data is never part of a profile.
+
+**For bug reports**
+- `/loa selftest` checks that the game gives Ledger the functions, fonts and art it needs.
+- The first Ledger error of a session shows a popup that says how to copy it (`/loa debug`).
+- Ledger quietly starts recording where items come from, quest givers and objective spots, quest pay and time, boss drops and run times, for features in later versions.
+
 **New look**
 - Every tab of the ledger window is now cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts.
 - The sidebar groups the tabs into Money, Farming, Selling and Adventure, A to Z inside each group. Lists inside the tabs are A to Z where that reads best, and best first where you pick from them (recipes, sales, zones).

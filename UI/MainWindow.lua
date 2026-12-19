@@ -204,6 +204,7 @@ MW.Refresh = render
 
 local function selectTab(name)
   activeTab = name
+  ns.db.settings.lastTab = name
   for _, t in ipairs(tabs) do
     local on = t.name == name
     ns.Theme.NavPaint(t, on)
@@ -256,6 +257,79 @@ local function barChip(parent, label, onClick)
   return c
 end
 
+---------------------------------------------------------------------------
+-- Sidebar: pinned tabs on top, hidden tabs left out, a start tab.
+---------------------------------------------------------------------------
+local function pins() local s = ns.db.settings s.tabPinned = s.tabPinned or {} return s.tabPinned end
+local function hidden() local s = ns.db.settings s.tabHidden = s.tabHidden or {} return s.tabHidden end
+function MW.IsPinnedTab(name) for _, n in ipairs(pins()) do if n == name then return true end end return false end
+function MW.TogglePinTab(name)
+  local p = pins()
+  for i, n in ipairs(p) do if n == name then table.remove(p, i) MW.LayoutSidebar() return false end end
+  p[#p + 1] = name
+  MW.LayoutSidebar()
+  return true
+end
+function MW.MovePinnedTab(name, dir)
+  local p = pins()
+  for i, n in ipairs(p) do
+    if n == name and p[i + dir] then p[i], p[i + dir] = p[i + dir], p[i] break end
+  end
+  MW.LayoutSidebar()
+end
+function MW.SetTabHidden(name, hide)
+  hidden()[name] = hide and true or nil
+  MW.LayoutSidebar()
+end
+function MW.TabNames() return TAB_ORDER end
+-- Open the n-th pinned tab (for key bindings).
+function MW.OpenPinned(n)
+  local name = pins()[n]
+  if not name then ns.Print("No pinned tab " .. n .. ". Right-click a tab in the sidebar to pin it.") return end
+  MW.Show(name)
+end
+
+function MW.LayoutSidebar()
+  if not (win and MW.tabByName) then return end
+  local ty = 78
+  local placed = {}
+  local hide = hidden()
+  local function place(name)
+    local b = MW.tabByName[name]
+    if not b or placed[name] then return end
+    placed[name] = true
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -ty)
+    b:Show()
+    ty = ty + 24
+  end
+  local p = {}
+  for _, n in ipairs(pins()) do if MW.tabByName[n] and not hide[n] then p[#p + 1] = n end end
+  MW.pinLabel:SetShown(#p > 0)
+  if #p > 0 then
+    MW.pinLabel:ClearAllPoints()
+    MW.pinLabel:SetPoint("TOPLEFT", MW.sideTop, "TOPLEFT", 20, -(ty + 6))
+    ty = ty + 18
+    for _, n in ipairs(p) do place(n) end
+    ty = ty + 4
+  end
+  for gi, grp in ipairs(TAB_GROUPS) do
+    local list = {}
+    for _, n in ipairs(grp[2]) do if not hide[n] and not placed[n] then list[#list + 1] = n end end
+    local gl = MW.groupLabels[gi]
+    gl:SetShown(#list > 0)
+    if #list > 0 then
+      gl:ClearAllPoints()
+      gl:SetPoint("TOPLEFT", MW.sideTop, "TOPLEFT", 20, -(ty + 6))
+      ty = ty + 18
+      for _, n in ipairs(list) do place(n) end
+    end
+  end
+  for name, b in pairs(MW.tabByName) do if not placed[name] then b:Hide() end end
+  -- The window must be tall enough for the sidebar.
+  MW.sidebarHeight = ty + 40
+end
+
 local function build()
   win = CreateFrame("Frame", "LedgerOfAzerothWindow", UIParent, "BackdropTemplate")
   local W = UI.W
@@ -277,21 +351,20 @@ local function build()
   sideRule:SetPoint("TOPLEFT", 1, -72)
   sideRule:SetWidth(SIDEBAR - 1)
 
+  -- One button per tab; MW.LayoutSidebar places them (pinned tabs first,
+  -- hidden tabs left out).
   tabs = {}
-  local ty = 78
+  MW.tabByName, MW.groupLabels, MW.sideTop = {}, {}, sideTop
   local i = 0
-  for _, grp in ipairs(TAB_GROUPS) do
+  for gi, grp in ipairs(TAB_GROUPS) do
    local gl = W.Text(sideTop, 9, 0.5, 0.5, 0.55)
-   gl:SetPoint("TOPLEFT", 20, -(ty + 6))
    gl:SetText(grp[1]:upper())
-   ty = ty + 18
+   MW.groupLabels[gi] = gl
    for _, name in ipairs(grp[2]) do
     i = i + 1
     local b = CreateFrame("Button", nil, win)
     b.name = name
     b:SetSize(SIDEBAR - 1, 23)
-    b:SetPoint("TOPLEFT", 1, -ty)
-    ty = ty + 24
     local ic = b:CreateTexture(nil, "ARTWORK")
     ic:SetSize(18, 18)
     ic:SetPoint("LEFT", 20, 0)
@@ -309,10 +382,25 @@ local function build()
     end
     b.icon = ic
     T.NavButton(b)
-    b:SetScript("OnClick", function() selectTab(name) end)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(_, button)
+      if button == "RightButton" then MW.TogglePinTab(name) else selectTab(name) end
+    end)
+    b:HookScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(name, 1, 0.82, 0)
+      if NAV[name][2] then GameTooltip:AddLine(NAV[name][2], 1, 1, 1, true) end
+      GameTooltip:AddLine(MW.IsPinnedTab(name) and "Right-click: unpin" or "Right-click: pin to the top", 0.6, 0.8, 1)
+      GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", GameTooltip_Hide)
     tabs[i] = b
+    MW.tabByName[name] = b
    end
   end
+  MW.pinLabel = W.Text(sideTop, 9, 0.5, 0.5, 0.55)
+  MW.pinLabel:SetText("PINNED")
+  MW.LayoutSidebar()
   local version = ns.VERSION
   local ver = W.Text(sideTop, 10, 0.5, 0.5, 0.55)
   ver:SetPoint("BOTTOMLEFT", 16, 12)
@@ -351,6 +439,8 @@ local function build()
     GameTooltip:Show()
   end)
   win.bell:SetScript("OnLeave", GameTooltip_Hide)
+  local find = W.Button(win, 70, "Search", function() ns.Search.Toggle() end)
+  find:SetPoint("RIGHT", win.bell, "LEFT", -6, 0)
   win.charPick:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Character", 1, 0.82, 0)
@@ -420,6 +510,7 @@ local function build()
     local hint = UI.Text(box, "GameFontDisableSmall")
     hint:SetPoint("LEFT", 8, 0)
     hint:SetText("Search items on all characters")
+    MW.itemBox = box
     box:SetScript("OnTextChanged", function(self)
       local t = self:GetText() or ""
       hint:SetShown(t == "")
@@ -544,6 +635,7 @@ local function build()
     local hint = W.Text(box, 11, 0.5, 0.5, 0.55)
     hint:SetPoint("LEFT", 8, 0)
     hint:SetText("Search guides or zones")
+    MW.guideBox = box
     box:SetScript("OnTextChanged", function(self)
       local t = self:GetText() or ""
       hint:SetShown(t == "")
@@ -780,8 +872,32 @@ local function build()
 
   win:SetScript("OnShow", render)
   win:Hide()
+  win:SetScale(ns.db.settings.winScale or 1)
+  -- Start tab: a fixed one, or the one you had open last.
+  local st = ns.db.settings.startTab
+  if st == "last" then st = ns.db.settings.lastTab end
+  if st and MW.tabByName[st] and not hidden()[st] then activeTab = st end
+  if hidden()[activeTab] then
+    for _, n in ipairs(TAB_ORDER) do if not hidden()[n] then activeTab = n break end end
+  end
   selectTab(activeTab)
 end
+
+function MW.ApplyScale()
+  if win then win:SetScale(ns.db.settings.winScale or 1) end
+end
+
+-- See-through while you move, so the window does not hide the world.
+local faded = false
+ns:Listen("READY", function()
+  C_Timer.NewTicker(0.2, function()
+    if not (win and win:IsShown()) then return end
+    local s = ns.db.settings
+    local moving = s.fadeMoving and GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0 and not (MouseIsOver and MouseIsOver(win))
+    if moving then win:SetAlpha(s.fadeAlpha or 0.35) faded = true
+    elseif faded then win:SetAlpha(1) faded = false end
+  end)
+end)
 
 ---------------------------------------------------------------------------
 -- Notices panel (under the Alerts button)
@@ -879,6 +995,13 @@ local function paintBell()
 end
 MW.PaintBell = paintBell
 ns:Listen("ALERTS", paintBell)
+
+-- Open a tab with its search box filled in (Search everything).
+function MW.ShowSearch(tab, text)
+  MW.Show(tab)
+  local box = (tab == "Items" and MW.itemBox) or (tab == "Guides" and MW.guideBox)
+  if box then box:SetText(text or "") end
+end
 
 function MW.Toggle()
   if not win then build() end

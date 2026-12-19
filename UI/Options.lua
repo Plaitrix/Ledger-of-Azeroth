@@ -84,7 +84,12 @@ function Page:Spot(h, inset)
 end
 
 -- One row with up to two settings: { label, control, tip } each.
+-- Every setting's name and help, for Search everything.
+Opt.index = {}
 function Page:Row(left, right)
+  for _, cell in ipairs({ left or false, right or false }) do
+    if cell and cell[1] then Opt.index[#Opt.index + 1] = { page = self.key, pageTitle = self.title, label = cell[1], tip = cell[3] } end
+  end
   local parent, x, y, w = self:Spot(44)
   local row = CreateFrame("Frame", nil, parent)
   row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
@@ -221,6 +226,29 @@ local function buildPages(parent)
           "Use a different layout while farming, in dungeons, while questing or in PvP, when you have made one for it." })
   p:Row({ "Progress bars on the HUD", W.Toggle(p.c, function() return S().hudBars ~= false end, function(v) S().hudBars = v ns.HUD.Update() end),
           "A thin bar under XP, reputation, goals, guide steps and farm targets." })
+  p:Section("Ledger window")
+  local startList = { { "Session", "Session (default)" }, { "last", "The tab I had open last" } }
+  for _, n in ipairs(ns.MainWindow.TabNames()) do if n ~= "Session" then startList[#startList + 1] = { n, n } end end
+  p:Row({ "Open on this tab", W.Dropdown(p.c, 200, startList, function() return S().startTab or "Session" end,
+          function(v) S().startTab = (v ~= "Session") and v or nil end), "Which tab the window shows after you log in." },
+        { "Window size", W.Slider(p.c, 60, 150, 5, function() return math.floor((S().winScale or 1) * 100 + 0.5) end,
+          function(v) S().winScale = v / 100 ns.MainWindow.ApplyScale() end, function(v) return v .. "%" end),
+          "Scales the whole ledger window. Drag its corner to change the width and height." })
+  p:Row({ "See-through while moving", W.Toggle(p.c, function() return S().fadeMoving == true end, function(v) S().fadeMoving = v end),
+          "The window fades while your character moves, and comes back when you stop or point at it." },
+        { "How see-through", W.Slider(p.c, 10, 90, 5, function() return math.floor((S().fadeAlpha or 0.35) * 100 + 0.5) end,
+          function(v) S().fadeAlpha = v / 100 end, function(v) return v .. "%" end) })
+  p:Text("Right-click a tab in the sidebar to pin it to the top. Pinned tabs 1 to 5 can have key bindings (Game Menu > Options > Keybindings > AddOns), and so can Search everything.")
+  p:Section("Tabs in the sidebar")
+  local names = ns.MainWindow.TabNames()
+  for i = 1, #names, 2 do
+    local function cell(n)
+      if not n then return nil end
+      return { n, W.Toggle(p.c, function() return not (S().tabHidden and S().tabHidden[n]) end,
+        function(v) ns.MainWindow.SetTabHidden(n, not v) end) }
+    end
+    p:Row(cell(names[i]), cell(names[i + 1]))
+  end
   p:Section("Session")
   p:Row({ "Start a new session", W.Button(p.c, 150, "New session", function() ns.Session.Reset() ns.Print("New session started.") end),
           "Clears loot, gold per hour and XP for the session. Your daily, weekly and monthly totals are kept." },
@@ -369,6 +397,50 @@ local function buildPages(parent)
   p:Row({ "Character", W.Dropdown(p.c, 260, ns.Data.Characters(), function() return ns.ViewKey() end,
           function(v) S().viewChar = (v ~= ns.charKey) and v or nil if ns.MainWindow then ns.MainWindow.Refresh() end end),
           "The ledger window shows this character's data on every tab. You can also pick it in the window's title bar." })
+  p:Section("Profiles")
+  local P = ns.Profiles
+  local function profileList()
+    local out = {}
+    for _, n in ipairs(P.List()) do out[#out + 1] = { n, n } end
+    if #out == 0 then out[1] = { "", "No profiles yet" } end
+    return out
+  end
+  local pick = ""
+  local profPick = W.Dropdown(p.c, 200, profileList(), function() return pick end, function(v) pick = v end)
+  local charList = { { "", "The shared settings" } }
+  local function charOptions()
+    local out = { { "", "The shared settings" } }
+    for _, n in ipairs(P.List()) do out[#out + 1] = { n, n } end
+    return out
+  end
+  local forPick = W.Dropdown(p.c, 200, charList, function() return P.For() or "" end, function(v)
+    P.SetFor(v ~= "" and v or nil)
+    ns.Print(v ~= "" and ("This character now uses the profile \"" .. v .. "\". /reload to redraw everything.") or "This character uses the shared settings again.")
+  end)
+  local function refreshLists() profPick.SetOptions(profileList()) forPick.SetOptions(charOptions()) end
+  refreshLists()
+  p:Row({ "Save my settings as", W.EditBox(p.c, 180, function() return "" end, function(v)
+          v = v:sub(1, 30)
+          P.Save(v) pick = v refreshLists()
+          ns.Print("Settings saved as profile \"" .. v .. "\".")
+        end), "All of Ledger's settings: the look, the HUD, the options. Never your gold or loot data. Type a name and press Enter." },
+        { "Profile", profPick })
+  p:Row({ "Load the profile", W.Button(p.c, 150, "Load", function()
+          if pick ~= "" and P.Load(pick) then ns.Print("Profile \"" .. pick .. "\" loaded. /reload to redraw everything.") end
+        end) },
+        { "Delete the profile", W.Button(p.c, 150, "Delete", function()
+          if pick ~= "" then P.Delete(pick) pick = "" refreshLists() end
+        end) })
+  p:Row({ "This character uses", forPick, "A character with its own profile loads it at login and keeps your changes in it." },
+        { "Share the profile", W.Button(p.c, 150, "Copy as text", function()
+          local text = pick ~= "" and P.Export(pick)
+          if not text then ns.Print("Pick a profile first.") return end
+          ns.Debug.ShowText("Share a profile", "Press Ctrl+C to copy. Character names (bank alts, mail) are not included when others import it.", text)
+        end) })
+  p:Row({ "Add a shared profile", W.Button(p.c, 150, "Import", function()
+          ns.Debug.ShowText("Import a profile", "Paste the profile text here (Ctrl+V), then press Import.", "",
+            { "Import", function(text) local ok, msg = P.Import(text) refreshLists() return ok, msg end, "A profile is one line of text that starts with LOAP1." })
+        end) })
   -- Only when an entry from before 0.7 exists (two characters sharing a
   -- first name were saved as one). New installs never see this.
   local legacyKey
@@ -530,6 +602,7 @@ local function buildPages(parent)
     { "/loa combat | wealth | goals | flips", "Open the ledger on that tab" },
     { "/loa rep | alts | leveling | wish", "Reputation, Characters, Leveling, Wish list" },
     { "/loa news", "What's New: the changes in each version" },
+    { "/loa search [text]", "Search tabs, settings, items, guides, characters" },
     { "/loa theme [name]", "Appearance options, or switch to a theme (e.g. neon)" },
     { "/loa welcome", "Start the guided tour again" },
     { "/loa help", "List every command in chat" },
@@ -747,6 +820,12 @@ function Opt.Open(page)
   if not win then build() end
   win:Show()
   if page then selectPage(page) end
+end
+
+-- Build the window (hidden) so its settings can be searched.
+function Opt.Index()
+  if not win then build() end
+  return Opt.index
 end
 
 function Opt.Toggle()
