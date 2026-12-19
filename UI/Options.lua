@@ -233,6 +233,11 @@ local function buildPages(parent)
   p:Finish()
   pages[#pages + 1] = p
 
+  -- Appearance
+  p = newPage(parent, "appearance", "Appearance", "Themes, colors, fonts, shapes and art. Make Ledger look the way you like.")
+  ns.ThemeEditor.Fill(p)
+  pages[#pages + 1] = p
+
   -- Prices
   p = newPage(parent, "prices", "Prices", "Where item values come from: TradeSkillMaster, Auctionator or the vendor.")
   p:Section("Auction prices")
@@ -521,6 +526,7 @@ local function buildPages(parent)
     { "/loa combat | wealth | goals | flips", "Open the ledger on that tab" },
     { "/loa rep | alts | leveling | wish", "Reputation, Characters, Leveling, Wish list" },
     { "/loa news", "What's New: the changes in each version" },
+    { "/loa theme [name]", "Appearance options, or switch to a theme (e.g. neon)" },
     { "/loa welcome", "Start the guided tour again" },
     { "/loa help", "List every command in chat" },
   })
@@ -570,6 +576,7 @@ end
 ---------------------------------------------------------------------------
 local NAV = {
   { "general", "General", "Interface\\Icons\\INV_Misc_Gear_01" },
+  { "appearance", "Appearance", "Interface\\Icons\\INV_Misc_Gem_Variety_02" },
   { "prices", "Prices", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "pins", "Map Pins", "Interface\\Icons\\INV_Misc_Map_01" },
   { "tracking", "Tracking", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
@@ -589,16 +596,14 @@ local function selectPage(key)
       bar:SetShown(p.c:GetHeight() > p.scroll:GetHeight())
     end
     if on then
-      title:SetText(p.title)
+      ns.Theme.SetText(title, p.title)
       subtitle:SetText(p.sub)
       p:Refresh()
     end
   end
   for _, b in ipairs(navButtons) do
     local on = b.key == key
-    b.sel:SetShown(on)
-    b.bar:SetShown(on)
-    b.text:SetTextColor(on and 1 or 0.82, on and 1 or 0.82, on and 1 or 0.84)
+    ns.Theme.NavPaint(b, on)
   end
 end
 
@@ -608,38 +613,20 @@ local function build()
   win:SetFrameStrata("DIALOG")
   win:SetToplevel(true)
   win:SetScale(S().optionsScale or 1)
-  W.Box(win, 0.97)
-  win:SetBackdropColor(0.055, 0.055, 0.065, 0.97)
-  win:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.35)
+  W.Box(win, nil, "window")
   UI.MakeMovable(win, "optPos")
   UI.RestorePos(win, "optPos", { "CENTER", "CENTER", 0, 0 })
   tinsert(UISpecialFrames, "LedgerOfAzerothOptions")
   win:Hide()
 
   -- Sidebar
-  local side = W.Flat(win, "BACKGROUND", 0.03, 0.03, 0.04, 0.85)
-  side:SetPoint("TOPLEFT", 1, -1)
-  side:SetPoint("BOTTOMLEFT", 1, 1)
-  side:SetWidth(SIDEBAR)
-  local sideLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
-  sideLine:SetWidth(1)
-  sideLine:SetPoint("TOPLEFT", SIDEBAR, -1)
-  sideLine:SetPoint("BOTTOMLEFT", SIDEBAR, 1)
-
-  local logo = win:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(44, 44)
-  logo:SetPoint("TOPLEFT", 18, -18)
-  logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
-  local l1 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  l1:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -3)
-  l1:SetText("Ledger of")
-  local l2 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
-  l2:SetText("Azeroth")
-  local sideTop = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
-  sideTop:SetHeight(1)
-  sideTop:SetPoint("TOPLEFT", 1, -80)
-  sideTop:SetWidth(SIDEBAR - 1)
+  local T = ns.Theme
+  local sideTop = T.Sidebar(win, SIDEBAR)
+  T.Logo(sideTop, 44, 18, -18)
+  local sideRule = W.Flat(sideTop, "BORDER", 1, 1, 1, 0.08)
+  sideRule:SetHeight(1)
+  sideRule:SetPoint("TOPLEFT", 1, -80)
+  sideRule:SetWidth(SIDEBAR - 1)
 
   navButtons = {}
   for i, n in ipairs(NAV) do
@@ -647,10 +634,6 @@ local function build()
     b.key = n[1]
     b:SetSize(SIDEBAR - 1, 38)
     b:SetPoint("TOPLEFT", 1, -92 - (i - 1) * 40)
-    b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
-    b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
-    b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
-    b.bar:SetWidth(3) b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
     local ic = b:CreateTexture(nil, "ARTWORK")
     ic:SetSize(20, 20)
     ic:SetPoint("LEFT", 22, 0)
@@ -660,15 +643,15 @@ local function build()
     ic:SetAlpha(0.85)
     b.text = W.Text(b, 13)
     b.text:SetPoint("LEFT", ic, "RIGHT", 14, 0)
-    b.text:SetText(n[2])
-    b:SetScript("OnEnter", function(self) self.hl:Show() end)
-    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    T.SetText(b.text, n[2])
+    b.icon = ic
+    T.NavButton(b)
     b:SetScript("OnClick", function(self) selectPage(self.key) end)
     navButtons[i] = b
   end
 
   local version = ns.VERSION
-  local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
+  local ver = W.Text(sideTop, 10, 0.5, 0.5, 0.55)
   ver:SetPoint("BOTTOMLEFT", 18, 14)
   ver:SetText("v" .. (version or "?"))
 

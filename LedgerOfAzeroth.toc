@@ -53,6 +53,7 @@ Modules\WishList.lua
 Modules\Bis.lua
 Modules\GuideSteps.lua
 UI\Skin.lua
+UI\Theme.lua
 UI\Widgets.lua
 UI\Cards.lua
 UI\Toast.lua
@@ -72,6 +73,7 @@ UI\WishView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\WhatsNew.lua
+UI\ThemeEditor.lua
 UI\Options.lua
 UI\MinimapButton.lua
 UI\Summary.lua

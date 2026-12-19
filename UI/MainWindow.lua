@@ -205,12 +205,10 @@ local function selectTab(name)
   activeTab = name
   for _, t in ipairs(tabs) do
     local on = t.name == name
-    t.sel:SetShown(on)
-    t.bar:SetShown(on)
-    t.text:SetTextColor(on and 1 or 0.82, on and 1 or 0.82, on and 1 or 0.84)
+    ns.Theme.NavPaint(t, on)
   end
   if win.title then
-    win.title:SetText(name)
+    ns.Theme.SetText(win.title, name)
     win.subtitle:SetText(NAV[name] and NAV[name][2] or "")
   end
   local isCraft = name == "Crafting"
@@ -236,7 +234,7 @@ local function paintChip(c, on)
   if on then
     c:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.22)
     c:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
-    c.text:SetTextColor(1, 0.9, 0.7)
+    c.text:SetTextColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
   else
     c:SetBackdropColor(0.07, 0.07, 0.08, 0.6)
     c:SetBackdropBorderColor(1, 1, 1, 0.14)
@@ -247,7 +245,7 @@ local function barChip(parent, label, onClick)
   local W = UI.W
   local c = CreateFrame("Button", nil, parent)
   c:SetHeight(26)
-  W.Box(c, 0.6)
+  W.Box(c, 0.6, "button")
   c.text = W.Text(c, 11, 0.75, 0.75, 0.75, "CENTER")
   c.text:SetPoint("CENTER")
   c.text:SetText(label)
@@ -264,42 +262,25 @@ local function build()
   win:SetSize(math.max(size and size[1] or WIDTH, MIN_W), math.max(size and size[2] or HEIGHT, MIN_H))
   win:SetFrameStrata("HIGH")
   win:SetToplevel(true)
-  W.Box(win, 0.97)
-  win:SetBackdropColor(0.055, 0.055, 0.065, 0.97)
-  win:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.35)
+  W.Box(win, nil, "window")
   UI.MakeMovable(win, "winPos")
   UI.RestorePos(win, "winPos", { "CENTER", "CENTER", 0, 40 })
   tinsert(UISpecialFrames, "LedgerOfAzerothWindow") -- Escape closes it
 
   -- Sidebar: logo, then one button per tab.
-  local side = W.Flat(win, "BACKGROUND", 0.03, 0.03, 0.04, 0.85)
-  side:SetPoint("TOPLEFT", 1, -1)
-  side:SetPoint("BOTTOMLEFT", 1, 1)
-  side:SetWidth(SIDEBAR)
-  local sideLine = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
-  sideLine:SetWidth(1)
-  sideLine:SetPoint("TOPLEFT", SIDEBAR, -1)
-  sideLine:SetPoint("BOTTOMLEFT", SIDEBAR, 1)
-  local logo = win:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(40, 40)
-  logo:SetPoint("TOPLEFT", 16, -16)
-  logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
-  local l1 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  l1:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -2)
-  l1:SetText("Ledger of")
-  local l2 = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
-  l2:SetText("Azeroth")
-  local sideTop = W.Flat(win, "BORDER", 1, 1, 1, 0.08)
-  sideTop:SetHeight(1)
-  sideTop:SetPoint("TOPLEFT", 1, -72)
-  sideTop:SetWidth(SIDEBAR - 1)
+  local T = ns.Theme
+  local sideTop = T.Sidebar(win, SIDEBAR)
+  T.Logo(sideTop, 40, 16, -16)
+  local sideRule = W.Flat(sideTop, "BORDER", 1, 1, 1, 0.08)
+  sideRule:SetHeight(1)
+  sideRule:SetPoint("TOPLEFT", 1, -72)
+  sideRule:SetWidth(SIDEBAR - 1)
 
   tabs = {}
   local ty = 78
   local i = 0
   for _, grp in ipairs(TAB_GROUPS) do
-   local gl = W.Text(win, 9, 0.5, 0.5, 0.55)
+   local gl = W.Text(sideTop, 9, 0.5, 0.5, 0.55)
    gl:SetPoint("TOPLEFT", 20, -(ty + 6))
    gl:SetText(grp[1]:upper())
    ty = ty + 18
@@ -310,10 +291,6 @@ local function build()
     b:SetSize(SIDEBAR - 1, 23)
     b:SetPoint("TOPLEFT", 1, -ty)
     ty = ty + 24
-    b.sel = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.06) b.sel:SetAllPoints()
-    b.hl = W.Flat(b, "BACKGROUND", 1, 1, 1, 0.03) b.hl:SetAllPoints() b.hl:Hide()
-    b.bar = W.Flat(b, "ARTWORK", W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 1)
-    b.bar:SetWidth(3) b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
     local ic = b:CreateTexture(nil, "ARTWORK")
     ic:SetSize(18, 18)
     ic:SetPoint("LEFT", 20, 0)
@@ -323,20 +300,20 @@ local function build()
     ic:SetAlpha(0.85)
     b.text = W.Text(b, 13)
     b.text:SetPoint("LEFT", ic, "RIGHT", 12, 0)
-    b.text:SetText(name)
+    T.SetText(b.text, name)
     if name == "Guides" then
       local beta = W.Text(b, 9, 0.6, 0.6, 0.65)
       beta:SetPoint("LEFT", b.text, "RIGHT", 6, 0)
       beta:SetText("BETA")
     end
-    b:SetScript("OnEnter", function(self) self.hl:Show() end)
-    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    b.icon = ic
+    T.NavButton(b)
     b:SetScript("OnClick", function() selectTab(name) end)
     tabs[i] = b
    end
   end
   local version = ns.VERSION
-  local ver = W.Text(win, 10, 0.5, 0.5, 0.55)
+  local ver = W.Text(sideTop, 10, 0.5, 0.5, 0.55)
   ver:SetPoint("BOTTOMLEFT", 16, 12)
   ver:SetText("v" .. (version or "?"))
 
@@ -376,9 +353,7 @@ local function build()
   for i, label in ipairs(labels) do
     local c = CreateFrame("Frame", nil, win, "BackdropTemplate")
     c:SetHeight(48)
-    W.Box(c, 0.5)
-    c:SetBackdropColor(1, 1, 1, 0.03)
-    c:SetBackdropBorderColor(1, 1, 1, 0.08)
+    W.Box(c, nil, "card")
     c.label = W.Text(c, 10, 0.62, 0.62, 0.66)
     c.label:SetPoint("TOPLEFT", 10, -8)
     c.label:SetText(label:upper())
@@ -550,7 +525,7 @@ local function build()
     box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(1, 1, 1, 0.14) end)
     local fits = CreateFrame("Button", nil, bar)
     fits:SetHeight(26)
-    W.Box(fits, 0.6)
+    W.Box(fits, 0.6, "button")
     fits.text = W.Text(fits, 11, 0.75, 0.75, 0.75, "CENTER")
     fits.text:SetPoint("CENTER")
     fits.text:SetText("Fits this character")
@@ -618,7 +593,7 @@ local function build()
     if on then
       c:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.22)
       c:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
-      c.text:SetTextColor(1, 0.9, 0.7)
+      c.text:SetTextColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3])
     else
       c:SetBackdropColor(0.07, 0.07, 0.08, 0.6)
       c:SetBackdropBorderColor(1, 1, 1, 0.14)
@@ -628,7 +603,7 @@ local function build()
   local function chip(label, onClick)
     local c = CreateFrame("Button", nil, tb)
     c:SetHeight(26)
-    W.Box(c, 0.6)
+    W.Box(c, 0.6, "button")
     c.text = W.Text(c, 11, 0.75, 0.75, 0.75, "CENTER")
     c.text:SetPoint("CENTER")
     c.text:SetText(label)

@@ -1,0 +1,1173 @@
+-- Themes: every color, font, border, corner shape and texture of Ledger's
+-- windows comes from the active theme. Frames are drawn with "skins" (a
+-- fill of nine pieces, a border, art layers and an optional glow) instead of
+-- plain backdrops, and a skin answers SetBackdropColor and
+-- SetBackdropBorderColor so the rest of the addon can keep using them.
+-- Everything that is skinned or written through the kit is remembered, so
+-- a new theme applies at once (a /reload finishes the few strings that were
+-- built before the switch).
+local _, ns = ...
+local UI = ns.UI
+local T = {}
+ns.Theme = T
+UI.Theme = T
+
+local FLAT = "Interface\\Buttons\\WHITE8x8"
+local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\"
+local FONTS = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Fonts\\"
+
+---------------------------------------------------------------------------
+-- Fonts you can pick: shipped ones, the game's own, and any registered
+-- with LibSharedMedia by other addons.
+---------------------------------------------------------------------------
+T.FONTS = {
+  { "game", "Friz Quadrata (game)", nil },
+  { "gameNarrow", "Arial Narrow (game)", "Fonts\\ARIALN.TTF" },
+  { "gameMorpheus", "Morpheus (game)", "Fonts\\MORPHEUS.TTF" },
+  { "gameSkurri", "Skurri (game)", "Fonts\\SKURRI.TTF" },
+  { "inter", "Inter", FONTS .. "Inter-Regular.ttf" },
+  { "interBold", "Inter SemiBold", FONTS .. "Inter-SemiBold.ttf" },
+  { "archivo", "Archivo Expanded Italic", FONTS .. "ArchivoExpanded-ExtraBoldItalic.ttf" },
+  { "exo", "Exo 2 Bold", FONTS .. "Exo2-Bold.ttf" },
+  { "rajdhani", "Rajdhani", FONTS .. "Rajdhani-SemiBold.ttf" },
+  { "fell", "IM FELL English SC", FONTS .. "IMFellEnglishSC-Regular.ttf" },
+  { "germania", "Germania One", FONTS .. "GermaniaOne-Regular.ttf" },
+  { "marcellus", "Marcellus", FONTS .. "Marcellus-Regular.ttf" },
+}
+local FONT_PATH = {}
+for _, f in ipairs(T.FONTS) do FONT_PATH[f[1]] = f[3] end
+
+function T.FontList()
+  local out = {}
+  for _, f in ipairs(T.FONTS) do out[#out + 1] = { f[1], f[2] } end
+  local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+  if LSM and LSM.List then
+    local ok, list = pcall(LSM.List, LSM, "font")
+    if ok and type(list) == "table" then
+      for _, name in ipairs(list) do out[#out + 1] = { "lsm:" .. name, name .. " (shared)" } end
+    end
+  end
+  return out
+end
+
+local function fontPath(key)
+  if type(key) ~= "string" then return STANDARD_TEXT_FONT end
+  if key:find("^lsm:") then
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    local p = LSM and LSM.Fetch and LSM:Fetch("font", key:sub(5), true)
+    return p or STANDARD_TEXT_FONT
+  end
+  if key:find("\\") then return key end -- a path the player typed
+  return FONT_PATH[key] or STANDARD_TEXT_FONT
+end
+T.FontPath = fontPath
+
+-- Textures: a short name means one of ours, anything with a backslash is
+-- the player's own file (Interface\AddOns\...).
+T.TEXTURES = {
+  { "", "None" }, { "bg_grain", "Film grain" }, { "bg_stone", "Stone" }, { "bg_iron", "Hammered iron" },
+  { "bg_linen", "Linen" }, { "bg_nebula", "Nebula" }, { "bg_frost", "Frost" }, { "bg_pixels", "Pixel stripes" },
+}
+local function texPath(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  if name:find("\\") then return name end
+  return ART .. name
+end
+T.TexPath = texPath
+
+---------------------------------------------------------------------------
+-- Templates
+---------------------------------------------------------------------------
+-- A theme:
+--   font   display / heading / body (keys from T.FONTS or a path), scale,
+--          outline ("" or "OUTLINE"), upper (display text in capitals)
+--   color  rgba lists (see the default theme for every key)
+--   shape  per surface: corner (square, round, cut, slant), radius, border
+--   art    per surface: tex, alpha, color, blend, size (tile size);
+--          plus vignette and shine (top highlight) per surface
+--   glow   per surface: outer glow size and alpha, in the accent color
+--   nav    sidebar style: bar, fill, slant or plate
+local function rgba(r, g, b, a) return { r, g, b, a or 1 } end
+
+local BASE = {
+  name = "Ledger", desc = "The classic Ledger look: dark panels, warm gold.",
+  font = { display = "game", heading = "game", body = "game", scale = 1, outline = "", upper = false },
+  nav = "bar",
+  color = {
+    accent = rgba(0.91, 0.72, 0.38), onAccent = rgba(0.08, 0.06, 0.03),
+    window = rgba(0.055, 0.055, 0.065, 0.97), windowBorder = rgba(0.91, 0.72, 0.38, 0.35),
+    sidebar = rgba(0.03, 0.03, 0.04, 0.85), header = rgba(0, 0, 0, 0),
+    line = rgba(1, 1, 1, 0.08), overlay = rgba(1, 1, 1, 1),
+    card = rgba(1, 1, 1, 0.03), cardBorder = rgba(1, 1, 1, 0.08),
+    box = rgba(0.07, 0.07, 0.08, 0.9), boxBorder = rgba(1, 1, 1, 0.14),
+    inset = rgba(1, 1, 1, 0.04), insetBorder = rgba(1, 1, 1, 0.1),
+    hud = rgba(0.05, 0.05, 0.07, 0.94), hudBorder = rgba(0.78, 0.62, 0.28, 0.9),
+    title = rgba(1, 1, 1), text = rgba(0.92, 0.92, 0.93), sub = rgba(0.6, 0.6, 0.64),
+    label = rgba(0.62, 0.62, 0.66), dim = rgba(0.46, 0.46, 0.5), logo = rgba(1, 0.82, 0),
+    gold = rgba(0.84, 0.66, 0.24), cost = rgba(0.78, 0.35, 0.31), kept = rgba(0.36, 0.77, 0.42),
+    items = rgba(0.36, 0.56, 0.78), bank = rgba(0.48, 0.44, 0.72), blue = rgba(0.47, 0.68, 0.88),
+    icon = rgba(0.8, 0.73, 0.56), good = rgba(0.35, 0.85, 0.4), bad = rgba(0.95, 0.35, 0.3),
+  },
+  shape = {
+    window = { corner = "square", radius = 0, border = 1 },
+    card = { corner = "square", radius = 0, border = 1 },
+    box = { corner = "square", radius = 0, border = 1 },
+    inset = { corner = "square", radius = 0, border = 1 },
+    button = { corner = "square", radius = 0, border = 1 },
+    nav = { corner = "square", radius = 0, border = 0 },
+    hud = { corner = "square", radius = 0, border = 1 },
+  },
+  art = {},
+  glow = {},
+}
+
+local function merge(base, over)
+  local out = {}
+  for k, v in pairs(base) do
+    if type(v) == "table" and type(over and over[k]) == "table" and not (#v > 0 and type(v[1]) == "number") then
+      out[k] = merge(v, over[k])
+    elseif over and over[k] ~= nil then
+      out[k] = over[k]
+    elseif type(v) == "table" then
+      out[k] = merge(v, nil)
+    else
+      out[k] = v
+    end
+  end
+  for k, v in pairs(over or {}) do if out[k] == nil then out[k] = (type(v) == "table") and merge(v, nil) or v end end
+  return out
+end
+T.Merge = merge
+
+local function shapes(corner, r, border, over)
+  local s = {}
+  for _, k in ipairs({ "window", "card", "box", "inset", "button", "nav", "hud" }) do
+    s[k] = { corner = corner, radius = r, border = border }
+  end
+  for k, v in pairs(over or {}) do s[k] = v end
+  return s
+end
+
+T.TEMPLATES = {
+  { id = "ledger", t = {} },
+  { id = "oldschool", t = {
+    name = "Old School", desc = "Worn stone, iron and candle-lit gold. Gritty and heavy.",
+    font = { display = "fell", heading = "game", body = "game", upper = false },
+    nav = "plate",
+    color = {
+      accent = rgba(0.86, 0.62, 0.26), onAccent = rgba(0.1, 0.07, 0.03),
+      window = rgba(0.1, 0.085, 0.065, 0.98), windowBorder = rgba(0.55, 0.42, 0.22, 0.95),
+      sidebar = rgba(0.055, 0.045, 0.035, 0.92), line = rgba(0.75, 0.6, 0.38, 0.16), overlay = rgba(0.95, 0.85, 0.65, 1),
+      card = rgba(0.17, 0.13, 0.085, 0.6), cardBorder = rgba(0.5, 0.37, 0.2, 0.65),
+      box = rgba(0.08, 0.065, 0.05, 0.95), boxBorder = rgba(0.55, 0.42, 0.22, 0.6),
+      inset = rgba(0.2, 0.15, 0.09, 0.5), insetBorder = rgba(0.5, 0.37, 0.2, 0.5),
+      hud = rgba(0.1, 0.085, 0.065, 0.95), hudBorder = rgba(0.55, 0.42, 0.22, 0.95),
+      title = rgba(0.98, 0.9, 0.72), text = rgba(0.93, 0.87, 0.74), sub = rgba(0.72, 0.64, 0.52),
+      label = rgba(0.74, 0.62, 0.44), dim = rgba(0.5, 0.44, 0.36), logo = rgba(0.95, 0.75, 0.35),
+      icon = rgba(0.86, 0.7, 0.45),
+    },
+    shape = shapes("cut", 6, 2, { card = { corner = "cut", radius = 5, border = 1 }, box = { corner = "cut", radius = 3, border = 1 },
+      inset = { corner = "cut", radius = 3, border = 1 }, button = { corner = "cut", radius = 4, border = 1 }, nav = { corner = "cut", radius = 4, border = 1 } }),
+    art = {
+      window = { tex = "bg_stone", alpha = 0.42, color = rgba(0.62, 0.5, 0.36), size = 256, vignette = 0.7 },
+      sidebar = { tex = "bg_iron", alpha = 0.3, color = rgba(0.5, 0.42, 0.32), size = 256 },
+      card = { tex = "bg_grain", alpha = 0.1, color = rgba(0.9, 0.8, 0.6), size = 128 },
+      hud = { tex = "bg_stone", alpha = 0.35, color = rgba(0.62, 0.5, 0.36), size = 256 },
+    },
+  } },
+  { id = "slate", t = {
+    name = "Slate", desc = "Clean and modern: soft gray cards, rounded corners, blue accent.",
+    font = { display = "interBold", heading = "interBold", body = "inter", upper = false },
+    nav = "fill",
+    color = {
+      accent = rgba(0.38, 0.62, 1), onAccent = rgba(1, 1, 1),
+      window = rgba(0.105, 0.115, 0.135, 0.98), windowBorder = rgba(1, 1, 1, 0.07),
+      sidebar = rgba(0.08, 0.087, 0.1, 1), line = rgba(1, 1, 1, 0.06),
+      card = rgba(0.145, 0.155, 0.185, 1), cardBorder = rgba(1, 1, 1, 0.05),
+      box = rgba(0.09, 0.1, 0.12, 1), boxBorder = rgba(1, 1, 1, 0.09),
+      inset = rgba(1, 1, 1, 0.05), insetBorder = rgba(1, 1, 1, 0.04),
+      hud = rgba(0.105, 0.115, 0.135, 0.94), hudBorder = rgba(1, 1, 1, 0.08),
+      title = rgba(0.97, 0.98, 1), text = rgba(0.92, 0.93, 0.95), sub = rgba(0.62, 0.65, 0.71),
+      label = rgba(0.55, 0.58, 0.65), dim = rgba(0.42, 0.45, 0.51), logo = rgba(0.97, 0.98, 1),
+      icon = rgba(0.62, 0.72, 0.9), gold = rgba(0.95, 0.75, 0.3),
+    },
+    shape = shapes("round", 10, 1, { card = { corner = "round", radius = 8, border = 1 }, box = { corner = "round", radius = 6, border = 1 },
+      inset = { corner = "round", radius = 6, border = 0 }, button = { corner = "round", radius = 6, border = 1 }, nav = { corner = "round", radius = 7, border = 0 } }),
+  } },
+  { id = "frost", t = {
+    name = "Frost", desc = "Clean and modern glass: see-through panels, cool cyan light.",
+    font = { display = "rajdhani", heading = "interBold", body = "inter", upper = true },
+    nav = "fill",
+    color = {
+      accent = rgba(0.45, 0.86, 0.96), onAccent = rgba(0.02, 0.1, 0.13),
+      window = rgba(0.05, 0.08, 0.11, 0.8), windowBorder = rgba(0.62, 0.86, 1, 0.28),
+      sidebar = rgba(0.6, 0.85, 1, 0.04), line = rgba(0.7, 0.9, 1, 0.1), overlay = rgba(0.85, 0.95, 1, 1),
+      card = rgba(0.7, 0.9, 1, 0.06), cardBorder = rgba(0.7, 0.9, 1, 0.14),
+      box = rgba(0.03, 0.06, 0.08, 0.7), boxBorder = rgba(0.7, 0.9, 1, 0.18),
+      inset = rgba(0.7, 0.9, 1, 0.07), insetBorder = rgba(0.7, 0.9, 1, 0.12),
+      hud = rgba(0.05, 0.08, 0.11, 0.75), hudBorder = rgba(0.62, 0.86, 1, 0.3),
+      title = rgba(0.95, 0.99, 1), text = rgba(0.92, 0.96, 1), sub = rgba(0.64, 0.75, 0.83),
+      label = rgba(0.58, 0.72, 0.8), dim = rgba(0.42, 0.52, 0.6), logo = rgba(0.75, 0.95, 1),
+      icon = rgba(0.6, 0.88, 0.97),
+    },
+    shape = shapes("round", 12, 1, { card = { corner = "round", radius = 10, border = 1 }, box = { corner = "round", radius = 7, border = 1 },
+      inset = { corner = "round", radius = 7, border = 1 }, button = { corner = "round", radius = 8, border = 1 }, nav = { corner = "round", radius = 8, border = 0 } }),
+    art = {
+      window = { tex = "bg_frost", alpha = 0.1, color = rgba(0.7, 0.9, 1), size = 512, shine = 0.08 },
+      card = { shine = 0.05 },
+    },
+  } },
+  { id = "neon", t = {
+    name = "Neon", desc = "Pitch black, sharp neon green, bold slanted tabs. Loud on purpose.",
+    font = { display = "archivo", heading = "interBold", body = "inter", upper = true },
+    nav = "slant",
+    color = {
+      accent = rgba(0.27, 1, 0.16), onAccent = rgba(0.02, 0.03, 0.02),
+      window = rgba(0.05, 0.05, 0.05, 0.98), windowBorder = rgba(1, 1, 1, 0.08),
+      sidebar = rgba(0.032, 0.032, 0.032, 1), header = rgba(0, 0, 0, 0), line = rgba(1, 1, 1, 0.07),
+      card = rgba(0.085, 0.085, 0.085, 1), cardBorder = rgba(1, 1, 1, 0.08),
+      box = rgba(0.115, 0.115, 0.115, 1), boxBorder = rgba(1, 1, 1, 0.07),
+      inset = rgba(1, 1, 1, 0.05), insetBorder = rgba(1, 1, 1, 0.06),
+      hud = rgba(0.05, 0.05, 0.05, 0.94), hudBorder = rgba(0.27, 1, 0.16, 0.5),
+      title = rgba(1, 1, 1), text = rgba(0.95, 0.95, 0.95), sub = rgba(0.66, 0.66, 0.66),
+      label = rgba(0.6, 0.6, 0.6), dim = rgba(0.42, 0.42, 0.42), logo = rgba(1, 1, 1),
+      icon = rgba(0.27, 1, 0.16), gold = rgba(0.96, 0.82, 0.3), kept = rgba(0.27, 1, 0.16),
+    },
+    shape = shapes("round", 8, 1, { card = { corner = "round", radius = 8, border = 1 }, box = { corner = "round", radius = 6, border = 1 },
+      inset = { corner = "round", radius = 6, border = 0 }, button = { corner = "slant", radius = 0, border = 1 }, nav = { corner = "slant", radius = 0, border = 0 } }),
+    art = {
+      sidebar = { tex = "bg_pixels", alpha = 0.035, color = rgba(1, 1, 1), size = 256 },
+      nav = { tex = "bg_pixels", alpha = 0.12, color = rgba(0, 0, 0), size = 128 },
+    },
+  } },
+  { id = "horde", t = {
+    name = "Horde", desc = "Blackened iron and blood red. Heavy plates, rough edges.",
+    font = { display = "germania", heading = "game", body = "game", upper = true },
+    nav = "plate",
+    color = {
+      accent = rgba(0.86, 0.2, 0.12), onAccent = rgba(1, 0.93, 0.86),
+      window = rgba(0.075, 0.035, 0.03, 0.98), windowBorder = rgba(0.6, 0.13, 0.09, 0.9),
+      sidebar = rgba(0.045, 0.025, 0.02, 0.95), line = rgba(0.9, 0.4, 0.3, 0.12), overlay = rgba(1, 0.85, 0.8, 1),
+      card = rgba(0.14, 0.06, 0.05, 0.7), cardBorder = rgba(0.5, 0.14, 0.1, 0.6),
+      box = rgba(0.06, 0.03, 0.025, 0.95), boxBorder = rgba(0.55, 0.16, 0.12, 0.6),
+      inset = rgba(0.2, 0.07, 0.05, 0.5), insetBorder = rgba(0.5, 0.14, 0.1, 0.5),
+      hud = rgba(0.075, 0.035, 0.03, 0.95), hudBorder = rgba(0.6, 0.13, 0.09, 0.9),
+      title = rgba(1, 0.93, 0.88), text = rgba(0.95, 0.9, 0.86), sub = rgba(0.74, 0.6, 0.55),
+      label = rgba(0.78, 0.5, 0.42), dim = rgba(0.52, 0.4, 0.37), logo = rgba(0.95, 0.3, 0.2),
+      icon = rgba(0.92, 0.45, 0.32),
+    },
+    shape = shapes("cut", 8, 2, { card = { corner = "cut", radius = 6, border = 1 }, box = { corner = "cut", radius = 4, border = 1 },
+      inset = { corner = "cut", radius = 4, border = 1 }, button = { corner = "cut", radius = 5, border = 2 }, nav = { corner = "cut", radius = 5, border = 1 } }),
+    art = {
+      window = { tex = "bg_iron", alpha = 0.3, color = rgba(0.6, 0.45, 0.4), size = 256, vignette = 0.6 },
+      sidebar = { tex = "bg_iron", alpha = 0.35, color = rgba(0.5, 0.35, 0.3), size = 256 },
+      hud = { tex = "bg_iron", alpha = 0.3, color = rgba(0.6, 0.45, 0.4), size = 256 },
+    },
+  } },
+  { id = "alliance", t = {
+    name = "Alliance", desc = "Deep royal blue, fine linen and polished gold trim.",
+    font = { display = "marcellus", heading = "marcellus", body = "game", upper = true },
+    nav = "bar",
+    color = {
+      accent = rgba(0.95, 0.78, 0.36), onAccent = rgba(0.05, 0.07, 0.16),
+      window = rgba(0.04, 0.06, 0.13, 0.98), windowBorder = rgba(0.82, 0.66, 0.3, 0.85),
+      sidebar = rgba(0.025, 0.04, 0.09, 0.95), line = rgba(0.82, 0.7, 0.4, 0.14),
+      card = rgba(0.08, 0.11, 0.21, 0.75), cardBorder = rgba(0.82, 0.66, 0.3, 0.3),
+      box = rgba(0.03, 0.045, 0.1, 0.95), boxBorder = rgba(0.82, 0.66, 0.3, 0.35),
+      inset = rgba(0.15, 0.2, 0.35, 0.4), insetBorder = rgba(0.82, 0.66, 0.3, 0.25),
+      hud = rgba(0.04, 0.06, 0.13, 0.95), hudBorder = rgba(0.82, 0.66, 0.3, 0.85),
+      title = rgba(1, 0.96, 0.86), text = rgba(0.94, 0.95, 0.98), sub = rgba(0.68, 0.72, 0.82),
+      label = rgba(0.82, 0.72, 0.5), dim = rgba(0.45, 0.5, 0.62), logo = rgba(0.95, 0.8, 0.4),
+      icon = rgba(0.9, 0.78, 0.48), blue = rgba(0.45, 0.65, 1),
+    },
+    shape = shapes("round", 4, 1, { nav = { corner = "square", radius = 0, border = 0 } }),
+    art = {
+      window = { tex = "bg_linen", alpha = 0.1, color = rgba(0.6, 0.7, 1), size = 128, vignette = 0.45 },
+      card = { shine = 0.04 },
+    },
+  } },
+  { id = "void", t = {
+    name = "Void", desc = "Violet glow over a starless dark. Soft, strange and deep.",
+    font = { display = "exo", heading = "exo", body = "inter", upper = true },
+    nav = "fill",
+    color = {
+      accent = rgba(0.72, 0.46, 1), onAccent = rgba(1, 1, 1),
+      window = rgba(0.045, 0.03, 0.08, 0.97), windowBorder = rgba(0.62, 0.38, 1, 0.45),
+      sidebar = rgba(0.6, 0.4, 1, 0.035), line = rgba(0.75, 0.6, 1, 0.1), overlay = rgba(0.9, 0.85, 1, 1),
+      card = rgba(0.45, 0.28, 0.75, 0.08), cardBorder = rgba(0.62, 0.38, 1, 0.2),
+      box = rgba(0.06, 0.035, 0.1, 0.9), boxBorder = rgba(0.62, 0.38, 1, 0.25),
+      inset = rgba(0.62, 0.38, 1, 0.08), insetBorder = rgba(0.62, 0.38, 1, 0.15),
+      hud = rgba(0.045, 0.03, 0.08, 0.92), hudBorder = rgba(0.62, 0.38, 1, 0.5),
+      title = rgba(0.97, 0.94, 1), text = rgba(0.94, 0.92, 1), sub = rgba(0.7, 0.64, 0.82),
+      label = rgba(0.68, 0.58, 0.88), dim = rgba(0.47, 0.42, 0.58), logo = rgba(0.82, 0.65, 1),
+      icon = rgba(0.78, 0.6, 1),
+    },
+    shape = shapes("round", 10, 1, { card = { corner = "round", radius = 8, border = 1 }, box = { corner = "round", radius = 6, border = 1 },
+      inset = { corner = "round", radius = 6, border = 1 }, button = { corner = "round", radius = 7, border = 1 }, nav = { corner = "round", radius = 7, border = 0 } }),
+    art = {
+      window = { tex = "bg_nebula", alpha = 0.3, color = rgba(0.6, 0.4, 1), size = 512, vignette = 0.5 },
+      hud = { tex = "bg_nebula", alpha = 0.25, color = rgba(0.6, 0.4, 1), size = 512 },
+    },
+    glow = { window = { size = 14, alpha = 0.22 }, hud = { size = 10, alpha = 0.2 } },
+  } },
+  { id = "contrast", t = {
+    name = "High contrast", desc = "Pure black, white text and bold yellow. Easy to read.",
+    font = { display = "interBold", heading = "interBold", body = "interBold", scale = 1.08, upper = false },
+    nav = "fill",
+    color = {
+      accent = rgba(1, 0.86, 0), onAccent = rgba(0, 0, 0),
+      window = rgba(0, 0, 0, 1), windowBorder = rgba(1, 1, 1, 0.9),
+      sidebar = rgba(0, 0, 0, 1), line = rgba(1, 1, 1, 0.35),
+      card = rgba(0.06, 0.06, 0.06, 1), cardBorder = rgba(1, 1, 1, 0.45),
+      box = rgba(0, 0, 0, 1), boxBorder = rgba(1, 1, 1, 0.6),
+      inset = rgba(1, 1, 1, 0.08), insetBorder = rgba(1, 1, 1, 0.4),
+      hud = rgba(0, 0, 0, 0.95), hudBorder = rgba(1, 1, 1, 0.9),
+      title = rgba(1, 1, 1), text = rgba(1, 1, 1), sub = rgba(0.85, 0.85, 0.85),
+      label = rgba(1, 0.86, 0), dim = rgba(0.7, 0.7, 0.7), logo = rgba(1, 0.86, 0),
+      icon = rgba(1, 1, 1),
+      gold = rgba(1, 0.86, 0), cost = rgba(1, 0.4, 0.75), kept = rgba(0.3, 0.75, 1),
+    },
+    shape = shapes("square", 0, 2, { card = { corner = "square", radius = 0, border = 1 }, nav = { corner = "square", radius = 0, border = 0 } }),
+  } },
+}
+T.BY_ID = {}
+for _, tp in ipairs(T.TEMPLATES) do
+  tp.theme = merge(BASE, tp.t)
+  tp.theme.id = tp.id
+  T.BY_ID[tp.id] = tp
+end
+
+-- Color sets for gains and losses: the default, and one that people with
+-- red-green color blindness can tell apart (blue and orange).
+T.PALETTES = {
+  default = nil,
+  safe = { gold = rgba(0.95, 0.75, 0.2), cost = rgba(0.95, 0.55, 0.15), kept = rgba(0.3, 0.6, 1), good = rgba(0.3, 0.65, 1), bad = rgba(1, 0.55, 0.15) },
+}
+
+---------------------------------------------------------------------------
+-- The active theme
+---------------------------------------------------------------------------
+-- settings.theme = { base = template id, custom = { overrides }, perChar = { [charKey] = { base, custom } },
+--   scale, fontScale, opacity, compact, palette }
+local cur = BASE
+T.current = cur
+
+local function themeSettings()
+  local s = ns.db and ns.db.settings
+  if not s then return {} end
+  s.theme = s.theme or {}
+  return s.theme
+end
+T.Settings = themeSettings
+
+-- The theme choice that applies to the character you play.
+function T.Choice()
+  local st = themeSettings()
+  local pc = st.perChar and ns.charKey and st.perChar[ns.charKey]
+  if pc then return pc, true end
+  return st, false
+end
+
+function T.Build(base, custom)
+  local tp = T.BY_ID[base or "ledger"] or T.BY_ID.ledger
+  local th = merge(tp.theme, custom or {})
+  th.id = tp.id
+  return th
+end
+
+function T.Get() return cur end
+function T.C(key) return cur.color[key] or BASE.color[key] or rgba(1, 0, 1) end
+
+-- Mutate a color list in place, so every place that holds it sees the change.
+local function setInto(dst, src)
+  if not (dst and src) then return end
+  dst[1], dst[2], dst[3] = src[1], src[2], src[3]
+  if dst[4] ~= nil or src[4] ~= nil then dst[4] = src[4] end
+end
+
+---------------------------------------------------------------------------
+-- Skins
+---------------------------------------------------------------------------
+local skins = setmetatable({}, { __mode = "k" })
+T.skins = skins
+
+local CORNER_TC = { { 0, 1, 0, 1 }, { 1, 0, 0, 1 }, { 0, 1, 1, 0 }, { 1, 0, 1, 0 } } -- TL, TR, BL, BR
+local CORNER_PT = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+
+local function tex(f, layer, sub)
+  local t = f:CreateTexture(nil, layer)
+  if t.SetDrawLayer then t:SetDrawLayer(layer, sub or 0) end
+  t:SetTexture(FLAT)
+  return t
+end
+
+local function newSkin(f)
+  local s = { f = f, fill = {}, stroke = {}, line = {}, glow = {} }
+  -- Fill: 4 corners, 4 strips, center.
+  for i = 1, 9 do s.fill[i] = tex(f, "BACKGROUND", -8) end
+  -- Art layers.
+  s.art = tex(f, "BACKGROUND", -7)
+  s.vig = tex(f, "BACKGROUND", -6)
+  s.shine = tex(f, "BACKGROUND", -6)
+  -- Border: 4 corner strokes, 4 lines.
+  for i = 1, 4 do s.stroke[i] = tex(f, "BORDER", -8) end
+  for i = 1, 4 do s.line[i] = tex(f, "BORDER", -8) end
+  -- Outer glow: 4 corners, 4 edges.
+  for i = 1, 8 do s.glow[i] = tex(f, "BACKGROUND", -8) end
+  s.fillC, s.borderC = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+  return s
+end
+
+local function strokeTex(kind, b, r)
+  local w = math.max(1, math.min(3, math.floor((b / math.max(r, 1)) * 8 + 0.5)))
+  return ART .. kind .. "_stroke" .. w
+end
+
+-- Lay the pieces out for a shape. Anchors follow the frame, so size changes
+-- need no work, except the slant, whose caps depend on the height.
+local function layout(s, shape)
+  local f = s.f
+  local corner = shape.corner or "square"
+  local r = (corner == "square") and 0 or (shape.radius or 0)
+  local b = shape.border or 1
+  s.corner, s.r, s.b = corner, r, b
+  local F, S, L = s.fill, s.stroke, s.line
+  for _, t in ipairs(F) do t:ClearAllPoints() t:Show() end
+  for _, t in ipairs(S) do t:ClearAllPoints() t:Hide() end
+  for _, t in ipairs(L) do t:ClearAllPoints() t:Show() end
+
+  if corner == "slant" then
+    local h = f:GetHeight() or 24
+    local cw = math.max(4, math.floor(h * 0.38 + 0.5))
+    s.cw = cw
+    -- Left cap, middle, right cap; strips and corners unused.
+    F[1]:SetTexture(ART .. "cut_fill") F[1]:SetTexCoord(0, 1, 0, 1)
+    F[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) F[1]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) F[1]:SetWidth(cw)
+    F[2]:SetTexture(ART .. "cut_fill") F[2]:SetTexCoord(1, 0, 1, 0)
+    F[2]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) F[2]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) F[2]:SetWidth(cw)
+    F[9]:SetTexture(FLAT) F[9]:SetTexCoord(0, 1, 0, 1)
+    F[9]:SetPoint("TOPLEFT", f, "TOPLEFT", cw, 0) F[9]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -cw, 0)
+    for i = 3, 8 do F[i]:Hide() end
+    if b > 0 then
+      local st = strokeTex("cut", b, h * 0.38)
+      S[1]:SetTexture(st) S[1]:SetTexCoord(0, 1, 0, 1) S[1]:SetAllPoints(F[1]) S[1]:Show()
+      S[4]:SetTexture(st) S[4]:SetTexCoord(1, 0, 1, 0) S[4]:SetAllPoints(F[2]) S[4]:Show()
+      L[1]:SetPoint("TOPLEFT", f, "TOPLEFT", cw, 0) L[1]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) L[1]:SetHeight(b)
+      L[2]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) L[2]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -cw, 0) L[2]:SetHeight(b)
+      L[3]:Hide() L[4]:Hide()
+    else
+      for _, t in ipairs(L) do t:Hide() end
+    end
+    if not s.sizeHook and f.HookScript then
+      s.sizeHook = true
+      f:HookScript("OnSizeChanged", function() if s.corner == "slant" then layout(s, s.shape) T.Paint(s) end end)
+    end
+    s.shape = shape
+    return
+  end
+  s.shape = shape
+
+  local fillTex = (corner == "round" and ART .. "round_fill") or (corner == "cut" and ART .. "cut_fill") or FLAT
+  -- Corners.
+  for i = 1, 4 do
+    local t = F[i]
+    if r > 0 then
+      t:SetTexture(fillTex)
+      local c = CORNER_TC[i]
+      t:SetTexCoord(c[1], c[2], c[3], c[4])
+      t:SetSize(r, r)
+      t:SetPoint(CORNER_PT[i], f, CORNER_PT[i], 0, 0)
+    else
+      t:Hide()
+    end
+  end
+  -- Strips: top, bottom (between corners, r tall); left, right (r wide).
+  for i = 5, 8 do F[i]:SetTexture(FLAT) F[i]:SetTexCoord(0, 1, 0, 1) if r <= 0 then F[i]:Hide() end end
+  if r > 0 then
+    F[5]:SetPoint("TOPLEFT", f, "TOPLEFT", r, 0) F[5]:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r, 0) F[5]:SetHeight(r)
+    F[6]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r, 0) F[6]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, 0) F[6]:SetHeight(r)
+    F[7]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -r) F[7]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, r) F[7]:SetWidth(r)
+    F[8]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -r) F[8]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, r) F[8]:SetWidth(r)
+  end
+  F[9]:SetTexture(FLAT) F[9]:SetTexCoord(0, 1, 0, 1)
+  F[9]:SetPoint("TOPLEFT", f, "TOPLEFT", r, -r) F[9]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, r)
+
+  -- Border.
+  if b > 0 then
+    if r > 0 then
+      local st = strokeTex(corner == "round" and "round" or "cut", b, r)
+      for i = 1, 4 do
+        local t = S[i]
+        t:SetTexture(st)
+        local c = CORNER_TC[i]
+        t:SetTexCoord(c[1], c[2], c[3], c[4])
+        t:SetSize(r, r)
+        t:SetPoint(CORNER_PT[i], f, CORNER_PT[i], 0, 0)
+        t:Show()
+      end
+    end
+    L[1]:SetPoint("TOPLEFT", f, "TOPLEFT", r, 0) L[1]:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r, 0) L[1]:SetHeight(b)
+    L[2]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r, 0) L[2]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, 0) L[2]:SetHeight(b)
+    L[3]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -r) L[3]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, r) L[3]:SetWidth(b)
+    L[4]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -r) L[4]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, r) L[4]:SetWidth(b)
+  else
+    for _, t in ipairs(L) do t:Hide() end
+  end
+end
+
+-- Color the fill and the border.
+function T.Paint(s)
+  local c, d = s.fillC, s.borderC
+  for _, t in ipairs(s.fill) do t:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
+  for _, t in ipairs(s.stroke) do t:SetVertexColor(d[1], d[2], d[3], d[4] or 1) end
+  for _, t in ipairs(s.line) do t:SetVertexColor(d[1], d[2], d[3], d[4] or 1) end
+end
+
+local function art(s, a)
+  local f, r = s.f, s.r or 0
+  local inset = math.floor(r * 0.3 + 0.5)
+  if a and a.tex and a.tex ~= "" and (a.alpha or 0) > 0 then
+    local p = texPath(a.tex)
+    s.art:SetTexture(p, "REPEAT", "REPEAT")
+    if s.art.SetHorizTile then s.art:SetHorizTile(true) s.art:SetVertTile(true) end
+    s.art:ClearAllPoints()
+    s.art:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    s.art:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    local c = a.color or rgba(1, 1, 1)
+    s.art:SetVertexColor(c[1], c[2], c[3], a.alpha)
+    if s.art.SetBlendMode then s.art:SetBlendMode(a.blend or "BLEND") end
+    -- Tile size: texture coordinates follow the frame size.
+    s.tile = a.size or 256
+    s.art:Show()
+  else
+    s.art:Hide()
+    s.tile = nil
+  end
+  if a and (a.vignette or 0) > 0 then
+    s.vig:SetTexture(ART .. "vignette")
+    s.vig:SetTexCoord(0, 1, 0, 1)
+    s.vig:ClearAllPoints()
+    s.vig:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    s.vig:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
+    s.vig:SetVertexColor(0, 0, 0, a.vignette)
+    s.vig:Show()
+  else
+    s.vig:Hide()
+  end
+  if a and (a.shine or 0) > 0 then
+    s.shine:SetTexture(ART .. "gradient")
+    s.shine:SetTexCoord(0, 1, 0, 1)
+    s.shine:ClearAllPoints()
+    s.shine:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+    s.shine:SetPoint("TOPRIGHT", f, "TOPRIGHT", -inset, -inset)
+    s.shine:SetHeight(48)
+    local o = T.C("overlay")
+    s.shine:SetVertexColor(o[1], o[2], o[3], a.shine)
+    s.shine:Show()
+  else
+    s.shine:Hide()
+  end
+end
+
+local function tileCoords(s)
+  if not (s.tile and s.art:IsShown()) then return end
+  local w, h = s.f:GetWidth() or 0, s.f:GetHeight() or 0
+  if w > 0 and h > 0 then s.art:SetTexCoord(0, w / s.tile, 0, h / s.tile) end
+end
+
+local function glow(s, g)
+  local f = s.f
+  local G = s.glow
+  if not (g and (g.size or 0) > 0 and (g.alpha or 0) > 0) then
+    for _, t in ipairs(G) do t:Hide() end
+    return
+  end
+  local z, a = g.size, g.alpha
+  local c = g.color or T.C("accent")
+  for i = 1, 4 do
+    local t = G[i]
+    t:SetTexture(ART .. "glow_corner")
+    local tc = CORNER_TC[i]
+    t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+    t:SetSize(z, z)
+    t:ClearAllPoints()
+    local dx = (i == 1 or i == 3) and -z or z
+    local dy = (i <= 2) and z or -z
+    t:SetPoint(CORNER_PT[i], f, CORNER_PT[i], dx, dy)
+  end
+  -- Edges: left, right, top, bottom.
+  local e = ART .. "glow_edge"
+  G[5]:SetTexture(e) G[5]:SetTexCoord(0, 1, 0, 1)
+  G[5]:ClearAllPoints() G[5]:SetPoint("TOPRIGHT", f, "TOPLEFT", 0, 0) G[5]:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 0, 0) G[5]:SetWidth(z)
+  G[6]:SetTexture(e) G[6]:SetTexCoord(1, 0, 0, 1)
+  G[6]:ClearAllPoints() G[6]:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0) G[6]:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", 0, 0) G[6]:SetWidth(z)
+  G[7]:SetTexture(e) G[7]:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1)
+  G[7]:ClearAllPoints() G[7]:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 0) G[7]:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 0) G[7]:SetHeight(z)
+  G[8]:SetTexture(e) G[8]:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+  G[8]:ClearAllPoints() G[8]:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, 0) G[8]:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, 0) G[8]:SetHeight(z)
+  for _, t in ipairs(G) do
+    t:SetVertexColor(c[1], c[2], c[3], a)
+    if t.SetBlendMode then t:SetBlendMode("ADD") end
+    t:Show()
+  end
+end
+
+-- Default colors of a surface.
+local ROLE_COLORS = {
+  window = { "window", "windowBorder" }, sidebar = { "sidebar", "line" }, card = { "card", "cardBorder" },
+  box = { "box", "boxBorder" }, inset = { "inset", "insetBorder" }, button = { "box", "boxBorder" },
+  nav = { "card", "line" }, hud = { "hud", "hudBorder" }, menu = { "box", "boxBorder" },
+}
+local ROLE_SHAPE = { window = "window", sidebar = "window", card = "card", box = "box", inset = "inset", button = "button",
+  nav = "nav", hud = "hud", menu = "box" }
+
+-- How strong the plain grays that older code writes are, in the default
+-- look, per surface: a white overlay of this alpha means "the normal fill",
+-- a border of this alpha means "the normal border".
+local WHITE_BASE = { card = 0.03, inset = 0.04, box = 0.035, button = 0.035, nav = 0.03, menu = 0.035 }
+local BORDER_BASE = { window = 0.35, card = 0.08, box = 0.14, inset = 0.1, button = 0.14, nav = 0.08, hud = 0.9, menu = 0.14, sidebar = 0.08 }
+local DARK_BASE = { window = 0.97, hud = 0.94 }
+
+local function isGrayC(r, g, b)
+  return math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051
+end
+
+-- A fill asked for by code that predates themes: grays become the theme's
+-- fill for the surface (lighter for hover), colors stay as they are.
+local function fillFor(s, r, g, b, a)
+  a = a or 1
+  local fc = T.C((ROLE_COLORS[s.role] or ROLE_COLORS.box)[1])
+  if not isGrayC(r, g, b) then return { r, g, b, a } end
+  local L = (r + g + b) / 3
+  local fa = fc[4] or 1
+  if L < 0.5 then
+    local base = DARK_BASE[s.role] or 0.9
+    return { fc[1], fc[2], fc[3], fa * math.min(1, a / base) }
+  end
+  local lift = a - (WHITE_BASE[s.role] or 0.03)
+  if lift <= 0.004 then return { fc[1], fc[2], fc[3], fa } end
+  local o = T.C("overlay")
+  local k = math.min(1, lift * 3)
+  return { fc[1] + (o[1] - fc[1]) * k, fc[2] + (o[2] - fc[2]) * k, fc[3] + (o[3] - fc[3]) * k, math.min(1, fa + lift * (1 - fa)) }
+end
+
+local function borderFor(s, r, g, b, a)
+  a = a or 1
+  if not isGrayC(r, g, b) then return { r, g, b, a } end
+  local bc = T.C((ROLE_COLORS[s.role] or ROLE_COLORS.box)[2])
+  local base = BORDER_BASE[s.role] or 0.14
+  return { bc[1], bc[2], bc[3], math.min(1, (bc[4] or 1) * a / base) }
+end
+
+local function applySkin(s)
+  local th = cur
+  local role = s.role
+  local shape = th.shape[ROLE_SHAPE[role] or "box"] or BASE.shape.box
+  if role == "sidebar" then shape = { corner = shape.corner, radius = shape.radius, border = 0 } end
+  if s.shapeOver then shape = s.shapeOver end
+  if s.noBorder then shape = { corner = shape.corner, radius = shape.radius, border = 0 } end
+  layout(s, shape)
+  local rc = ROLE_COLORS[role] or ROLE_COLORS.box
+  local fc = s.reqF and fillFor(s, unpack(s.reqF)) or T.C(rc[1])
+  local bc = s.reqB and borderFor(s, unpack(s.reqB)) or T.C(rc[2])
+  local op = (role == "window" or role == "sidebar" or role == "hud") and (themeSettings().opacity or 1) or 1
+  s.fillC = { fc[1], fc[2], fc[3], (fc[4] or 1) * op * (s.fillScale or 1) }
+  s.borderC = { bc[1], bc[2], bc[3], (bc[4] or 1) * (s.borderScale or 1) }
+  T.Paint(s)
+  art(s, (th.art or {})[role])
+  tileCoords(s)
+  glow(s, (th.glow or {})[role])
+end
+
+-- Skin a frame for a surface role (window, sidebar, card, box, inset,
+-- button, nav, hud, menu). Returns the skin. Later SetBackdropColor and
+-- SetBackdropBorderColor calls go through the theme (see fillFor).
+function T.Skin(f, role, opts)
+  local s = skins[f]
+  if not s then
+    s = newSkin(f)
+    skins[f] = s
+    f.SetBackdropColor = function(_, r, g, b, a)
+      s.reqF = { r, g, b, a or 1 }
+      local c = fillFor(s, r, g, b, a)
+      local op = (s.role == "window" or s.role == "sidebar" or s.role == "hud") and (themeSettings().opacity or 1) or 1
+      s.fillC = { c[1], c[2], c[3], c[4] * op * (s.fillScale or 1) }
+      T.Paint(s)
+    end
+    f.SetBackdropBorderColor = function(_, r, g, b, a)
+      s.reqB = { r, g, b, a or 1 }
+      local c = borderFor(s, r, g, b, a)
+      s.borderC = { c[1], c[2], c[3], c[4] * (s.borderScale or 1) }
+      T.Paint(s)
+    end
+    f.GetBackdropColor = function() return s.fillC[1], s.fillC[2], s.fillC[3], s.fillC[4] end
+    f.GetBackdropBorderColor = function() return s.borderC[1], s.borderC[2], s.borderC[3], s.borderC[4] end
+    f.SetBackdrop = function() end
+    if f.HookScript then f:HookScript("OnSizeChanged", function() tileCoords(s) end) end
+  end
+  if s.role ~= (role or "box") then s.reqF, s.reqB = nil, nil end
+  s.role = role or "box"
+  if opts then
+    s.fillScale, s.borderScale, s.shapeOver, s.noBorder = opts.fillScale, opts.borderScale, opts.shape, opts.noBorder
+  end
+  applySkin(s)
+  return s
+end
+
+-- Set the colors of a skinned frame exactly, without the theme's mapping
+-- (nil = the surface's own color).
+function T.SetRaw(f, fill, border)
+  local s = skins[f]
+  if not s then return end
+  local rc = ROLE_COLORS[s.role] or ROLE_COLORS.box
+  local fc, bc = fill or T.C(rc[1]), border or T.C(rc[2])
+  s.reqF, s.reqB = nil, nil
+  s.fillC = { fc[1], fc[2], fc[3], fc[4] or 1 }
+  s.borderC = { bc[1], bc[2], bc[3], bc[4] or 1 }
+  T.Paint(s)
+end
+
+---------------------------------------------------------------------------
+-- Flat textures and lines
+---------------------------------------------------------------------------
+-- Textures made by W.Flat in plain grays or in the accent color follow the
+-- theme: white overlays use the theme's line color, dark fills the sidebar
+-- color, accent ones the accent.
+local flats = setmetatable({}, { __mode = "k" })
+T.flats = flats
+
+local function paintFlat(t, e)
+  if e.kind == "accent" then
+    local c = T.C("accent")
+    t:SetVertexColor(c[1], c[2], c[3], e.a)
+  elseif e.kind == "line" then
+    local c = T.C("line")
+    t:SetVertexColor(c[1], c[2], c[3], math.min(1, e.a * (c[4] or 1) / 0.08))
+  elseif e.kind == "dark" then
+    local c = T.C("sidebar")
+    t:SetVertexColor(c[1], c[2], c[3], (c[4] or 1) * math.min(1, e.a / 0.85))
+  elseif e.kind == "key" then
+    local c = T.C(e.key)
+    t:SetVertexColor(c[1], c[2], c[3], (c[4] or 1) * (e.a or 1))
+  end
+end
+
+function T.Flat(t, r, g, b, a)
+  local A = UI.W and UI.W.ACCENT
+  local e
+  if A and math.abs(r - A[1]) < 0.002 and math.abs(g - A[2]) < 0.002 and math.abs(b - A[3]) < 0.002 then
+    e = { kind = "accent", a = a or 1 }
+  elseif isGrayC(r, g, b) and (r + g + b) / 3 >= 0.5 and (a or 1) < 0.5 then
+    e = { kind = "line", a = a or 1 }
+  elseif isGrayC(r, g, b) and (r + g + b) / 3 < 0.2 then
+    e = { kind = "dark", a = a or 1 }
+  end
+  flats[t] = e
+  if e then paintFlat(t, e) end
+end
+
+-- A texture in one of the theme's colors, kept in step with the theme.
+function T.Tint(t, key, a)
+  local e = { kind = (key == "accent") and "accent" or "key", key = key, a = a or 1 }
+  flats[t] = e
+  paintFlat(t, e)
+end
+-- The default colors of a role (for hover and selected states).
+function T.RoleFill(role) local rc = ROLE_COLORS[role] or ROLE_COLORS.box return T.C(rc[1]) end
+function T.RoleBorder(role) local rc = ROLE_COLORS[role] or ROLE_COLORS.box return T.C(rc[2]) end
+function T.Reset(f)
+  local s = skins[f]
+  if s then applySkin(s) end
+end
+
+---------------------------------------------------------------------------
+-- Text
+---------------------------------------------------------------------------
+local fonts = setmetatable({}, { __mode = "k" })
+T.fontStrings = fonts
+
+-- Which face a size gets when the caller does not say.
+local function roleFor(size)
+  if size >= 20 then return "display" end
+  if size >= 15 then return "heading" end
+  return "body"
+end
+
+local function applyFont(fs, e)
+  local th = cur
+  local role = e.role or roleFor(e.size)
+  local key = th.font[role] or th.font.body
+  local scale = (th.font.scale or 1) * (themeSettings().fontScale or 1)
+  local flags = e.flags or th.font.outline or ""
+  local px = math.max(6, math.floor(e.size * scale + 0.5))
+  local ok = pcall(fs.SetFont, fs, fontPath(key), px, flags)
+  -- A font that does not load leaves the string without one: fall back.
+  if not ok or (fs.GetFont and not fs:GetFont()) then fs:SetFont(STANDARD_TEXT_FONT, px, flags) end
+end
+
+function T.Font(fs, size, flags, role)
+  local e = fonts[fs] or {}
+  e.size, e.flags, e.role = size or 12, (flags ~= "" and flags or nil), role
+  fonts[fs] = e
+  applyFont(fs, e)
+end
+
+-- Text in display style: capitals when the theme wants them.
+function T.Display(text)
+  if cur.font.upper and type(text) == "string" then return text:upper() end
+  return text
+end
+
+-- Grays written by the kit follow the theme's text ramp: a lightness from
+-- 0.4 (dim) to 1 (title) maps onto the theme's dim, label, sub, text and title.
+local RAMP = { { 0.46, "dim" }, { 0.6, "sub" }, { 0.66, "label" }, { 0.92, "text" }, { 1, "title" } }
+function T.Gray(l)
+  if l <= RAMP[1][1] then
+    local c = T.C("dim")
+    local k = math.max(l / RAMP[1][1], 0)
+    return c[1] * k, c[2] * k, c[3] * k
+  end
+  for i = 2, #RAMP do
+    if l <= RAMP[i][1] then
+      local a, b = T.C(RAMP[i - 1][2]), T.C(RAMP[i][2])
+      local k = (l - RAMP[i - 1][1]) / (RAMP[i][1] - RAMP[i - 1][1])
+      return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k
+    end
+  end
+  local c = T.C("title")
+  return c[1], c[2], c[3]
+end
+
+local function isGray(r, g, b)
+  return type(r) == "number" and type(g) == "number" and type(b) == "number"
+    and math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051
+end
+T.IsGray = isGray
+
+-- Make a font string follow the theme's text colors.
+function T.TextColors(fs)
+  if rawget(fs, "themedColor") then return end
+  local orig = fs.SetTextColor
+  rawset(fs, "themedColor", true)
+  -- An exact color, past the theme's gray mapping.
+  rawset(fs, "SetRawTextColor", function(self, r, g, b, a)
+    local e = fonts[self]
+    if e then e.gray, e.rgb = nil, { r, g, b, a } end
+    return orig(self, r, g, b, a or 1)
+  end)
+  fs.SetTextColor = function(self, r, g, b, a)
+    local e = fonts[self]
+    if isGray(r, g, b) then
+      if e then e.gray, e.alpha, e.rgb, e.key = (r + g + b) / 3, a, nil, nil end
+      local rr, gg, bb = T.Gray((r + g + b) / 3)
+      return orig(self, rr, gg, bb, a or 1)
+    end
+    if e then e.gray, e.rgb, e.key = nil, { r, g, b, a }, nil end
+    return orig(self, r, g, b, a or 1)
+  end
+end
+
+-- Text that is written in the display style (capitals in some themes) and
+-- written again when the theme changes.
+function T.SetText(fs, text)
+  local e = fonts[fs] or { size = 12 }
+  fonts[fs] = e
+  e.disp = text
+  fs:SetText(T.Display(text))
+end
+
+-- A font string in one of the theme's colors (title, logo, accent...).
+function T.TextKey(fs, key, a)
+  local e = fonts[fs] or { size = 12 }
+  fonts[fs] = e
+  e.key, e.gray, e.alpha = key, nil, a
+  local c = T.C(key)
+  local set = rawget(fs, "SetRawTextColor") or fs.SetTextColor
+  set(fs, c[1], c[2], c[3], a or 1)
+end
+
+---------------------------------------------------------------------------
+-- Window parts shared by the ledger window and the options window
+---------------------------------------------------------------------------
+-- Sidebar: a skinned panel down the left side. Its outer corners follow the
+-- window's shape; the inner edge is cut straight by clipping.
+function T.Sidebar(win, width)
+  local clip = CreateFrame("Frame", nil, win)
+  clip:SetPoint("TOPLEFT", 0, 0)
+  clip:SetPoint("BOTTOMLEFT", 0, 0)
+  clip:SetWidth(width + 1)
+  if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+  clip:SetFrameLevel(tonumber((win:GetFrameLevel())) or 1)
+  local side = CreateFrame("Frame", nil, clip)
+  side:SetPoint("TOPLEFT", 1, -1)
+  side:SetPoint("BOTTOMLEFT", 1, 1)
+  side:SetWidth(width + 40)
+  T.Skin(side, "sidebar")
+  local line = clip:CreateTexture(nil, "OVERLAY")
+  line:SetTexture(FLAT)
+  line:SetWidth(1)
+  line:SetPoint("TOPRIGHT", 0, -1)
+  line:SetPoint("BOTTOMRIGHT", 0, 1)
+  T.Tint(line, "line")
+  if not clip.SetClipsChildren then side:SetWidth(width - 1) end
+  -- Logo, group names and the version go on a layer above the sidebar.
+  local base = tonumber((win:GetFrameLevel())) or 1
+  side:SetFrameLevel(base + 1)
+  local content = CreateFrame("Frame", nil, win)
+  content:SetAllPoints(clip)
+  content:SetFrameLevel(base + 4)
+  return content, clip, side
+end
+
+-- A thin line in the theme's line color.
+function T.Line(parent, layer)
+  local t = parent:CreateTexture(nil, layer or "BORDER")
+  t:SetTexture(FLAT)
+  T.Tint(t, "line")
+  return t
+end
+
+-- Logo: the icon and the name in two lines, in the display font.
+function T.Logo(win, iconSize, x, y)
+  local logo = win:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(iconSize, iconSize)
+  logo:SetPoint("TOPLEFT", x, y)
+  logo:SetTexture("Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+  local l1 = win:CreateFontString(nil, "OVERLAY")
+  T.Font(l1, 16, nil, "display")
+  T.TextColors(l1)
+  l1:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -2)
+  local l2 = win:CreateFontString(nil, "OVERLAY")
+  T.Font(l2, 16, nil, "display")
+  T.TextColors(l2)
+  l2:SetPoint("TOPLEFT", l1, "BOTTOMLEFT", 0, -2)
+  T.SetText(l1, "Ledger of")
+  T.SetText(l2, "Azeroth")
+  T.TextKey(l1, "logo")
+  T.TextKey(l2, "logo")
+  return logo, l1, l2
+end
+
+-- Sidebar buttons. Each theme picks how the selected one looks:
+--   bar    a light row with an accent bar on the left
+--   fill   a soft rounded accent pill
+--   slant  a solid slanted accent tile with dark text
+--   plate  a framed plate with an accent border
+-- b needs b.text (and b.icon for the icon color).
+local navs = setmetatable({}, { __mode = "k" })
+function T.NavButton(b)
+  -- Above the sidebar panel, with the plate between the two.
+  local base = tonumber((b:GetParent() and b:GetParent():GetFrameLevel())) or 1
+  b:SetFrameLevel(base + 3)
+  local plate = CreateFrame("Frame", nil, b)
+  plate:SetFrameLevel(base + 2)
+  b.plate = plate
+  b.bar = b:CreateTexture(nil, "ARTWORK")
+  b.bar:SetTexture(FLAT)
+  b.bar:SetWidth(3)
+  b.bar:SetPoint("TOPLEFT") b.bar:SetPoint("BOTTOMLEFT")
+  T.Tint(b.bar, "accent")
+  -- Old code shows and hides these; the paint below does the work.
+  b.sel = { SetShown = function() end, Show = function() end, Hide = function() end }
+  b.hl = { SetShown = function() end, Show = function() end, Hide = function(...) end }
+  b:HookScript("OnEnter", function(self) self.hover = true T.NavPaint(self) end)
+  b:HookScript("OnLeave", function(self) self.hover = false T.NavPaint(self) end)
+  navs[b] = true
+  T.NavPaint(b)
+end
+
+function T.NavPaint(b, on)
+  if on ~= nil then b.on = on end
+  on = b.on
+  local style = cur.nav or "bar"
+  local plate = b.plate
+  plate:ClearAllPoints()
+  local A, O = T.C("accent"), T.C("line")
+  local inset = (style == "bar") and 0 or 8
+  plate:SetPoint("TOPLEFT", inset, -1)
+  plate:SetPoint("BOTTOMRIGHT", -inset, 1)
+  local shape = (style == "bar") and { corner = "square", radius = 0, border = 0 } or nil
+  if style == "fill" then shape = { corner = cur.shape.nav.corner == "square" and "square" or "round", radius = cur.shape.nav.radius or 6, border = 0 } end
+  if style == "slant" then shape = { corner = "slant", radius = 0, border = 0 } end
+  T.Skin(plate, "nav", { shape = shape })
+  local textC, iconC = nil, nil
+  local hov = b.hover and not on
+  if style == "bar" then
+    T.SetRaw(plate, { O[1], O[2], O[3], on and math.min(1, (O[4] or 0.08) * 0.75) or hov and (O[4] or 0.08) * 0.4 or 0 }, { 0, 0, 0, 0 })
+  elseif style == "fill" then
+    T.SetRaw(plate, on and { A[1], A[2], A[3], 0.18 } or { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.6 or 0 }, { 0, 0, 0, 0 })
+    if on then textC = T.C("title") iconC = A end
+  elseif style == "slant" then
+    T.SetRaw(plate, on and { A[1], A[2], A[3], 1 } or { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.8 or 0 }, { 0, 0, 0, 0 })
+    if on then textC = T.C("onAccent") iconC = T.C("onAccent") end
+  else -- plate
+    local cc = T.C("card")
+    T.SetRaw(plate, (on or hov) and { cc[1], cc[2], cc[3], math.max(cc[4] or 1, 0.4) * (on and 1 or 0.6) } or { 0, 0, 0, 0 },
+      on and { A[1], A[2], A[3], 0.75 } or { 0, 0, 0, 0 })
+    if on then textC = T.C("title") iconC = A end
+  end
+  b.bar:SetShown(on and (style == "bar" or style == "plate") or false)
+  if b.text then
+    local set = rawget(b.text, "SetRawTextColor") or b.text.SetTextColor
+    local c = textC or (on and T.C("title")) or (hov and T.C("text")) or T.C("label")
+    set(b.text, c[1], c[2], c[3], 1)
+  end
+  if b.icon then
+    b.icon:SetDesaturated(not on or iconC ~= nil)
+    local c = iconC or (on and { 1, 1, 1 }) or T.C("label")
+    b.icon:SetVertexColor(c[1], c[2], c[3])
+    b.icon:SetAlpha(on and 1 or 0.85)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Applying a theme
+---------------------------------------------------------------------------
+local listeners = {}
+function T.OnChange(fn) listeners[#listeners + 1] = fn end
+
+function T.Apply(th)
+  cur = th or cur
+  T.current = cur
+  local st = themeSettings()
+  -- Gain and loss colors for color blindness.
+  local pal = T.PALETTES[st.palette or "default"]
+  if pal then
+    for k, v in pairs(pal) do cur.color[k] = v end
+  end
+  -- Shared color lists used all over the addon.
+  local W, C = UI.W, UI.C
+  if W then setInto(W.ACCENT, T.C("accent")) end
+  if C then
+    for k, key in pairs({ GOLD = "gold", COST = "cost", KEPT = "kept", ITEMS = "items", BANK = "bank", ICON = "icon",
+      LABEL = "label", SUB = "sub", DIM = "dim", TEXT = "text", BLUE = "blue" }) do setInto(C[k], T.C(key)) end
+    C.SEP = "  " .. C.Hex(C.DIM) .. "·|r  "
+  end
+  setInto(UI.colors.good, T.C("good"))
+  setInto(UI.colors.bad, T.C("bad"))
+  setInto(UI.colors.gold, T.C("logo"))
+  setInto(UI.colors.border, T.C("hudBorder"))
+  setInto(UI.colors.bg, T.C("hud"))
+  for _, s in pairs(skins) do applySkin(s) end
+  for t, e in pairs(flats) do paintFlat(t, e) end
+  for fs, e in pairs(fonts) do
+    applyFont(fs, e)
+    if e.disp then fs:SetText(T.Display(e.disp)) end
+    if e.key then
+      local c = T.C(e.key)
+      local set = rawget(fs, "SetRawTextColor") or fs.SetTextColor
+      set(fs, c[1], c[2], c[3], e.alpha or 1)
+    elseif e.gray then
+      local r, g, b = T.Gray(e.gray)
+      fs:SetTextColor(r, g, b, e.alpha or 1)
+    end
+  end
+  for b in pairs(navs) do T.NavPaint(b) end
+  for _, fn in ipairs(listeners) do pcall(fn, cur) end
+end
+
+-- Read the saved choice and apply it.
+function T.Load()
+  local ch = T.Choice()
+  T.Apply(T.Build(ch.base, ch.custom))
+end
+
+-- Pick a template (keeps your own changes unless clear is set).
+function T.Use(id, clear)
+  local ch = T.Choice()
+  ch.base = id
+  if clear then ch.custom = nil end
+  T.Load()
+end
+
+-- Change one value of the current theme, e.g. T.SetValue({ "color", "accent" }, { 1, 0, 0, 1 }).
+function T.SetValue(path, value)
+  local ch = T.Choice()
+  ch.custom = ch.custom or {}
+  local t = ch.custom
+  for i = 1, #path - 1 do
+    t[path[i]] = t[path[i]] or {}
+    t = t[path[i]]
+  end
+  t[path[#path]] = value
+  T.Load()
+end
+
+function T.GetValue(path)
+  local t = cur
+  for i = 1, #path do
+    if type(t) ~= "table" then return nil end
+    t = t[path[i]]
+  end
+  return t
+end
+
+-- Share: the base template and your changes as one line (LOAT1).
+function T.Export(name)
+  local ch = T.Choice()
+  return ns.Share.Encode("LOAT1", { b = ch.base or "ledger", c = ch.custom or {}, n = name })
+end
+
+-- Only known keys and plain values come in.
+local function clean(src, ref, depth)
+  if type(src) ~= "table" or depth > 4 then return nil end
+  local out = {}
+  for k, v in pairs(src) do
+    if type(k) == "string" and #k <= 24 then
+      if type(v) == "table" then
+        if #v >= 3 and #v <= 4 and type(v[1]) == "number" then
+          out[k] = { math.max(0, math.min(1, v[1])), math.max(0, math.min(1, tonumber(v[2]) or 0)), math.max(0, math.min(1, tonumber(v[3]) or 0)), math.max(0, math.min(1, tonumber(v[4]) or 1)) }
+        else
+          out[k] = clean(v, ref and ref[k], depth + 1)
+        end
+      elseif type(v) == "number" then
+        out[k] = math.max(-1000, math.min(1000, v))
+      elseif type(v) == "string" and #v <= 120 then
+        out[k] = v
+      elseif type(v) == "boolean" then
+        out[k] = v
+      end
+    end
+  end
+  return out
+end
+
+function T.Import(text)
+  local tag, t = ns.Share.Decode(text)
+  if tag ~= "LOAT1" or type(t) ~= "table" then return false, "That is not a Ledger theme (it starts with LOAT1)." end
+  local base = type(t.b) == "string" and T.BY_ID[t.b] and t.b or "ledger"
+  local ch = T.Choice()
+  ch.base, ch.custom = base, clean(t.c, BASE, 0) or {}
+  T.Load()
+  return true, "Theme applied" .. (type(t.n) == "string" and (": " .. t.n:sub(1, 40)) or "") .. "."
+end
+
+-- Saved themes of your own: settings.theme.saved[name] = { base, custom }.
+function T.Save(name)
+  local st = themeSettings()
+  st.saved = st.saved or {}
+  local ch = T.Choice()
+  st.saved[name] = { base = ch.base or "ledger", custom = merge(ch.custom or {}, nil) }
+end
+function T.LoadSaved(name)
+  local st = themeSettings()
+  local sv = st.saved and st.saved[name]
+  if not sv then return end
+  local ch = T.Choice()
+  ch.base, ch.custom = sv.base, merge(sv.custom or {}, nil)
+  T.Load()
+end
+
+-- A theme of its own for the character you play (or back to the shared one).
+function T.SetPerChar(on)
+  local st = themeSettings()
+  st.perChar = st.perChar or {}
+  if on then
+    st.perChar[ns.charKey] = { base = st.base, custom = merge(st.custom or {}, nil) }
+  else
+    st.perChar[ns.charKey] = nil
+  end
+  T.Load()
+end
+
+ns:Listen("DB_READY", function() T.Load() end)

@@ -11,14 +11,17 @@ local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 W.ACCENT = { 0.91, 0.72, 0.38 }
 local A = W.ACCENT
 
-function W.Font(fs, size, flags)
-  fs:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+-- Fonts and colors come from the theme (UI/Theme.lua); role is display,
+-- heading or body (by size when not given).
+function W.Font(fs, size, flags, role)
+  ns.Theme.Font(fs, size, flags, role)
   return fs
 end
 
 function W.Text(parent, size, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY")
   W.Font(fs, size or 12)
+  ns.Theme.TextColors(fs)
   fs:SetTextColor(r or 0.92, g or 0.92, b or 0.92)
   fs:SetJustifyH(justify or "LEFT")
   fs:SetWordWrap(false)
@@ -29,6 +32,7 @@ function W.Flat(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND")
   t:SetTexture(FLAT)
   t:SetVertexColor(r, g, b, a or 1)
+  ns.Theme.Flat(t, r, g, b, a)
   return t
 end
 
@@ -45,12 +49,11 @@ local function circle(parent, layer, size)
   return t
 end
 
--- Thin bordered box (used by buttons, value boxes, dropdowns, edit boxes).
-function W.Box(f, bgA)
-  if not f.SetBackdrop then Mixin(f, BackdropTemplateMixin) end
-  f:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
-  f:SetBackdropColor(0.07, 0.07, 0.08, bgA or 0.9)
-  f:SetBackdropBorderColor(1, 1, 1, 0.14)
+-- A themed surface (buttons, value boxes, dropdowns, edit boxes; role says
+-- which: box, button, card, inset, window, menu...).
+function W.Box(f, bgA, role)
+  ns.Theme.Skin(f, role or "box")
+  if bgA and bgA ~= 0.9 then f:SetBackdropColor(0.07, 0.07, 0.08, bgA) end
 end
 
 ---------------------------------------------------------------------------
@@ -101,7 +104,7 @@ function W.Slider(parent, minV, maxV, step, get, set, fmt)
   fill:SetHeight(3)
   fill:SetPoint("LEFT")
   local knob = circle(s, "ARTWORK", 14)
-  knob:SetVertexColor(A[1], A[2], A[3])
+  ns.Theme.Tint(knob, "accent")
   s:SetThumbTexture(knob)
   local box = CreateFrame("Frame", nil, f)
   box:SetSize(44, 22)
@@ -153,7 +156,7 @@ function W.Dropdown(parent, width, options, get, set)
   menu:SetFrameStrata("FULLSCREEN_DIALOG")
   menu:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
   menu:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
-  W.Box(menu, 0.98)
+  W.Box(menu, 0.98, "menu")
   menu:Hide()
   local buttons = {}
   -- The choices can change later (f.SetOptions), e.g. the routes you have.
@@ -232,7 +235,7 @@ end
 function W.Button(parent, width, text, onClick, accent)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(width, 30)
-  W.Box(b, 0.6)
+  W.Box(b, 0.6, "button")
   if accent then b:SetBackdropBorderColor(A[1], A[2], A[3], 0.8) end
   local t = W.Text(b, 12, 0.92, 0.92, 0.92, "CENTER")
   t:SetPoint("CENTER")

@@ -17,13 +17,10 @@ UI.colors = {
 
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
+-- A themed panel (the HUD, toasts and small windows).
 function UI.Panel(f, bg)
-  if not f.SetBackdrop then Mixin(f, BackdropTemplateMixin) end
-  f:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
-  local c = bg or UI.colors.bg
-  f:SetBackdropColor(c[1], c[2], c[3], c[4])
-  local b = UI.colors.border
-  f:SetBackdropBorderColor(b[1], b[2], b[3], b[4])
+  ns.Theme.Skin(f, "hud")
+  if bg then f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4]) end
 end
 
 -- Thin gold line, used under the title and the active tab.
@@ -32,12 +29,19 @@ function UI.Line(parent, height)
   t:SetTexture(FLAT)
   local b = UI.colors.border
   t:SetVertexColor(b[1], b[2], b[3], 0.6)
+  if ns.Theme then ns.Theme.Tint(t, "hudBorder", 0.6) end
   t:SetHeight(height or 1)
   return t
 end
 
 function UI.Text(parent, template, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+  local T = ns.Theme
+  if T and fs.GetFont then
+    local _, size, flags = fs:GetFont()
+    if type(size) == "number" and size > 0 then T.Font(fs, size, flags) end
+    T.TextColors(fs)
+  end
   fs:SetJustifyH(justify or "LEFT")
   fs:SetWordWrap(false)
   return fs

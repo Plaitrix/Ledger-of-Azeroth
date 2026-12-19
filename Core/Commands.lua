@@ -71,6 +71,23 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.ShowWelcome()
   elseif cmd == "news" or cmd == "whatsnew" or cmd == "changelog" then
     ns.Options.Open("news")
+  elseif cmd == "theme" or cmd == "themes" or cmd == "appearance" then
+    local T = ns.Theme
+    local want = (arg or ""):lower():gsub("%s+", "")
+    if want == "" then
+      ns.Options.Open("appearance")
+    else
+      for _, tp in ipairs(T.TEMPLATES) do
+        if tp.id == want or tp.theme.name:lower():gsub("%s+", "") == want then
+          T.Use(tp.id, true)
+          ns.Print("Theme: " .. tp.theme.name .. ".")
+          return
+        end
+      end
+      local names = {}
+      for _, tp in ipairs(T.TEMPLATES) do names[#names + 1] = tp.id end
+      ns.Print("Themes: " .. table.concat(names, ", ") .. ".")
+    end
   elseif cmd == "debug" then
     ns.Debug.Show()
   elseif cmd == "char" then
@@ -184,6 +201,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
+    print("  /loa theme [name]  - appearance options, or switch theme (ledger, oldschool, slate, frost, neon, horde, alliance, void, contrast)")
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")

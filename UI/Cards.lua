@@ -111,7 +111,7 @@ end
 -- A card; with button = true it lights up under the mouse and can be clicked.
 function C.Card(parent, button)
   local f = CreateFrame(button and "Button" or "Frame", nil, parent, "BackdropTemplate")
-  W.Box(f)
+  W.Box(f, nil, "card")
   f.selected = false
   C.PaintCard(f)
   if button then
@@ -253,7 +253,7 @@ function C.Switch(parent, items, get, set)
     for _, b in ipairs(f.buttons) do
       local on = b.value == v
       b.on:SetShown(on)
-      if on then b.text:SetTextColor(0.96, 0.8, 0.5) else b.text:SetTextColor(0.66, 0.66, 0.69) end
+      if on then b.text:SetTextColor(A[1], A[2], A[3]) else b.text:SetTextColor(0.66, 0.66, 0.69) end
     end
   end
   local x = 1
@@ -295,7 +295,7 @@ end
 ---------------------------------------------------------------------------
 function C.IconBox(parent, size, iconSize)
   local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  W.Box(f)
+  W.Box(f, nil, "inset")
   f:SetBackdropColor(1, 1, 1, 0.04)
   f:SetBackdropBorderColor(1, 1, 1, 0.1)
   f:SetSize(size, size)
@@ -321,7 +321,7 @@ end
 -- A small tag, such as "you" or "bank alt"; Set returns the width.
 function C.Tag(parent)
   local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  W.Box(f)
+  W.Box(f, nil, "inset")
   f.text = W.Text(f, 10, 0.75, 0.75, 0.78, "CENTER")
   f.text:SetPoint("CENTER", 0, 0)
   function f.Set(_, text, color)
@@ -341,7 +341,7 @@ end
 -- A chip: dim label and a value, such as "Today  +2g 94s"; Set returns the width.
 function C.Chip(parent)
   local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  W.Box(f)
+  W.Box(f, nil, "inset")
   f:SetBackdropColor(1, 1, 1, 0.035)
   f:SetBackdropBorderColor(1, 1, 1, 0.1)
   f.label = W.Text(f, 11, C.SUB[1], C.SUB[2], C.SUB[3])
