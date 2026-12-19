@@ -894,7 +894,7 @@ local function build()
 
   win:SetScript("OnShow", render)
   win:Hide()
-  win:SetScale(ns.db.settings.winScale or 1)
+  win:SetScale(ns.FitScale(WIDTH, HEIGHT, ns.db.settings.winScale or 1))
   -- Start tab: a fixed one, or the one you had open last.
   local st = ns.db.settings.startTab
   if st == "last" then st = ns.db.settings.lastTab end
@@ -906,8 +906,19 @@ local function build()
 end
 
 function MW.ApplyScale()
-  if win then win:SetScale(ns.db.settings.winScale or 1) end
+  if not win then return end
+  local eff = win:GetEffectiveScale()
+  local left, top = win:GetLeft(), win:GetTop()
+  win:SetScale(ns.FitScale(WIDTH, HEIGHT, ns.db.settings.winScale or 1))
+  if left and top then
+    local k = eff / win:GetEffectiveScale()
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
+  end
 end
+-- The screen or the game's UI scale changed: fit again.
+ns:On("UI_SCALE_CHANGED", function() MW.ApplyScale() if ns.Options and ns.Options.ApplyScale then ns.Options.ApplyScale() end end)
+ns:On("DISPLAY_SIZE_CHANGED", function() MW.ApplyScale() if ns.Options and ns.Options.ApplyScale then ns.Options.ApplyScale() end end)
 
 -- See-through while you move, so the window does not hide the world.
 local faded = false

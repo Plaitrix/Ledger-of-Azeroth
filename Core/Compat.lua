@@ -67,3 +67,19 @@ function ns.MouseOver(f)
   if f.IsMouseOver then return f:IsMouseOver() and true or false end
   return false
 end
+
+-- Size for a window: bigger on big, sharp screens (where the game's UI is
+-- small), never bigger than fits the screen. user is the size slider (1 = 100%).
+-- Returns the scale to give the window.
+function ns.FitScale(w, h, user)
+  user = user or 1
+  local auto = 1
+  local sw, sh = UIParent and UIParent:GetWidth(), UIParent and UIParent:GetHeight()
+  if not (sw and sh and sw > 0 and sh > 0) then return user end
+  if ns.db and ns.db.settings and ns.db.settings.autoScale ~= false then
+    -- Aim for a window about 62% of the screen high, from 100% up to 135%.
+    auto = math.max(1, math.min(1.35, sh * 0.62 / h))
+  end
+  local fit = math.min(sw * 0.96 / w, sh * 0.94 / h)
+  return math.max(0.5, math.min(auto * user, fit))
+end

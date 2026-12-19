@@ -175,6 +175,18 @@ function ST.Probes()
   -- 4. Talents.
   out[#out + 1] = "talents: GetNumTalentTabs " .. try(GetNumTalentTabs) .. ", LearnTalent " .. (type(LearnTalent) == "function" and "yes" or "no") ..
     ", C_ClassTalents.GetActiveConfigID " .. (C_ClassTalents and try(C_ClassTalents.GetActiveConfigID) or "missing")
+  -- 4b. Talent loadout strings (read only): can guides carry the game's own?
+  do
+    local CT, TR = C_ClassTalents, C_Traits
+    local cfg = CT and CT.GetActiveConfigID and select(2, pcall(CT.GetActiveConfigID))
+    local str = cfg and TR and TR.GenerateImportString and select(2, pcall(TR.GenerateImportString, cfg))
+    local ver = TR and TR.GetLoadoutSerializationVersion and select(2, pcall(TR.GetLoadoutSerializationVersion))
+    local spec = GetSpecialization and GetSpecializationInfo and select(2, pcall(function() return (GetSpecializationInfo(GetSpecialization())) end))
+    local ids = CT and CT.GetConfigIDsBySpecID and select(2, pcall(CT.GetConfigIDsBySpecID, spec))
+    out[#out + 1] = "talent loadouts: import string " .. (type(str) == "string" and (#str .. " letters") or "none") ..
+      ", version " .. tostring(ver) .. ", saved loadouts " .. (type(ids) == "table" and #ids or "none") ..
+      ", ViewLoadout " .. (CT and CT.ViewLoadout and "yes" or "no") .. ", ImportLoadout " .. (CT and CT.ImportLoadout and "yes" or "no")
+  end
   -- 5. Guild bank.
   out[#out + 1] = "guild bank: enabled " .. (C_GuildBank and try(C_GuildBank.IsGuildBankEnabled) or "missing") ..
     ", GetGuildBankMoney " .. try(GetGuildBankMoney) .. ", QueryGuildBankLog " .. (type(QueryGuildBankLog) == "function" and "yes" or "no")

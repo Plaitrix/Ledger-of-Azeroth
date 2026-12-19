@@ -26,7 +26,7 @@ local function newPage(parent, key, titleText, subText)
   scroll:SetPoint("TOPLEFT", SIDEBAR + 24, -112)
   scroll:SetPoint("BOTTOMRIGHT", -34, 66)
   local c = CreateFrame("Frame", nil, scroll)
-  c:SetSize(WIDTH - SIDEBAR - 24 - 34, 10)
+  c:SetSize((parent:GetWidth() or WIDTH) - SIDEBAR - 24 - 34, 10)
   scroll:SetScrollChild(c)
   scroll:Hide()
   local p = setmetatable({ key = key, scroll = scroll, c = c, y = -4, widgets = {}, title = titleText, sub = subText, rowIndex = 0 }, Page)
@@ -217,6 +217,7 @@ local PRICE_OPTIONS = {
 
 local function buildPages(parent)
   pages = {}
+  Opt.index = {}
   local p
 
   -- General
@@ -237,9 +238,12 @@ local function buildPages(parent)
   for _, n in ipairs(ns.MainWindow.TabNames()) do if n ~= "Session" then startList[#startList + 1] = { n, n } end end
   p:Row({ "Open on this tab", W.Dropdown(p.c, 200, startList, function() return S().startTab or "Session" end,
           function(v) S().startTab = (v ~= "Session") and v or nil end), "Which tab the window shows after you log in." },
-        { "Window size", W.Slider(p.c, 60, 150, 5, function() return math.floor((S().winScale or 1) * 100 + 0.5) end,
-          function(v) S().winScale = v / 100 ns.MainWindow.ApplyScale() end, function(v) return v .. "%" end),
-          "Scales the whole ledger window. Drag its corner to change the width and height." })
+        { "Text and control size", W.Slider(p.c, 60, 150, 5, function() return math.floor((S().winScale or 1) * 100 + 0.5) end,
+          function(v) S().winScale = v / 100 S().optionsScale = v / 100 ns.MainWindow.ApplyScale() Opt.ApplyScale() end, function(v) return v .. "%" end),
+          "Makes text, buttons and cards in the ledger and options windows bigger or smaller. Drag a window's corner for more room instead: its pages lay out again." })
+  p:Row({ "Fit to my screen", W.Toggle(p.c, function() return S().autoScale ~= false end,
+          function(v) S().autoScale = v ns.MainWindow.ApplyScale() Opt.ApplyScale() end),
+          "On big, sharp screens the windows grow with the screen (up to 135%), so text doesn't get tiny. They never grow past the screen." })
   p:Row({ "See-through while moving", W.Toggle(p.c, function() return S().fadeMoving == true end, function(v) S().fadeMoving = v end),
           "The window fades while your character moves, and comes back when you stop or point at it." },
         { "How see-through", W.Slider(p.c, 10, 90, 5, function() return math.floor((S().fadeAlpha or 0.35) * 100 + 0.5) end,
@@ -729,10 +733,11 @@ end
 
 local function build()
   win = CreateFrame("Frame", "LedgerOfAzerothOptions", UIParent, "BackdropTemplate")
-  win:SetSize(WIDTH, HEIGHT)
+  local size = ns.db.optSize
+  win:SetSize(size and size[1] or WIDTH, size and size[2] or HEIGHT)
   win:SetFrameStrata("DIALOG")
   win:SetToplevel(true)
-  win:SetScale(S().optionsScale or 1)
+  win:SetScale(ns.FitScale(WIDTH, HEIGHT, S().optionsScale or 1))
   W.Box(win, nil, "window")
   UI.MakeMovable(win, "optPos")
   UI.RestorePos(win, "optPos", { "CENTER", "CENTER", 0, 0 })
@@ -804,42 +809,45 @@ local function build()
   local done = W.Button(win, 160, "Close", function() win:Hide() end, true)
   done:SetPoint("BOTTOMRIGHT", -24, 14)
 
-  -- Drag the corner to resize (the whole window scales, 60% to 150%).
-  -- Right-click the corner for the default size.
+  -- Drag the corner for more room: the pages get wider or taller and lay
+  -- themselves out again. The size of text and controls follows the screen
+  -- (Options > General > Text and control size). Right-click: default size.
+  win:SetResizable(true)
+  local MAXW, MAXH = 1700, 1150
+  if win.SetResizeBounds then win:SetResizeBounds(WIDTH, 520, MAXW, MAXH)
+  elseif win.SetMinResize then win:SetMinResize(WIDTH, 520) win:SetMaxResize(MAXW, MAXH) end
   local grip = CreateFrame("Button", nil, win)
   grip:SetSize(16, 16)
   grip:SetPoint("BOTTOMRIGHT", -2, 2)
+  grip:SetFrameLevel((tonumber((win:GetFrameLevel())) or 1) + 20)
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
   grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  local function applyScale(scale, left, top)
-    local parentScale = UIParent:GetEffectiveScale()
-    win:SetScale(scale)
-    win:ClearAllPoints()
-    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / (parentScale * scale), top / (parentScale * scale))
-  end
   local function savePos()
     local point, _, rel, x, y = win:GetPoint()
     ns.db.optPos = { point, rel, x, y }
+    ns.db.optSize = { math.floor(win:GetWidth() + 0.5), math.floor(win:GetHeight() + 0.5) }
+  end
+  local builtW = win:GetWidth()
+  local function relayout()
+    -- Pages are laid out for a width: build them again when it changed.
+    if math.abs(win:GetWidth() - builtW) < 2 then
+      if current then selectPage(current) end
+      return
+    end
+    builtW = win:GetWidth()
+    for _, p in ipairs(pages or {}) do p.scroll:Hide() p.scroll:SetParent(nil) end
+    buildPages(win)
+    selectPage(current or "general")
   end
   grip:SetScript("OnMouseDown", function(self, button)
     if button ~= "LeftButton" then return end
-    -- The top-left corner stays where it is, in screen pixels.
-    local eff = win:GetEffectiveScale()
-    local left, top = win:GetLeft() * eff, win:GetTop() * eff
-    local parentScale = UIParent:GetEffectiveScale()
-    self:SetScript("OnUpdate", function()
-      local cx, cy = GetCursorPosition()
-      local byWidth = (cx - left) / (WIDTH * parentScale)
-      local byHeight = (top - cy) / (HEIGHT * parentScale)
-      local scale = math.max(0.6, math.min(1.5, math.max(byWidth, byHeight)))
-      S().optionsScale = scale
-      applyScale(scale, left, top)
-    end)
+    win:StartSizing("BOTTOMRIGHT")
   end)
   grip:SetScript("OnMouseUp", function(self)
-    self:SetScript("OnUpdate", nil)
+    win:StopMovingOrSizing()
     savePos()
+    relayout()
   end)
   grip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -850,12 +858,13 @@ local function build()
   grip:SetScript("OnLeave", GameTooltip_Hide)
   grip:RegisterForClicks("RightButtonUp")
   grip:SetScript("OnClick", function()
-    local eff = win:GetEffectiveScale()
-    local left, top = win:GetLeft() * eff, win:GetTop() * eff
-    S().optionsScale = 1
-    applyScale(1, left, top)
+    win:SetSize(WIDTH, HEIGHT)
     savePos()
+    ns.db.optSize = nil
+    relayout()
   end)
+  Opt.Relayout = relayout
+  Opt.Frame = function() return win end
 
   buildPages(win)
   win:SetScript("OnShow", function() selectPage(current or "general") end)
@@ -891,6 +900,19 @@ end
 function Opt.Index()
   if not win then build() end
   return Opt.index
+end
+
+function Opt.ApplyScale()
+  if not win then return end
+  -- Keep the top-left corner where it is on screen.
+  local eff = win:GetEffectiveScale()
+  local left, top = win:GetLeft(), win:GetTop()
+  win:SetScale(ns.FitScale(WIDTH, HEIGHT, S().optionsScale or 1))
+  if left and top then
+    local k = eff / win:GetEffectiveScale()
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
+  end
 end
 
 function Opt.Toggle()

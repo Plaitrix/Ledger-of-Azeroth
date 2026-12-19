@@ -1573,6 +1573,25 @@ function T.Logo(win, iconSize, x, y)
   T.SetText(l2, "Azeroth")
   T.TextKey(l1, "logo")
   T.TextKey(l2, "logo")
+  -- Wide display fonts (Archivo Expanded) would run past the sidebar into
+  -- the page title: shrink both lines together until the longer one fits.
+  local function fit()
+    local room = (tonumber((win:GetWidth())) or 0) - (x + iconSize + 10) - 10
+    if room <= 0 or not l1.GetStringWidth then return end
+    local path, size, flags = l1:GetFont()
+    if not path or not size then return end
+    local px = size
+    for _ = 1, 12 do
+      local w = math.max(tonumber((l1:GetStringWidth())) or 0, tonumber((l2:GetStringWidth())) or 0)
+      if w <= room or px <= 9 then break end
+      px = px - 1
+      l1:SetFont(path, px, flags or "")
+      l2:SetFont(path, px, flags or "")
+    end
+  end
+  fit()
+  if C_Timer and C_Timer.After then C_Timer.After(0, fit) end
+  T.OnChange(function() if C_Timer and C_Timer.After then C_Timer.After(0, fit) else fit() end end)
   return logo, l1, l2
 end
 

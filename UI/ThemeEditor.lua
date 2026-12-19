@@ -155,7 +155,7 @@ end
 
 function TE.Gallery(parent, width)
   local f = CreateFrame("Frame", nil, parent)
-  local cols = 3
+  local cols = math.max(2, math.min(5, math.floor((width + 16) / 236)))
   local gap = 10
   local tw = math.floor((width - gap * (cols - 1)) / cols)
   local th = 176
