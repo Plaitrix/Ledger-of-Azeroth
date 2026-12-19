@@ -63,8 +63,12 @@ jobs:
       - name: Build the zip
         run: |
           git archive --format=zip --prefix=LedgerOfAzeroth/ -o addon.zip HEAD
-          ignore=$(awk '/^ignore:/{f=1;next} f&&/^  - /{sub(/^  - /,"");print} f&&!/^  - /{f=0}' .pkgmeta)
-          for p in $ignore; do zip -q -d addon.zip "LedgerOfAzeroth/$p" "LedgerOfAzeroth/$p/*" 2>/dev/null || true; done
+          ignore=$(awk '/^ignore:/{f=1;next} f&&/^  - /{sub(/^  - /,"");print;next} f{f=0}' .pkgmeta)
+          for p in $ignore; do
+            zip -q -d addon.zip "LedgerOfAzeroth/$p" >/dev/null 2>&1 || true
+            zip -q -d addon.zip "LedgerOfAzeroth/$p/*" >/dev/null 2>&1 || true
+          done
+          if unzip -l addon.zip | grep -qE "LedgerOfAzeroth/(tests|tools|\.github)/"; then echo "test files left in the zip"; exit 1; fi
           unzip -l addon.zip | tail -1
           cp addon.zip "LedgerOfAzeroth-${{ steps.what.outputs.tag }}.zip"
           pre="${{ steps.what.outputs.pre }}"; [ -n "$pre" ] && cp addon.zip "LedgerOfAzeroth-$pre.zip"; true
