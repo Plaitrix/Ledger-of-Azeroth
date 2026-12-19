@@ -115,7 +115,7 @@ jobs:
         # or is looked up by the client version in tests (1.60.1).
         if: steps.gh.outputs.cf_type != ''
         env:
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY || secrets.CURSE }}
           CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
         run: |
           name="${{ steps.gh.outputs.cf_name }}"; type="${{ steps.gh.outputs.cf_type }}"
