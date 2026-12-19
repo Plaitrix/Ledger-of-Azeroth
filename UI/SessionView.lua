@@ -205,7 +205,7 @@ function V:Render(w)
   end
 
   -- Experience, unless at the top level with nothing gained.
-  local level = UnitLevel("player") or 0
+  local level = ns.MyLevel() or 0
   local cur, max = UnitXP("player") or 0, UnitXPMax("player") or 0
   if (Ss.xp or 0) > 0 or (level < maxLevel() and max > 0) then
     local ttl = Ss.TimeToLevel()

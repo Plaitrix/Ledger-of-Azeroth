@@ -410,6 +410,60 @@ function Dev.ShowProblems()
 end
 
 ---------------------------------------------------------------------------
+-- Findings summary: /loa findings
+-- Everything the tools found, on one page: errors, the latest reports,
+-- problem reports, test lab marks and what is still running.
+---------------------------------------------------------------------------
+function Dev.Findings(quiet)
+  local L = {}
+  local function add(s) L[#L + 1] = s end
+  add("Ledger of Azeroth " .. tostring(ns.VERSION) .. " findings, " .. ns.RealDate("%Y-%m-%d %H:%M"))
+  local errs = ns.errors or {}
+  add("")
+  add("Errors this session: " .. #errs)
+  for i = 1, math.min(#errs, 8) do add("  " .. tostring(errs[i].where) .. ": " .. tostring(errs[i].err):sub(1, 200)) end
+  local R = _G["LedgerOfAzerothReports"]
+  add("")
+  add("Reports (newest first):")
+  local reps = {}
+  if type(R) == "table" then for k, v in pairs(R) do if type(v) == "table" then reps[#reps + 1] = { k = k, v = v } end end end
+  table.sort(reps, function(a, b) return tostring(a.v.t) > tostring(b.v.t) end)
+  if #reps == 0 then add("  none yet: /loa testall makes them") end
+  for _, e in ipairs(reps) do
+    if e.k ~= "Ledger findings" then add("  " .. tostring(e.v.t) .. "  " .. e.k .. ": " .. tostring(e.v.lines and e.v.lines[1] or ""):sub(1, 160)) end
+  end
+  local probs = ns.db.devProblems or {}
+  add("")
+  add("Problem reports (/loa point): " .. #probs)
+  for i = math.max(1, #probs - 4), #probs do if probs[i] then add("  " .. tostring(probs[i]):match("^[^\n]*"):sub(1, 160)) end end
+  local lab = ns.db.testLab
+  if lab and lab.r then
+    local pass, fail, failed = 0, 0, {}
+    for id, m in pairs(lab.r) do
+      if m == "fail" or (type(m) == "table" and m.mark == "fail") then fail = fail + 1 failed[#failed + 1] = id
+      elseif m == "pass" or (type(m) == "table" and m.mark == "pass") then pass = pass + 1 end
+    end
+    table.sort(failed)
+    add("")
+    add("Test lab (" .. tostring(lab.version) .. "): " .. pass .. " pass, " .. fail .. " fail" .. (fail > 0 and (": " .. table.concat(failed, ", ")) or ""))
+  end
+  add("")
+  add("Saved places: " .. #(ns.db.devPlaces or {}) .. ", event recordings: " .. #(ns.db.devRecordings or {}) ..
+    ", own guides: " .. #(ns.Guides and ns.Guides.Own and ns.Guides.Own() or {}))
+  local on = {}
+  if ns.Sandbox and ns.Sandbox.active then on[#on + 1] = ns.Sandbox.active.label end
+  if ns.GuideTools and ns.GuideTools.Recording() then on[#on + 1] = "guide recorder" end
+  if ns.Replay and ns.Replay.Recording() then on[#on + 1] = "event recording" end
+  if ns.Perf and ns.Perf.Running() then on[#on + 1] = "speed meter" end
+  if Dev.watch and Dev.watch.on then on[#on + 1] = "event watcher" end
+  add("Running now: " .. (#on > 0 and table.concat(on, ", ") or "nothing"))
+  local text = table.concat(L, "\n")
+  pcall(ns.SaveReport, "Ledger findings", text)
+  if not quiet and ns.Debug and ns.Debug.ShowText then ns.Debug.ShowText("Ledger findings", "Saved for the developer: /reload to keep it.", text) end
+  return text
+end
+
+---------------------------------------------------------------------------
 -- Run everything: /loa testall
 -- Self-test, simulator, data doctor (looking only) and the layout check in
 -- every theme, one after the other, then one summary. Every report is kept
@@ -439,15 +493,35 @@ function Dev.TestAll()
   end)
   step("Simulator", function() return ns.Sim.Run() end)
   step("Data doctor", function() return ns.Doctor.Run(false) end)
+  if ns.GuideTools then
+    step("Guide check", function()
+      local list = {}
+      for _, g in pairs(ns.db.guides or {}) do list[#list + 1] = g end
+      return ns.GuideTools.CheckText(list)
+    end)
+  end
   if not (ns.AutoTest and ns.AutoTest.Run) then
     ns.Debug.ShowText("Ledger run everything", "Saved for the developer: type /reload now.", table.concat(summary, "\n"))
     return
   end
+  local function layout(netLine)
   ns.AutoTest.Run(true, function(text, problems)
     local first = text:match("^[^\n]*") or ""
+    if netLine then summary[#summary + 1] = netLine end
     summary[#summary + 1] = "Layout check: " .. (problems > 0 and (problems .. " to look at. ") or "fine. ") .. first:gsub("^Ledger of Azeroth [%d%.]+ ", "")
     summary[#summary + 1] = ""
     summary[#summary + 1] = "Every full report is saved too. Type /reload now so the developer can read them."
+    pcall(ns.SaveReport, "Ledger run everything", table.concat(summary, "\n"))
+    pcall(Dev.Findings, true)
     ns.Debug.ShowText("Ledger run everything", "Type /reload now: then the developer can read every report.", table.concat(summary, "\n"))
   end)
+  end
+  -- The network check with a fake second player takes a few seconds.
+  if ns.Net and ns.Net.Check then
+    ns.Net.Check(function(text, problems)
+      layout("Network check: " .. (problems > 0 and (problems .. " to look at.") or "fine."))
+    end)
+  else
+    layout()
+  end
 end

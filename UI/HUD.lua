@@ -19,7 +19,7 @@ local function isMaxLevel()
     local ok, max = pcall(IsPlayerAtEffectiveMaxLevel)
     if ok and max ~= nil then return max end
   end
-  if GetMaxPlayerLevel then return UnitLevel("player") >= GetMaxPlayerLevel() end
+  if GetMaxPlayerLevel then return ns.MyLevel() >= GetMaxPlayerLevel() end
   return false
 end
 

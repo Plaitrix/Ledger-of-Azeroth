@@ -97,6 +97,12 @@ local function check(win, where, out)
   local texts, buttons = {}, {}
   collect(win, texts, buttons, 0)
   local wl, wr, wb, wt = frameRect(win)
+  -- Parts that hang outside on purpose (the share card's button bar).
+  local extra = wl and rawget(win, "layoutExtra")
+  if type(extra) == "table" and extra:IsVisible() then
+    local bl, br, bb, bt = frameRect(extra)
+    if bl then wl, wr, wb, wt = math.min(wl, bl), math.max(wr, br), math.min(wb, bb), math.max(wt, bt) end
+  end
   local sl, sr, sb, st = frameRect(UIParent)
   local function add(msg) if #out < MAX_LINES then out[#out + 1] = where .. ": " .. msg end end
   if wl and sl and (wl < sl - 2 or wr > sr + 2 or wb < sb - 2 or wt > st + 2) then add("the window reaches past the screen") end

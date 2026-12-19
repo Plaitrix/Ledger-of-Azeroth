@@ -78,6 +78,8 @@ end
 -- Your skill in a gathering profession: a number (0 = not learned) or nil
 -- when the client does not say.
 function G.Skill(prof)
+  local pretend = ns.pretend and ns.pretend.skills
+  if pretend and pretend[prof] then return pretend[prof] end
   local id = SKILL_LINES[prof]
   if id and C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID then
     local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, id)
@@ -168,7 +170,7 @@ end
 
 -- Can this character run the guide? true, or false and why not.
 function G.Fits(g)
-  local lvl = UnitLevel("player") or 1
+  local lvl = ns.MyLevel() or 1
   if g.levelMin and lvl < g.levelMin then return false, "needs level " .. g.levelMin end
   if g.faction and ns.char and ns.char.faction and g.faction ~= ns.char.faction then return false, g.faction .. " only" end
   if g.prof then
@@ -654,6 +656,8 @@ local function cleanGuide(t)
   g.updated = num(t.updated, 0, 4e9)
   return g
 end
+
+G.CleanGuide = cleanGuide -- the guide checker tries a share round trip
 
 local function cleanResult(t)
   local r = {}

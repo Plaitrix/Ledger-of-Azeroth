@@ -113,7 +113,8 @@ function SB.Leave(quiet)
   if quiet then return true end
   if ns.Theme and ns.Theme.Load then pcall(ns.Theme.Load) end
   SB.RefreshAll()
-  local NAMES = { time = "the time machine", demo = "demo data", fresh = "fresh install mode" }
+  local NAMES = { time = "the time machine", demo = "demo data", fresh = "fresh install mode", pretend = "pretend character",
+    playtest = "guide playtest", replay = "replay" }
   ns.Print("Back to your real data: " .. (NAMES[was.kind] or was.kind) .. " is off.")
   return true
 end
@@ -196,5 +197,95 @@ function SB.Fresh()
   if ns.MainWindow then pcall(ns.MainWindow.Show) end
   if ns.ShowWelcome then pcall(ns.ShowWelcome) end
   ns.Print("Fresh install mode: this is what a new player sees. Click the banner to get your data back.")
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Pretend character: /loa pretend level 12 | Horde | MAGE | Mining 150 | off
+-- Ledger shows guides, best dungeons, gear suggestions and the HUD as for
+-- that character. Your saved data is copied first, like the other modes.
+---------------------------------------------------------------------------
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }
+local PROFS = { "Mining", "Herbalism", "Skinning", "Fishing", "Alchemy", "Blacksmithing", "Enchanting", "Engineering",
+  "Jewelcrafting", "Inscription", "Leatherworking", "Tailoring", "Cooking", "First Aid" }
+
+-- Reads "level 12 horde mage mining 150" in any order. Returns a table or nil, why.
+function SB.ParsePretend(arg)
+  local p, words = {}, {}
+  for w in (arg or ""):gmatch("%S+") do words[#words + 1] = w end
+  local i = 1
+  while i <= #words do
+    local w, low = words[i], words[i]:lower()
+    local nextNum = tonumber(words[i + 1])
+    if (low == "level" or low == "lvl") and nextNum then p.level = math.max(1, math.min(80, nextNum)) i = i + 1
+    elseif tonumber(w) and not p.level then p.level = math.max(1, math.min(80, tonumber(w)))
+    elseif low == "horde" or low == "alliance" then p.faction = low == "horde" and "Horde" or "Alliance"
+    else
+      local hit
+      for _, c in ipairs(CLASSES) do if c:lower() == low or (c == "DEATHKNIGHT" and low == "dk") then p.class, hit = c, true end end
+      if not hit then
+        for _, pr in ipairs(PROFS) do
+          if pr:lower():gsub(" ", "") == low then
+            p.skills = p.skills or {}
+            p.skills[pr] = nextNum or 300
+            if nextNum then i = i + 1 end
+            hit = true
+          end
+        end
+      end
+      if not hit then return nil, "did not understand '" .. w .. "'" end
+    end
+    i = i + 1
+  end
+  if not next(p) then return nil, "nothing to pretend" end
+  return p
+end
+
+function SB.Describe(p)
+  local parts = {}
+  if p.level then parts[#parts + 1] = "level " .. p.level end
+  if p.faction then parts[#parts + 1] = p.faction end
+  if p.class then parts[#parts + 1] = p.class:sub(1, 1) .. p.class:sub(2):lower() end
+  for prof, n in pairs(p.skills or {}) do parts[#parts + 1] = prof .. " " .. n end
+  return table.concat(parts, ", ")
+end
+
+function SB.Pretend(arg)
+  arg = arg or ""
+  if arg == "" then
+    ns.Print("Pretend character: /loa pretend level 12 horde mage mining 150 (any of them, any order). /loa pretend off to stop." ..
+      (ns.pretend and (" Now: " .. SB.Describe(ns.pretend) .. ".") or ""))
+    return
+  end
+  if arg:lower() == "off" then
+    if SB.active and SB.active.kind == "pretend" then SB.Leave() else ns.Print("Not pretending.") end
+    return
+  end
+  local p, why = SB.ParsePretend(arg)
+  if not p then ns.Print("Pretend character: " .. why .. ". Try /loa pretend level 12 horde mage.") return false end
+  local ok, err = true, nil
+  if not SB.active then ok, err = SB.Enter("pretend", "Pretend character") end
+  if not ok then ns.Print(err) return false end
+  if SB.active.kind ~= "pretend" then ns.Print("Pretend character works on its own: leave " .. SB.active.label .. " first.") return false end
+  -- Add to what you already pretend.
+  local cur = ns.pretend or {}
+  for k, v in pairs(p) do
+    if k == "skills" then cur.skills = cur.skills or {} for pr, n in pairs(v) do cur.skills[pr] = n end else cur[k] = v end
+  end
+  ns.pretend = cur
+  if cur.level then ns.char.level = cur.level end
+  if cur.faction then ns.char.faction = cur.faction end
+  if cur.class then ns.char.class = cur.class end
+  if cur.skills then
+    ns.char.professions = ns.char.professions or {}
+    for prof, n in pairs(cur.skills) do
+      local found
+      for _, e in ipairs(ns.char.professions) do if e.name == prof then e.level, found = n, true end end
+      if not found then table.insert(ns.char.professions, { name = prof, level = n, max = 300 }) end
+    end
+  end
+  SB.Label("Pretend: " .. SB.Describe(cur))
+  SB.RefreshAll()
+  ns.Print("Ledger now shows everything as for a " .. SB.Describe(cur) .. " character.")
   return true
 end

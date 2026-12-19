@@ -326,7 +326,7 @@ function Rn:Render(w)
 
   -- Best instances for the level of the character you look at.
   local vc = ns.ViewChar()
-  local level = (not ns.IsViewingOther() and UnitLevel("player")) or (vc and vc.level) or 0
+  local level = (not ns.IsViewingOther() and ns.MyLevel()) or (vc and vc.level) or 0
   local maxed = GetMaxPlayerLevel and level >= GetMaxPlayerLevel()
   local brows = {}
   for i, a in ipairs(ns.Segments.BestForLevel(level, maxed)) do

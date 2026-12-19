@@ -130,6 +130,7 @@ local function build()
   -- Controls, hidden while the picture is taken.
   local bar = CreateFrame("Frame", nil, f)
   bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -6)
+  f.layoutExtra = bar -- the buttons under the card (the layout check counts them in)
   bar:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -6)
   bar:SetHeight(64)
   f.bar = bar

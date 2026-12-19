@@ -104,6 +104,24 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     if arg == "tour" then ns.AutoTest.Tour()
     elseif arg == "shots" or arg == "shots all" then ns.AutoTest.Shots(arg == "shots all")
     else ns.AutoTest.Run(arg == "all") end
+  elseif cmd == "record" or cmd == "guiderecord" then
+    ns.GuideTools.Command(arg)
+  elseif cmd == "guidecheck" or cmd == "checkguide" then
+    ns.GuideTools.CheckCommand(arg)
+  elseif cmd == "playtest" then
+    ns.GuideTools.Playtest(arg)
+  elseif cmd == "findings" or cmd == "summary" then
+    ns.Dev.Findings()
+  elseif cmd == "speed" or cmd == "perf" then
+    ns.Perf.Command(arg)
+  elseif cmd == "recordevents" or cmd == "recevents" then
+    ns.Replay.Command("record", arg)
+  elseif cmd == "replay" then
+    ns.Replay.Command("replay", arg)
+  elseif cmd == "pretend" then
+    ns.Sandbox.Pretend(arg)
+  elseif cmd == "fakeplayer" or cmd == "netcheck" then
+    ns.Net.Command(arg)
   elseif cmd == "testall" or cmd == "runall" then
     ns.Dev.TestAll()
   elseif cmd == "demo" then
@@ -240,6 +258,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa testall  - run every test, then /reload so the developer can read the reports")
     print("  /loa demo [days] | fresh | time +1d | real  - demo data, new player view, time machine; real = your data back")
     print("  /loa where [note] | events [secs] | point | doctor [fix]  - tools for guides and bug reports")
+    print("  /loa record [name|note|stop] | guidecheck [name] | playtest <name>  - make, check and try guides")
+    print("  /loa pretend level 12 horde mage | speed [secs] | recordevents | replay | fakeplayer | findings  - more dev tools")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
     print("  /loa hud edit  - choose what the HUD shows (or Ctrl-click the HUD)")

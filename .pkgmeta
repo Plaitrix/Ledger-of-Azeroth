@@ -8,3 +8,6 @@ ignore:
   - CONTRIBUTING.md
   - .gitignore
   - tools
+  - tests
+  - .github
+  - .luacheckrc

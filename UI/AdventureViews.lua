@@ -523,7 +523,7 @@ function Lv:Render(w)
   local c = ns.ViewChar()
   local mine = not ns.IsViewingOther()
   local S = ns.Session
-  local level = c.level or (mine and UnitLevel("player")) or 0
+  local level = c.level or (mine and ns.MyLevel()) or 0
   local xp, xpMax = c.xp or 0, c.xpMax or 0
   if mine and UnitXP then xp, xpMax = UnitXP("player"), UnitXPMax("player") end
   local pct = xpMax > 0 and math.floor(xp * 100 / xpMax) or 0

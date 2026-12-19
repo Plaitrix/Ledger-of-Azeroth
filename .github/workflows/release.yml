@@ -1,0 +1,34 @@
+name: Release
+
+# When you publish a version tag (for example v1.5.0, made with a GitHub
+# release), this runs the checks, builds the addon zip from .pkgmeta (only
+# the files players need) and attaches it to the GitHub release.
+# CurseForge upload: add your CurseForge API token as the repository secret
+# CF_API_KEY and the line "## X-Curse-Project-ID: <id>" to the .toc. Without
+# them, this step only skips CurseForge.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Lua 5.1 and luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check
+      - name: Get the WoW API list
+        run: git clone --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
+      - name: Run checks and tests
+        run: bash tests/run.sh ../wow-apis-list
+      - name: Build the zip and publish it
+        uses: BigWigsMods/packager@v2
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}

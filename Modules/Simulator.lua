@@ -59,6 +59,7 @@ local function sig(t, depth, seen)
   for k, v in pairs(t) do n = n + 1 + (type(k) == "string" and #k or 0) + sig(v, depth + 1, seen) end
   return n
 end
+function Sim.Sig(t) return sig(t, 0) end
 
 local function fingerprints()
   local out = {}

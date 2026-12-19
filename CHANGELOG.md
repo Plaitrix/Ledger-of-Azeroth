@@ -51,6 +51,9 @@
 - `/loa where [note]` saves the spot you stand on, your target and the item under the mouse, for writing guides.
 - `/loa events [seconds]` logs what the game tells Ledger, `/loa point` lets you Alt-click a wrong-looking part of the window and describe it, and `/loa doctor [fix]` finds and repairs broken records.
 - The self-test also lists the game functions Ledger uses that are missing in this game.
+- Guide recorder (`/loa record <name>`, `/loa record note <text>`, `/loa record stop`): play a guide once and Ledger writes its steps from your quests, loot, kills and notes, with checks that tick by themselves.
+- Guide checker (`/loa guidecheck`) finds mistakes before you share a guide, and guide playtest (`/loa playtest <guide>`) plays every step on a copy of your data.
+- `/loa pretend level 12 horde mage mining 150` shows guides, dungeons and gear as for another character. `/loa speed` measures which part of Ledger takes the most time. `/loa recordevents` and `/loa replay` record a bug once and play it back. `/loa findings` puts everything the tools found on one page.
 
 **New look**
 - Every tab of the ledger window is now cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts.
@@ -107,7 +110,7 @@
 - Battleground runs on the Runs tab use the PvP icon.
 - Text colors are right again after you switch themes (some names stayed in the old theme's color), and theme names in the gallery are readable on dark themes.
 - Recipes saved without a profession get their profession back.
-- A sold auction counted twice is counted once (`/loa doctor fix`).
+- Two sales of the same item at the same price, taken from the mail together, count as two sales again (one was taken for a repeat). `/loa doctor fix` adds back sales lost this way.
 
 ## 1.4.0
 

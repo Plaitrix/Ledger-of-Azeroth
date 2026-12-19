@@ -1,0 +1,20 @@
+name: Checks
+
+# Runs on every push and pull request: Lua syntax, the globals Ledger may
+# set, no combat log, the game functions Ledger uses, and every test in
+# tests/ (they run Ledger outside the game with made-up game functions).
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1 and luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check
+      - name: Get the WoW API list
+        run: git clone --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
+      - name: Run checks and tests
+        run: bash tests/run.sh ../wow-apis-list

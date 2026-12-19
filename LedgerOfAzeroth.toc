@@ -92,9 +92,13 @@ Core\SelfTest.lua
 Core\Sandbox.lua
 Core\Doctor.lua
 Core\DevTools.lua
+Core\Perf.lua
+Core\Replay.lua
+Core\Net.lua
 Core\DataDump.lua
 UI\TestLab.lua
 UI\AutoTest.lua
 Modules\Simulator.lua
 Modules\Demo.lua
+Modules\GuideTools.lua
 Core\Commands.lua

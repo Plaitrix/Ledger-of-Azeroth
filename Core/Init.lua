@@ -19,6 +19,13 @@ function ns.RealTime(t) return G.time(t) end
 function ns.RealDate(fmt, t) return G.date(fmt, t) end
 function ns.Time(t) if t then return G.time(t) end return G.time() + (ns.timeShift or 0) end
 function ns.Date(fmt, t) return G.date(fmt, t or ns.Time()) end
+-- Your level, or the pretend one (/loa pretend) while you try Ledger as
+-- another character.
+function ns.MyLevel()
+  local p = ns.pretend
+  if p and p.level then return p.level end
+  return G.UnitLevel("player")
+end
 local time, date = ns.Time, ns.Date
 
 ---------------------------------------------------------------------------
@@ -39,16 +46,30 @@ function ns:On(event, fn)
   return true
 end
 
+-- Runs Ledger's handlers for a game event. The dev tools play events through
+-- here too (guide playtest, replay). ns.perf (the speed meter) times each
+-- handler and ns.recording (record and replay) keeps the event.
+local debugprofilestop = debugprofilestop
+local function dispatch(event, ...)
+  local list = handlers[event]
+  if not list then return end
+  if ns.recording then pcall(ns.recording, event, ...) end
+  local perf = ns.perf
+  for i = 1, #list do
+    local t0 = perf and debugprofilestop and debugprofilestop()
+    local ok, err = pcall(list[i], event, ...)
+    if t0 then perf(event, i, debugprofilestop() - t0) end
+    if not ok then ns.LogError(err, event) end
+  end
+end
+ns.Dispatch = dispatch
+function ns.Handles(event) return handlers[event] ~= nil end
+
 frame:SetScript("OnEvent", function(_, event, ...)
   -- Demo data, fresh install mode and the time machine never reach the saved
   -- file: your real data is put back before anything is written.
   if event == "PLAYER_LOGOUT" and ns.Sandbox and ns.Sandbox.active then pcall(ns.Sandbox.Leave, true) end
-  local list = handlers[event]
-  if not list then return end
-  for i = 1, #list do
-    local ok, err = pcall(list[i], event, ...)
-    if not ok then ns.LogError(err, event) end
-  end
+  dispatch(event, ...)
 end)
 
 -- Errors inside our handlers are kept (last 30) for /loa debug and still
@@ -136,8 +157,11 @@ end
 function ns:Fire(msg, ...)
   local list = listeners[msg]
   if not list then return end
+  local perf = ns.perf
   for i = 1, #list do
+    local t0 = perf and debugprofilestop and debugprofilestop()
     local ok, err = pcall(list[i], ...)
+    if t0 then perf("msg " .. msg, i, debugprofilestop() - t0) end
     if not ok then ns.LogError(err, msg) end
   end
 end
