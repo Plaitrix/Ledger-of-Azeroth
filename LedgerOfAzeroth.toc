@@ -7,6 +7,7 @@
 ## Version: 1.5.0
 ## X-Release-Type: beta
 ## X-Build: 2
+## X-Curse-Project-ID: 1866042
 ## SavedVariables: LedgerOfAzerothDB, LedgerOfAzerothReports
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## X-Third-Party: bundled code and libraries are listed in Libs/THIRD_PARTY.md
