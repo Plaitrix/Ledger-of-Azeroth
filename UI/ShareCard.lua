@@ -60,7 +60,8 @@ local function build()
   local W, T = UI.W, ns.Theme
   -- No parent: the card stays on screen while the interface is hidden.
   local f = CreateFrame("Frame", "LedgerOfAzerothShareCard", nil)
-  f:SetSize(440, 280)
+  local CW = 480
+  f:SetSize(CW, 290)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
   f:SetScale(UIParent:GetScale() or 1)
@@ -90,9 +91,12 @@ local function build()
   f.minis = {}
   for i = 1, 3 do
     local m = CreateFrame("Frame", nil, f)
-    m:SetSize(128, 44)
-    m:SetPoint("TOPLEFT", 20 + (i - 1) * 136, -140)
-    W.Box(m, nil, "inset")
+    -- Three even boxes across the card, in the calm "box" shape (the
+    -- fancier card corners look odd this small).
+    local mw = math.floor((CW - 40 - 2 * 10) / 3)
+    m:SetSize(mw, 46)
+    m:SetPoint("TOPLEFT", 20 + (i - 1) * (mw + 10), -140)
+    W.Box(m, nil, "box")
     m.k = W.Text(m, 10, 0.6, 0.6, 0.64)
     m.k:SetPoint("TOPLEFT", 8, -7)
     m.v = W.Text(m, 13, 0.95, 0.95, 0.95)
@@ -103,13 +107,16 @@ local function build()
   for i = 1, 3 do
     local l = {}
     l.k = W.Text(f, 11, 0.6, 0.6, 0.64)
-    l.k:SetPoint("TOPLEFT", 20, -196 - (i - 1) * 18)
+    l.k:SetPoint("TOPLEFT", 20, -202 - (i - 1) * 18)
     l.k:SetWidth(80)
     l.n = W.Text(f, 12, 0.92, 0.92, 0.92)
-    l.n:SetPoint("TOPLEFT", 104, -196 - (i - 1) * 18)
-    l.n:SetWidth(220)
+    l.n:SetPoint("TOPLEFT", 104, -202 - (i - 1) * 18)
+    l.n:SetWidth(240)
+    l.k:SetJustifyH("LEFT")
+    l.n:SetJustifyH("LEFT")
+    l.n:SetWordWrap(false)
     l.v = W.Text(f, 12, 1, 1, 1, "RIGHT")
-    l.v:SetPoint("TOPRIGHT", -84, -196 - (i - 1) * 18)
+    l.v:SetPoint("TOPRIGHT", -84, -202 - (i - 1) * 18)
     f.lines[i] = l
   end
   -- A wax seal in the corner: the mark of the ledger.
@@ -123,21 +130,23 @@ local function build()
   local bar = CreateFrame("Frame", nil, f)
   bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -6)
   bar:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -6)
-  bar:SetHeight(28)
+  bar:SetHeight(64)
   f.bar = bar
-  local x = 0
+  -- Row 1: the period, four even buttons across the card's width.
+  -- Row 2: the actions, on the right.
   f.tabs = {}
-  for _, p in ipairs(PERIODS) do
-    local b = W.Button(bar, 74, p[2], function() SC.Show(p[1]) end)
-    b:SetPoint("LEFT", bar, "LEFT", x, 0)
+  local gap = 6
+  local tw = math.floor((CW - gap * (#PERIODS - 1)) / #PERIODS)
+  for i, p in ipairs(PERIODS) do
+    local b = W.Button(bar, tw, p[2], function() SC.Show(p[1]) end)
+    b:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * (tw + gap), 0)
     b.period = p[1]
     f.tabs[#f.tabs + 1] = b
-    x = x + 78
   end
-  local close = W.Button(bar, 60, "Close", function() f:Hide() end)
-  close:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
-  local shot = W.Button(bar, 110, "Take picture", function() SC.Picture() end, true)
-  shot:SetPoint("RIGHT", close, "LEFT", -6, 0)
+  local close = W.Button(bar, 90, "Close", function() f:Hide() end)
+  close:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+  local shot = W.Button(bar, 140, "Take picture", function() SC.Picture() end, true)
+  shot:SetPoint("RIGHT", close, "LEFT", -gap, 0)
   tinsert(UISpecialFrames, "LedgerOfAzerothShareCard")
   f:Hide()
   card = f
@@ -165,7 +174,8 @@ function SC.Show(period)
     l.n:SetText(v and v[2] or "")
     l.v:SetText(v and v[3] or "")
   end
-  if #d.lines == 0 then f.lines[1].n:SetText("Nothing counted yet.") end
+  if #d.lines == 0 then f.lines[1].k:SetText("") f.lines[1].n:SetText("") f.lines[1].k:SetWidth(300) f.lines[1].k:SetText("Nothing counted yet.")
+  else f.lines[1].k:SetWidth(80) end
   local sc = ns.Theme.C("seal")
   f.seal:SetVertexColor(sc[1], sc[2], sc[3], 1)
   for _, b in ipairs(f.tabs) do
