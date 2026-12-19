@@ -16,6 +16,9 @@ if [ -n "$bad" ]; then echo "$bad"; fail=1; else echo "none"; fi
 echo "== Names that are not defined anywhere (typos)"
 if command -v luacheck >/dev/null; then (cd "$root" && luacheck . --no-color -q) || fail=1; else echo "luacheck not installed, skipped"; fi
 
+echo "== Game calls outside the game layer (Core/Game.lua)"
+lua5.1 "$root/tests/compat_check.lua" "$root" || fail=1
+
 echo "== Combat log (never allowed)"
 if grep -rnE "(On|RegisterEvent|RegisterUnitEvent)\(\s*[\"']COMBAT_LOG" --include=*.lua "$root/Core" "$root/Modules" "$root/UI"; then fail=1; else echo "not used"; fi
 

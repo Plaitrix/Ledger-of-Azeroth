@@ -49,3 +49,7 @@ GitHub makes the zip by itself (`.github/workflows/release.yml`), after every ch
 - **Alpha, beta and release candidate**: set `## X-Release-Type: alpha`, `beta` or `rc` in the `.toc`. The first push makes the pre-release `v<Version>-beta<X-Build>` on GitHub and uploads it to CurseForge as Alpha or Beta (rc goes up as Beta). Raise `## X-Build` for the next one.
 - **Stable**: never by itself. The owner gives the go in GitHub under Actions > Release > Run workflow, typing the version from the `.toc`. It is released on GitHub and uploaded to CurseForge as Release.
 - **CurseForge setup**: the repository secret `CURSE` or `CF_API_KEY` (a CurseForge API token) and `## X-Curse-Project-ID: <id>` in the `.toc`. Without them the CurseForge step is skipped. If CurseForge has no game version named like the client (`1.60.1`), set the repository variable `CF_GAME_VERSIONS` to its id.
+
+## Calling the game
+
+Ask the game for names, realms, bags, items, quests, maps, waypoints and speech through `ns.Game` (Core/Game.lua), not with `C_Container`, `C_Item`, `C_QuestLog`, `C_Map` and the like. The Retail port then only changes that file. `tests/compat_check.lua` (part of `tests/run.sh`) fails when a file calls those functions directly more often than in `tests/compat_baseline.txt`. When you move old code over, lower the baseline with `lua5.1 tests/compat_check.lua . write`.

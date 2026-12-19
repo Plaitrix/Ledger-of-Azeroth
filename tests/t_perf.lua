@@ -154,4 +154,11 @@ assert(bytes / 1024 < ns.SelfTest.BUDGET.dataKB, "a year of data is over the dat
 assert(slowMs < 3000, "a tab took over 3 seconds")
 assert(backupMs < 15000 and readMs < 15000, "backup too slow")
 assert(value.db.chars, "backup read back")
+-- The game layer answers (or gives nil) without errors.
+local G = ns.Game
+assert(G.PlayerName() == "Juns", "player name")
+assert(G.Realm() == nil, "no realms in Forever")
+assert(type(G.BagSlots(0)) == "number")
+assert(G.MapID() ~= nil and G.QuestTitle(5) == "Quest 5")
+assert(G.Call(nil, "Nothing") == nil and G.Call({ Boom = function() error("x") end }, "Boom") == nil, "guarded calls")
 print("PERF OK")
