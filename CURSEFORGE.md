@@ -1,4 +1,17 @@
-**Ledger of Azeroth** is an all-in-one tracker and gold-making companion for your whole account. It records what you earn, loot, craft, sell and gather on every character, moves materials between your alts, maps your farming routes, and helps you decide what is worth your time. Built for WoW Forever. Retail support is planned.
+**Ledger of Azeroth** is an all-in-one tracker and gold-making companion for your whole account. It records what you earn, loot, craft, sell and gather on every character, follows your alts, reputation and leveling, maps your farming routes, and helps you decide what is worth your time. Built for WoW Forever. Retail support is planned.
+
+**1.5.0 is a beta.** It is a big update with a new look, so please report anything that looks wrong (`/loa point` makes that easy).
+
+## New in 1.5.0
+
+- **A new look:** every tab is now cards and bars, grouped in a sidebar (Money, Farming, Selling, Adventure). The default look is the **Ledger Book**: parchment pages, numbers in ink, a ribbon bookmark on the open tab and a wax seal on goals you reach.
+- **23 themes**, from clean Paper and Slate to Ledger Book Night, Neon Ledger, Runestone, Titan Forge and Lacquer. Change any color, font, corner shape, border or texture, use your own art, give a character its own theme, and share themes as a line of text.
+- **Your own HUD:** pick from 16 widgets (gold per hour, farm, XP, reputation, goal, bags, best move now...), one line or cards, with layouts for farming, dungeons, questing and PvP that switch by themselves.
+- **Reputation, Characters, Leveling and Wish list tabs:** rep gained and where it came from, every character at a glance with rested XP and lockouts, XP per hour and time to level, and a wish list with suggested gear per slot that you can save and share as a BIS list.
+- **Guides for more than gathering:** kill farms, dungeons, reputation, quests, gear and fishing, with steps that tick themselves (`[loot 20 Copper Ore]`, `[quest 1234]`, `[kill Hogger]`, `[go 45 60]`). Record a guide while you play it with `/loa record`.
+- **Best move now and alerts:** full bags, a ready transmute, mail about to expire, things to sell, a goal falling behind, and every popup you may have missed.
+- **Search** in the ledger window and the options, **sounds and spoken alerts**, a **share card** for screenshots, profiles, pinned tabs, text size, opacity and color-blind friendly colors.
+- **Tools for testers and guide writers:** `/loa testall` checks everything at once, `/loa demo` fills every tab with made-up play to look around, and `/loa point` reports a part of the window that looks wrong.
 
 ## What it tracks
 
@@ -11,12 +24,15 @@
 - **CSV export:** copy your ledger, sales, auctions, flips, sessions, runs and net worth into a spreadsheet.
 - **Farms:** start a farm session when you farm, and your zones are ranked by gold per hour. Questing and leveling stay out of it. Set a gold or time target for a session and get an alert when you reach it.
 - **Runs:** dungeons and raids, with time and loot per boss.
-- **Combat:** PvP matches and PvE statistics per day, week and month.
+- **Combat and Activity:** PvP and PvE numbers per day, week and month, and everything else the game counts (auctions, skills, travel) on its own tab.
 - **Wealth:** gold and item worth on every character, account net worth and a 30-day chart.
 - **Stats:** lifetime totals and records.
 
 ## Guides (beta)
 
+- **Every kind of guide:** gathering, kill farms, dungeons, reputation, quests, gear, fishing and mixed. Each has its own page with where to go, group size, loop time, steps, what you get, what to bring and what to kill.
+- **Steps that tick themselves** while the guide runs, with the current step on the HUD.
+- **Write guides faster:** `/loa record` writes a guide while you play it once, `/loa guidecheck` finds mistakes before you share it, and `/loa playtest` tries every step.
 - **Farming guides, measured:** a Guides tab ranks farming guides by gold per hour at today's TSM or Auctionator prices. Each guide shows what you really made on it, and what other players made when they send you their results.
 - **One click to start:** starting a guide shows its route, pins only its nodes, watches its items on the HUD bar and starts a farm session when you reach the zone. Stopping it puts everything back and saves your result.
 - **Starter gathering guides** for every ore and herb zone with enough known spawn points, filtered to what fits your character.
@@ -31,6 +47,14 @@
 - **Item history on tooltips:** how many you looted and sold, your average auction sale, and how much of what you posted sold.
 - **Price trends:** today's price against the last 30 days, with a hint when it is a good time to sell.
 - **Vendor deals:** merchant items that sell for more on the auction house, such as limited-stock recipes, glow green.
+
+## Your adventures
+
+- **Reputation:** rep gained today and this week, where it came from, goals with how long they take at your pace, and every faction on all your characters.
+- **Characters:** level, gold, zone, rested XP, play time, lockouts and professions for every character. Keep items stocked on a character and your alts top them up by mail.
+- **Leveling:** XP per hour, time to level, a journal of every level, quest gold and reward value, and a coin on the quest reward worth the most.
+- **Wish list and suggested gear:** Ctrl+Alt-click an item to want it and see its price, the farm time it is worth and where it comes from. Pick your spec and Pre-Raid, Raid or PvP for the best item per slot Ledger has seen, and share it as a BIS list.
+- **Best dungeon for your level** by XP per hour, or gold per hour at the top level.
 
 ## Gold-making help
 
@@ -59,7 +83,8 @@
 ## Using it
 
 - Open the window with `/loa` or `/ledger`, or the minimap button. A guided tour walks you through every tab the first time.
-- A small HUD bar shows gold per hour, session time and today's profit, plus the items you watch (Alt-click any item in the window) with a target count.
+- The HUD shows what you choose (Ctrl-click it to change it): gold per hour, session, today, your goal, XP, reputation, the current guide step, watched items and more.
+- Pick a look in Options > Appearance, or with `/loa theme`.
 - **Big drop alert:** a small popup when a single drop is worth more than the amount you choose.
 - Options for everything, in a window you can drag to resize. Key bindings are available.
 - Works with **TradeSkillMaster** and **Auctionator** for prices. Neither is required.
@@ -70,7 +95,7 @@
 - Each character fills in its own data. Log in on a character once, and open its bank and profession windows, to see it everywhere else.
 - **Using another addon alongside this one?** Tell us which addons you would like Ledger of Azeroth to work with. It is not a promise, but requests show what players use and what to support first.
 - **Language:** English first. Other languages will come later, based on requests.
-- Planned next: more guides built from player results, tools for alts and leveling, and Retail support.
+- **Planned next:** honest gold per hour (what you really sold it for), a Today page with to-do lists, an advisor for your next hour, leveling and talent guides, and later quests, dungeons, crafting and Retail support.
 
 ## Credits
 
@@ -80,4 +105,4 @@
 - **HereBeDragons** by Nevcairiel (BSD license): map positions and pins.
 - **LibStub** and **CallbackHandler** (Ace3 team).
 
-*Feedback and bug reports are welcome. `/loa debug` gives a report you can copy into one.*
+*Feedback and bug reports are welcome. `/loa debug` gives a report you can copy into one, and `/loa point` lets you point at what looks wrong.*
