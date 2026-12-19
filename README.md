@@ -1,14 +1,16 @@
 # Ledger of Azeroth
 
-An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, moves materials between your alts, maps your farming routes, and helps you decide what is worth your time.
+An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, follows your alts, reputation and leveling, maps your farming routes, and helps you decide what is worth your time.
 
-Current version: **1.4.0** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+Current version: **1.5.0 beta** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+
+[![Checks](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml/badge.svg)](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml)
 
 ## Install
 
 Get it from CurseForge, or by hand:
 
-1. Download the zip from the [latest release](../../releases/latest).
+1. Download the zip from the [latest release](https://github.com/Plaitrix/Ledger-of-Azeroth/releases/latest). Want to test what is new? The newest beta is under [Releases](https://github.com/Plaitrix/Ledger-of-Azeroth/releases), and the `alpha` build is made from every change.
 2. Unpack it so the `LedgerOfAzeroth` folder sits in `World of Warcraft\_forever_\Interface\AddOns\`.
 3. Start the game, or type `/reload`.
 
@@ -27,6 +29,12 @@ Prices come from TradeSkillMaster or Auctionator when one is installed. Without 
 | `/loa track <item> [how many]` | Watch an item on the HUD bar |
 | `/loa target <200g \| 45m \| off>` | Target for the running farm session |
 | `/loa mail` | Show the Send to alts panel |
+| `/loa theme [name]` | Pick a look |
+| `/loa hud edit` | Change what the HUD shows |
+| `/loa search [text]` | Search tabs, characters, guides, items and settings |
+| `/loa record [name]` | Record a guide while you play it |
+| `/loa point` | Point at what looks wrong and say why |
+| `/loa testall` | Run every check at once (for testers) |
 | `/loa welcome` | Start the guided tour again |
 | `/loa debug` | A report you can copy into a bug report |
 | `/loa help` | Every command |
@@ -35,15 +43,17 @@ The guided tour runs the first time you log in and walks through every tab.
 
 ## What is in it
 
+- **New look (1.5.0):** cards and bars, 23 themes with the Ledger Book as the default, your own HUD from 16 widgets with layouts per activity, search, alerts and a share card.
 - **Ledger:** gold income and spending by source, with profit per day, week, month and lifetime.
 - **Sessions and farms:** gold per hour, loot value, XP per hour, session history, your best farming zones, farm targets, watched items and big drop alerts.
-- **Guides (beta):** farming guides ranked by measured gold per hour, starter gathering guides, your own guides from farm sessions, and sharing of guides and results as text.
+- **Guides (beta):** every kind of guide (gathering, kill farms, dungeons, reputation, quests, gear, fishing) with steps that tick themselves, ranked by measured gold per hour, starter gathering guides, a guide recorder, and sharing of guides and results as text.
+- **Adventure:** reputation, every character at a glance, leveling journal and XP per hour, wish list with suggested gear and shareable BIS lists, best dungeon for your level.
 - **Goals, flips and export:** gold goals with pace, deadline and a note, auction house flip profit, and CSV export of your records.
 - **Selling:** a sell list across all characters (auction house or vendor, after the cut), your auctions and how each one ended, insights (how much sells, how fast, deposits lost, the best auction length), item history and price trends on tooltips, vendor deals, and every auction and vendor sale with fees.
 - **Crafting:** craft or sell raw, weighed against your farming gold per hour, plus profession cooldowns across characters.
 - **Alts:** data per character, Send to alts at the mailbox, item search, wanted list, mail expiry warning, wealth per character.
 - **Gathering:** node pins on the world map and minimap, show only chosen nodes, draw and share farming routes, route stats, value per gather, skinning results.
-- **Runs, Combat and Stats:** dungeons and raids, PvP and PvE numbers, lifetime records.
+- **Runs, Combat, Activity and Stats:** dungeons and raids, PvP and PvE numbers, everything else the game counts, lifetime records.
 
 Everything in the addon is subject to change based on testing and feedback. It is in English first, and other languages will come later on request.
 
@@ -53,17 +63,17 @@ Leave a comment on the CurseForge page, or open an issue here, with what you did
 
 ## Roadmap
 
-- **1.3:** guides beta, watched items, drop alerts, farm targets and route stats.
-- **1.4:** selling smarter: sell list, your auctions, insights, item history, price trends and vendor deals (this version).
-- **Next:** more guides built from player results, tools for alts and leveling, and fixes from player reports.
-- **Later:** Retail support.
+- **1.5:** the new look, themes, your own HUD, reputation, characters, leveling, wish list and guides of every kind (beta now).
+- **Next:** honest gold per hour, a Today page with to-do lists, an advisor for your next hour, leveling and talent guides, then the Ledger network, quests, dungeons, crafting and selling.
+- **Later:** Retail support, then a desktop companion app.
 
 ## For developers
 
 - Target client: WoW Forever, interface 16001. It runs on the modern client code with the Midnight addon restrictions: no combat log, and some values are secret inside instances, so everything that may be secret goes through `ns.Safe()` and `ns.IsSecret()`.
-- `Core/` holds the event bus, saved data and prices. `Modules/` holds one feature per file. `UI/` holds the windows. `Data/` holds the node tables.
-- Saved data is account wide in `LedgerOfAzerothDB`.
-- Never assign Blizzard globals. It taints protected actions such as the Escape key.
+- `Core/` holds the event bus, saved data, prices and the dev tools. `Modules/` holds one feature per file. `UI/` holds the windows and the theme engine. `Data/` holds the node tables.
+- Saved data is account wide in `LedgerOfAzerothDB`. Never assign Blizzard globals: it taints protected actions such as the Escape key.
+- **Tests:** `bash tests/run.sh <path to wow-apis-list>` runs what GitHub runs on every push: syntax, globals, luacheck, the game functions Ledger uses, and every test in `tests/`, including a layout check of every tab in every theme with the real widths of Ledger's fonts. In the game, `/loa testall` runs every check and saves the reports.
+- **Releases** are built by GitHub: an alpha on every push, a beta or release candidate once per build number, and a stable release only when the owner says go. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
