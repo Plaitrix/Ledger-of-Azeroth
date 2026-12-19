@@ -41,6 +41,7 @@ local passing = false
 local function keep(err, where)
   table.insert(ns.errors, 1, { t = time(), where = where, err = tostring(err) })
   if #ns.errors > 30 then table.remove(ns.errors) end
+  if ns.OnError then pcall(ns.OnError, err, where) end
 end
 function ns.LogError(err, where)
   keep(err, where)

@@ -565,6 +565,7 @@ local function buildPages(parent)
     { "/loa stats import", "Re-read your character statistics from WoW" },
     { "/loa minimap", "Show or hide the minimap button" },
     { "/loa debug", "Copyable debug report for bug reports" },
+    { "/loa selftest", "Check that the game gives Ledger all it needs" },
   })
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"

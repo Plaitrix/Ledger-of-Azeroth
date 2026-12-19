@@ -90,6 +90,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
       for _, tp in ipairs(T.TEMPLATES) do names[#names + 1] = tp.id end
       ns.Print("Themes: " .. table.concat(names, ", ") .. ".")
     end
+  elseif cmd == "selftest" or cmd == "test" then
+    ns.SelfTest.Show()
   elseif cmd == "debug" then
     ns.Debug.Show()
   elseif cmd == "char" then
@@ -201,6 +203,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa craftgph <gold>  - gold per hour crafting must beat (instead of your best farm)")
     print("  /loa char <name> | me  - show another character's data, or yours again")
     print("  /loa debug  - copyable debug report for bug reports")
+    print("  /loa selftest  - check that the game gives Ledger everything it needs")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
     print("  /loa hud edit  - choose what the HUD shows (or Ctrl-click the HUD)")
