@@ -3,10 +3,12 @@ name: Release
 # Builds the addon zip (only the files players need, as in .pkgmeta) and
 # puts it on GitHub, after every check and test passes.
 #
-#   Alpha  every push to main updates one pre-release called "alpha".
-#   Beta   when the .toc says "## X-Release-Type: beta" (or alpha, or rc), a
-#          new pre-release v<Version>-beta<X-Build> is made once per build
-#          number, and goes to CurseForge as Alpha or Beta.
+#   Builds go out only when they are needed: a push to main makes nothing
+#   unless the .toc has a build number that is not out yet.
+#   Alpha, beta, rc: when the .toc says "## X-Release-Type: beta" (or alpha,
+#          or rc) and "## X-Build: N", a pre-release v<Version>-beta<N> is
+#          made once, and goes to CurseForge as Alpha or Beta. Raise X-Build
+#          when a batch is ready to test; other pushes build nothing.
 #   Stable never by itself: the owner gives the go with Actions > Release >
 #          Run workflow, typing the version. Then v<Version> is released.
 #          It goes to CurseForge as Release.
@@ -39,12 +41,6 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           git fetch -q --depth 50 --tags origin "${{ github.sha }}" || git fetch -q --depth 50 --tags origin "${{ github.ref }}"
           git checkout -q FETCH_HEAD
-      - name: Install Lua 5.1 and luacheck
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check zip
-      - name: Get the WoW API list
-        run: git clone -q --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
-      - name: Run checks and tests
-        run: bash tests/run.sh ../wow-apis-list
       - name: Work out what to release
         id: what
         run: |
@@ -57,11 +53,29 @@ jobs:
               echo "You typed ${{ github.event.inputs.stable }}, the .toc says $version: nothing released."; exit 1
             fi
             echo "tag=v$version" >> "$GITHUB_OUTPUT"; echo "kind=stable" >> "$GITHUB_OUTPUT"
+          elif [ "$type" = "alpha" ] || [ "$type" = "beta" ] || [ "$type" = "rc" ]; then
+            pre="v$version-$type${build:-1}"
+            if gh release view "$pre" -R "${{ github.repository }}" >/dev/null 2>&1; then
+              echo "$pre is already out. Nothing to build (raise X-Build in the .toc when the next build is needed)."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "tag=$pre" >> "$GITHUB_OUTPUT"; echo "kind=pre" >> "$GITHUB_OUTPUT"
+            fi
           else
-            echo "tag=alpha" >> "$GITHUB_OUTPUT"; echo "kind=alpha" >> "$GITHUB_OUTPUT"
-            if [ "$type" = "alpha" ] || [ "$type" = "beta" ] || [ "$type" = "rc" ]; then echo "pre=v$version-$type${build:-1}" >> "$GITHUB_OUTPUT"; fi
+            echo "No X-Release-Type in the .toc: nothing to build."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Install Lua 5.1 and luacheck
+        if: steps.what.outputs.skip != 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check zip
+      - name: Get the WoW API list
+        if: steps.what.outputs.skip != 'true'
+        run: git clone -q --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
+      - name: Run checks and tests
+        if: steps.what.outputs.skip != 'true'
+        run: bash tests/run.sh ../wow-apis-list
       - name: Build the zip
+        if: steps.what.outputs.skip != 'true'
         run: |
           git archive --format=zip --prefix=LedgerOfAzeroth/ -o addon.zip HEAD
           ignore=$(awk '/^ignore:/{f=1;next} f&&/^  - /{sub(/^  - /,"");print;next} f{f=0}' .pkgmeta)
@@ -72,44 +86,30 @@ jobs:
           if unzip -l addon.zip | grep -qE "LedgerOfAzeroth/(tests|tools|\.github)/"; then echo "test files left in the zip"; exit 1; fi
           unzip -l addon.zip | tail -1
           cp addon.zip "LedgerOfAzeroth-${{ steps.what.outputs.tag }}.zip"
-          pre="${{ steps.what.outputs.pre }}"; [ -n "$pre" ] && cp addon.zip "LedgerOfAzeroth-$pre.zip"; true
       - name: Notes from the changelog
+        if: steps.what.outputs.skip != 'true'
         run: |
           v="${{ steps.what.outputs.version }}"
           awk -v v="## $v" '$0==v{f=1;next} /^## /&&f{exit} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Ledger of Azeroth ${{ steps.what.outputs.tag }}" > notes.md
-          if [ "${{ steps.what.outputs.kind }}" = "alpha" ]; then
-            { echo "Latest build from main (${GITHUB_SHA:0:12}), made by itself after the checks passed. Not tested in game yet."; echo; cat notes.md; } > n2.md && mv n2.md notes.md
-          fi
       - name: Publish on GitHub
+        if: steps.what.outputs.skip != 'true'
         id: gh
         run: |
           tag="${{ steps.what.outputs.tag }}"; kind="${{ steps.what.outputs.kind }}"
-          if [ "$kind" = "alpha" ]; then
-            gh release delete alpha --cleanup-tag -y 2>/dev/null || true
-            gh release create alpha LedgerOfAzeroth-alpha.zip --prerelease --target "$GITHUB_SHA" --title "Latest alpha" --notes-file notes.md
-            pre="${{ steps.what.outputs.pre }}"
-            if [ -n "$pre" ]; then
-              if gh release view "$pre" >/dev/null 2>&1; then echo "$pre is already out: raise X-Build in the .toc for the next one."
-              else
-                tail -n +3 notes.md > pre.md
-                gh release create "$pre" "LedgerOfAzeroth-$pre.zip" --prerelease --target "$GITHUB_SHA" --title "Ledger of Azeroth $pre" --notes-file pre.md
-                cp pre.md cf-notes.md
-                case "$pre" in *-alpha*) cft=alpha ;; *) cft=beta ;; esac
-                echo "cf_type=$cft" >> "$GITHUB_OUTPUT"; echo "cf_name=$pre" >> "$GITHUB_OUTPUT"
-              fi
-            fi
-          elif gh release view "$tag" >/dev/null 2>&1; then
-            echo "$tag is already released."; exit 1
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already released."; exit 1; fi
+          if [ "$kind" = "pre" ]; then
+            gh release create "$tag" "LedgerOfAzeroth-$tag.zip" --prerelease --target "$GITHUB_SHA" --title "Ledger of Azeroth $tag" --notes-file notes.md
+            case "$tag" in *-alpha*) cft=alpha ;; *) cft=beta ;; esac
           else
             gh release create "$tag" "LedgerOfAzeroth-$tag.zip" --target "$GITHUB_SHA" --title "Ledger of Azeroth ${{ steps.what.outputs.version }}" --notes-file notes.md --latest
-            cp notes.md cf-notes.md
-            echo "cf_type=release" >> "$GITHUB_OUTPUT"; echo "cf_name=$tag" >> "$GITHUB_OUTPUT"
+            cft=release
           fi
+          cp notes.md cf-notes.md
+          echo "cf_type=$cft" >> "$GITHUB_OUTPUT"; echo "cf_name=$tag" >> "$GITHUB_OUTPUT"
       - name: Upload to CurseForge
         # Only new numbered builds go to CurseForge (alpha, beta and rc as
-        # CurseForge's Alpha and Beta, stable as Release), never the rolling
-        # GitHub alpha. Needs the secret CF_API_KEY and the .toc line
+        # CurseForge's Alpha and Beta, stable as Release). Needs the secret CF_API_KEY and the .toc line
         # "## X-Curse-Project-ID: <id>". The game version comes from the
         # variable CF_GAME_VERSIONS (CurseForge version ids, comma separated)
         # or is looked up by the client version in tests (1.60.1).
