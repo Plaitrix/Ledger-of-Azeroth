@@ -84,6 +84,10 @@ function Lab.Add(id, name, look, button, fn)
   Lab.TESTS[#Lab.TESTS + 1] = { id, name, look, button, fn }
 end
 
+-- Rows that take no screenshot after they run (nothing to see, or they
+-- take their own pictures).
+local NO_SHOT = { shots = true, picture = true, speak = true, arrowoff = true }
+
 local rows = {}
 local function paint()
   local m = marks()
@@ -129,7 +133,7 @@ local function build()
   T.SetText(title, "Test lab")
   local sub = W.Text(win, 11, 0.7, 0.7, 0.74)
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-  sub:SetText("Fire each feature, look, then mark it. Copy the report when you're done.")
+  sub:SetText("Fire each feature (a screenshot is taken), look, then mark it. Copy the report or /reload to save it.")
   local close = W.Button(win, 30, "X", function() win:Hide() end)
   close:SetPoint("TOPRIGHT", -14, -14)
 
@@ -166,6 +170,8 @@ local function build()
       local run = W.Button(r, 70, t[4] or "Run", function()
         local ok, err = pcall(t[5])
         if not ok then ns.Print("Test lab: " .. tostring(err)) end
+        -- A picture of what it showed, for the developer.
+        if Screenshot and not NO_SHOT[t[1]] then C_Timer.After(0.9, function() pcall(Screenshot) end) end
       end, true)
       run:SetPoint("RIGHT", r.pass, "LEFT", -8, 0)
     end

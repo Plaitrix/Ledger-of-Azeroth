@@ -45,7 +45,22 @@ end
 -- A window with selectable text: the debug report, CSV exports and share
 -- texts. With accept = { label, fn }, it is a paste box instead: the button
 -- hands the text to fn, which returns ok and a message.
+-- Every report shown here is also kept (the newest of each kind) in the
+-- saved file LedgerOfAzerothReports, written by the game at /reload or
+-- logout. So test reports can be read from that file instead of pasted.
+function ns.SaveReport(kind, text)
+  if type(text) ~= "string" then return end
+  local R = _G["LedgerOfAzerothReports"]
+  if type(R) ~= "table" then R = {} _G["LedgerOfAzerothReports"] = R end
+  R[kind] = { t = date("%Y-%m-%d %H:%M:%S"), version = ns.VERSION, lines = {} }
+  for line in (text .. "\n"):gmatch("(.-)\n") do R[kind].lines[#R[kind].lines + 1] = line end
+end
+
 function D.ShowText(titleText, hintText, text, accept)
+  if not accept then pcall(ns.SaveReport, titleText or "report", text) end
+  if not accept and type(hintText) == "string" and hintText:find("developer") then
+    hintText = hintText .. " Also saved for the developer at your next /reload."
+  end
   if not frame then
     local W = ns.UI.W
     frame = CreateFrame("Frame", "LedgerOfAzerothDebug", UIParent, "BackdropTemplate")
