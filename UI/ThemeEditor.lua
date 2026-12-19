@@ -303,7 +303,7 @@ function TE.Fill(p)
           function() return shapeValue("corner") end, function(v) setShapes("corner", v) end),
           "The corners of windows, cards, boxes and buttons." },
         { "Corner size", W.Slider(p.c, 0, 16, 1, function() return shapeValue("radius") or 0 end,
-          function(v) setShapes("radius", v) end) })
+          function(v) setShapes("radius", v) end, nil, true) })
   p:Row({ "Border thickness", W.Slider(p.c, 0, 3, 1, function() return shapeValue("border") or 1 end,
           function(v) setShapes("border", v) end) },
         { "Selected tab", W.Dropdown(p.c, 160, { { "bar", "Bar" }, { "fill", "Soft fill" }, { "slant", "Slanted tile" }, { "plate", "Framed plate" }, { "ribbon", "Ribbon bookmark" }, { "tab", "Folder tab" }, { "underline", "Underline" }, { "dot", "Gem marker" }, { "bracket", "Brackets" } },
@@ -332,9 +332,9 @@ function TE.Fill(p)
 
   p:Section("Easier to read")
   p:Row({ "Text size", W.Slider(p.c, 80, 150, 5, function() return math.floor((S().fontScale or 1) * 100 + 0.5) end,
-          function(v) S().fontScale = v / 100 T.Load() end, function(v) return v .. "%" end), "Makes all of Ledger's text larger or smaller." },
+          function(v) S().fontScale = v / 100 T.Load() end, function(v) return v .. "%" end, true), "Makes all of Ledger's text larger or smaller." },
         { "Window opacity", W.Slider(p.c, 40, 100, 5, function() return math.floor((S().opacity or 1) * 100 + 0.5) end,
-          function(v) S().opacity = v / 100 T.Load() end, function(v) return v .. "%" end), "How solid the window, sidebar and HUD backgrounds are." })
+          function(v) S().opacity = v / 100 T.Load() end, function(v) return v .. "%" end, true), "How solid the window, sidebar and HUD backgrounds are." })
   p:Row({ "Color-blind friendly colors", W.Toggle(p.c, function() return S().palette == "safe" end,
           function(v) S().palette = v and "safe" or nil T.Load() end),
           "Gains in blue and losses in orange instead of green and red, so they are easy to tell apart with red-green color blindness." },

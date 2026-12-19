@@ -87,7 +87,9 @@ end
 ---------------------------------------------------------------------------
 -- Slider with filled track, round knob and a value box
 ---------------------------------------------------------------------------
-function W.Slider(parent, minV, maxV, step, get, set, fmt)
+-- late = true: while the knob is dragged only the number changes; the value
+-- is set when the mouse lets go (for settings that move the window itself).
+function W.Slider(parent, minV, maxV, step, get, set, fmt, late)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(220, 22)
   local s = CreateFrame("Slider", nil, f)
@@ -118,11 +120,20 @@ function W.Slider(parent, minV, maxV, step, get, set, fmt)
     local pct = (v - minV) / math.max(maxV - minV, 1)
     fill:SetWidth(math.max(1, s:GetWidth() * pct))
   end
+  local dragging, pending = false, nil
   s:SetScript("OnValueChanged", function(_, v)
     v = math.floor(v / step + 0.5) * step
     show(v)
-    if not updating then set(v) end
+    if updating then return end
+    if late and dragging then pending = v else set(v) end
   end)
+  if late then
+    s:HookScript("OnMouseDown", function() dragging = true end)
+    s:HookScript("OnMouseUp", function()
+      dragging = false
+      if pending ~= nil then local v = pending pending = nil set(v) end
+    end)
+  end
   f.Refresh = function()
     updating = true
     s:SetValue(get())

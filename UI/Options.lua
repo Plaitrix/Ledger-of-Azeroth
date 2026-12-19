@@ -239,7 +239,7 @@ local function buildPages(parent)
   p:Row({ "Open on this tab", W.Dropdown(p.c, 200, startList, function() return S().startTab or "Session" end,
           function(v) S().startTab = (v ~= "Session") and v or nil end), "Which tab the window shows after you log in." },
         { "Text and control size", W.Slider(p.c, 60, 150, 5, function() return math.floor((S().winScale or 1) * 100 + 0.5) end,
-          function(v) S().winScale = v / 100 S().optionsScale = v / 100 ns.MainWindow.ApplyScale() Opt.ApplyScale() end, function(v) return v .. "%" end),
+          function(v) S().winScale = v / 100 S().optionsScale = v / 100 ns.MainWindow.ApplyScale() Opt.ApplyScale() end, function(v) return v .. "%" end, true),
           "Makes text, buttons and cards in the ledger and options windows bigger or smaller. Drag a window's corner for more room instead: its pages lay out again." })
   p:Row({ "Fit to my screen", W.Toggle(p.c, function() return S().autoScale ~= false end,
           function(v) S().autoScale = v ns.MainWindow.ApplyScale() Opt.ApplyScale() end),
