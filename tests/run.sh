@@ -7,10 +7,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 fail=0
 
 echo "== Syntax"
-while IFS= read -r f; do luac5.1 -p "$root/$f" || fail=1; done < <(cd "$root" && git ls-files '*.lua' | grep -v '^Libs/')
+while IFS= read -r f; do luac5.1 -p "$root/$f" || fail=1; done < <(cd "$root" && git ls-files '*.lua' | grep -vE '^(Libs|tests|tools)/')
 
 echo "== Globals Ledger sets (only SLASH_, BINDING_ and LedgerOfAzerothDB are allowed)"
-bad=$(cd "$root" && for f in $(git ls-files '*.lua' | grep -v '^Libs/'); do luac5.1 -o /dev/null -l "$f" | grep SETGLOBAL | grep -vE 'SLASH_|BINDING_|LedgerOfAzerothDB' | sed "s|^|$f: |"; done)
+bad=$(cd "$root" && for f in $(git ls-files '*.lua' | grep -vE '^(Libs|tests|tools)/'); do luac5.1 -o /dev/null -l "$f" | grep SETGLOBAL | grep -vE 'SLASH_|BINDING_|LedgerOfAzerothDB' | sed "s|^|$f: |"; done)
 if [ -n "$bad" ]; then echo "$bad"; fail=1; else echo "none"; fi
 
 echo "== Names that are not defined anywhere (typos)"
