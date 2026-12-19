@@ -73,6 +73,7 @@ Lab.TESTS = {
   { "search", "Options search", "Type \"sound\" in the options search, click a result: the row scrolls into view and flashes.", "Open", function() ns.Options.Open("general") end },
   { "profiles", "Profiles", "Save a profile, switch to it, copy it to another character.", "Open", function() ns.Options.Open("data") end },
   { "pins", "Sidebar pins and hidden tabs", "Right-click a sidebar tab to pin it (bookmark), hide one in Options > General.", "Open", function() if ns.MainWindow then ns.MainWindow.Show() end end },
+  { "shots", "Screenshots of every tab", "Takes a picture of every tab and options page in your theme (Screenshots folder).", "Take", function() if win then win:Hide() end ns.AutoTest.Shots(false) end },
   { "resize", "Window size", "Drag both windows' corners: more room, no zoom. Try the size slider and Fit to my screen.", nil, nil },
   { "wishadd", "Add to wish list", "Ctrl+Alt-click any item link: it shows on the Wish list tab.", nil, nil },
   { "steps", "Guide steps that tick themselves", "Start a guide with [loot] or [go] steps and watch them tick.", nil, nil },

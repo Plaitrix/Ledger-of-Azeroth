@@ -110,7 +110,7 @@ local function check(win, where, out)
       -- Faint text: its color against the theme's window color.
       if bg and ns.Theme.Contrast and fs.GetTextColor then
         local r, g, b, a = fs:GetTextColor()
-        if r and (a or 1) > 0.5 and ns.Theme.Contrast({ r, g, b }, bg) < 2.6 then add("hard to read " .. snippet(fs)) end
+        if r and (a or 1) > 0.5 and ns.Theme.Contrast({ r, g, b }, bg) < 3 then add("hard to read " .. snippet(fs)) end
       end
     end
   end
@@ -243,6 +243,56 @@ function AT.Tour()
     C_Timer.After(0.6, function()
       if Screenshot then pcall(Screenshot) end
       C_Timer.After(0.9, step)
+    end)
+  end
+  step()
+end
+
+-- Screenshots of every tab and options page (/loa autotest shots [all]):
+-- in your theme, or in every theme with all. They land in the game's
+-- Screenshots folder, in order, so they can be looked through or sent.
+function AT.Shots(allThemes)
+  if AT.running then return end
+  if InCombatLockdown and InCombatLockdown() then ns.Print("Screenshots: leave combat first.") return end
+  if not Screenshot then ns.Print("Screenshots: the game has no Screenshot function.") return end
+  AT.running = true
+  local steps, i = plan(allThemes), 0
+  local startTab = ns.MainWindow.Current()
+  local curTheme
+  ns.Print("Screenshots: " .. #steps .. " pictures, about " .. math.ceil(#steps * 1.6) .. " seconds. Please don't click meanwhile.")
+  local function step()
+    i = i + 1
+    local s = steps[i]
+    if not s then
+      AT.running = false
+      ns.Theme.Load()
+      if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+      if LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end
+      ns.MainWindow.Show(startTab)
+      ns.Print("Screenshots done: " .. #steps .. " pictures in your Screenshots folder.")
+      return
+    end
+    if s.theme and s.theme ~= curTheme then
+      curTheme = s.theme
+      pcall(ns.Theme.Apply, ns.Theme.Build(s.theme))
+    end
+    pcall(function()
+      if s.tab then
+        if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+        ns.MainWindow.Show(s.tab)
+      elseif s.page then
+        ns.Options.Open(s.page)
+      else
+        if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
+        ns.ShareCard.Show("session")
+      end
+    end)
+    C_Timer.After(0.7, function()
+      pcall(Screenshot)
+      C_Timer.After(0.9, function()
+        if s.card and LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end
+        step()
+      end)
     end)
   end
   step()

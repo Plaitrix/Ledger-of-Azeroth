@@ -1399,13 +1399,35 @@ local function rgb(h, sat, l)
   local p = 2 * l - q
   return hue2(p, q, h + 1 / 3), hue2(p, q, h), hue2(p, q, h - 1 / 3)
 end
+-- Colored text (quality colors, green and red amounts, links) must be
+-- readable on every theme: keep the hue, and move the lightness until it
+-- reaches INK_MIN contrast against the window color.
+local INK_MIN = 4
+local inkCache = {}
 function T.Ink(r, g, b)
-  if not cur.light or type(r) ~= "number" then return r, g, b end
+  if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return r, g, b end
+  local key = cur and (math.floor(r * 255) * 65536 + math.floor(g * 255) * 256 + math.floor(b * 255))
+  local cached = key and inkCache[key]
+  if cached and cached.th == cur then return cached[1], cached[2], cached[3] end
   local h, sat, l = hsl(r, g, b)
-  if l <= 0.4 then return r, g, b end
-  -- Bright colors land between 0.2 and 0.34 lightness, a bit more saturated.
-  local nl = 0.2 + (l - 0.4) * 0.23
-  return rgb(h, math.min(1, sat * 1.1), nl)
+  local nr, ng, nb = r, g, b
+  if cur.light and l > 0.4 then
+    -- Bright colors land between 0.2 and 0.34 lightness, a bit more saturated.
+    sat = math.min(1, sat * 1.1)
+    l = 0.2 + (l - 0.4) * 0.23
+    nr, ng, nb = rgb(h, sat, l)
+  end
+  local bg = cur.color and cur.color.window
+  if bg and T.Contrast and T.Contrast({ nr, ng, nb }, bg) < INK_MIN then
+    local toward = cur.light and 0 or 1
+    for _ = 1, 30 do
+      l = l + (toward - l) * 0.08
+      nr, ng, nb = rgb(h, sat, l)
+      if T.Contrast({ nr, ng, nb }, bg) >= INK_MIN then break end
+    end
+  end
+  if key then inkCache[key] = { nr, ng, nb, th = cur } end
+  return nr, ng, nb
 end
 T.IsLight = function() return cur.light and true or false end
 
@@ -1444,7 +1466,7 @@ function T.TextColors(fs)
       return orig(self, rr, gg, bb, a or 1)
     end
     if e then e.gray, e.rgb, e.key = nil, { r, g, b, a }, nil end
-    if cur.light then r, g, b = T.Ink(r, g, b) end
+    r, g, b = T.Ink(r, g, b)
     return orig(self, r, g, b, a or 1)
   end
   -- Inline color codes, for light themes. The text as written is kept so a

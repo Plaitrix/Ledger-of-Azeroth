@@ -101,7 +101,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "simulate" or cmd == "sim" then
     ns.Sim.Show(arg ~= "" and arg or nil)
   elseif cmd == "autotest" or cmd == "layoutcheck" then
-    if arg == "tour" then ns.AutoTest.Tour() else ns.AutoTest.Run(arg == "all") end
+    if arg == "tour" then ns.AutoTest.Tour()
+    elseif arg == "shots" or arg == "shots all" then ns.AutoTest.Shots(arg == "shots all")
+    else ns.AutoTest.Run(arg == "all") end
   elseif cmd == "lab" or cmd == "test" or cmd == "testlab" then
     ns.TestLab.Toggle()
   elseif cmd == "debug" then

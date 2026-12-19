@@ -692,6 +692,7 @@ local function buildPages(parent)
     { "/loa simulate", "Simulator: plays made-up loot, sales, gold, XP and more through Ledger and checks where it lands (your data is put back)" },
     { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
+    { "/loa autotest shots [all]", "A screenshot of every tab and options page (in every theme with all)" },
   })
   p:Section("Credits")
   p:Text("|cffe8b860GatherLite|r by Wuild (MIT): gathering node list and cast tracking approach, and the pre-collected node spawn data.\n"
