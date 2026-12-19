@@ -43,9 +43,8 @@ Every feature ships with its own tests, so testing stays fast as Ledger grows:
 
 ## Releases
 
-GitHub makes the zip by itself (`.github/workflows/release.yml`), after every check passes:
+GitHub makes the zip by itself (`.github/workflows/release.yml`), after every check passes, and only when a build is needed. A push that does not raise the build number builds nothing, so testers and CurseForge followers are not flooded with builds.
 
-- **Rolling alpha on GitHub**: every push to `main` replaces the pre-release called `alpha`. It never goes to CurseForge.
-- **Alpha, beta and release candidate**: set `## X-Release-Type: alpha`, `beta` or `rc` in the `.toc`. The first push makes the pre-release `v<Version>-beta<X-Build>` on GitHub and uploads it to CurseForge as Alpha or Beta (rc goes up as Beta). Raise `## X-Build` for the next one.
+- **Alpha, beta and release candidate**: set `## X-Release-Type: alpha`, `beta` or `rc` in the `.toc`. Raise `## X-Build` only when a batch of changes is ready to test. The push that raises it makes the pre-release `v<Version>-beta<X-Build>` on GitHub and uploads it to CurseForge as Alpha or Beta (rc goes up as Beta).
 - **Stable**: never by itself. The owner gives the go in GitHub under Actions > Release > Run workflow, typing the version from the `.toc`. It is released on GitHub and uploaded to CurseForge as Release.
 - **CurseForge setup**: the repository secret `CURSE` or `CF_API_KEY` (a CurseForge API token) and `## X-Curse-Project-ID: <id>` in the `.toc`. Without them the CurseForge step is skipped. If CurseForge has no game version named like the client (`1.60.1`), set the repository variable `CF_GAME_VERSIONS` to its id.

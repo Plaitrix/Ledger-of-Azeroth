@@ -10,7 +10,7 @@ Current version: **1.5.0 beta** (see [CHANGELOG.md](CHANGELOG.md)). Retail suppo
 
 Get it from CurseForge, or by hand:
 
-1. Download the zip from the [latest release](https://github.com/Plaitrix/Ledger-of-Azeroth/releases/latest). Want to test what is new? The newest beta is under [Releases](https://github.com/Plaitrix/Ledger-of-Azeroth/releases), and the `alpha` build is made from every change.
+1. Download the zip from the [latest release](https://github.com/Plaitrix/Ledger-of-Azeroth/releases/latest). Want to test what is new? The newest beta is under [Releases](https://github.com/Plaitrix/Ledger-of-Azeroth/releases).
 2. Unpack it so the `LedgerOfAzeroth` folder sits in `World of Warcraft\_forever_\Interface\AddOns\`.
 3. Start the game, or type `/reload`.
 
@@ -73,7 +73,7 @@ Leave a comment on the CurseForge page, or open an issue here, with what you did
 - `Core/` holds the event bus, saved data, prices and the dev tools. `Modules/` holds one feature per file. `UI/` holds the windows and the theme engine. `Data/` holds the node tables.
 - Saved data is account wide in `LedgerOfAzerothDB`. Never assign Blizzard globals: it taints protected actions such as the Escape key.
 - **Tests:** `bash tests/run.sh <path to wow-apis-list>` runs what GitHub runs on every push: syntax, globals, luacheck, the game functions Ledger uses, and every test in `tests/`, including a layout check of every tab in every theme with the real widths of Ledger's fonts. In the game, `/loa testall` runs every check and saves the reports.
-- **Releases** are built by GitHub: an alpha on every push, a beta or release candidate once per build number, and a stable release only when the owner says go. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Releases** are built by GitHub only when one is needed: an alpha, beta or release candidate when the build number goes up, and a stable release only when the owner says go. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
