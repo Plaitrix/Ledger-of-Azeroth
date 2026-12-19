@@ -2,6 +2,7 @@
 -- for items that can be bought, the farm time that price is worth, alts
 -- that already hold one and where it comes from (learned as you play).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

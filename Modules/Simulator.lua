@@ -11,6 +11,7 @@
 --     run    = function(ctx) that plays the moment; ctx.item is a test item link.
 --              It may return false, "why" to fail with a reason.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Sim = {}
 ns.Sim = Sim
 

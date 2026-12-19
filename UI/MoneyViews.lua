@@ -2,6 +2,7 @@
 -- progress bar, pace and deadline. Flips: totals, completed flips and
 -- items bought but not sold yet.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

@@ -44,6 +44,14 @@
 - The first Ledger error of a session shows a popup that says how to copy it (`/loa debug`).
 - Ledger quietly starts recording where items come from, quest givers and objective spots, quest pay and time, boss drops and run times, for features in later versions.
 
+**Tools for testing and guides**
+- `/loa testall` runs the self-test, the simulator, the data doctor and the layout check in every theme at once, and saves one report.
+- `/loa demo [days]` fills every tab with made-up play so you can see the whole addon; `/loa real` brings your own data back (logging out does too).
+- `/loa fresh` shows Ledger as a new player sees it, and `/loa time +1d` (or +3h, +2w, +1m) jumps the clock ahead to try daily, weekly and monthly parts. Both use a copy of your data.
+- `/loa where [note]` saves the spot you stand on, your target and the item under the mouse, for writing guides.
+- `/loa events [seconds]` logs what the game tells Ledger, `/loa point` lets you Alt-click a wrong-looking part of the window and describe it, and `/loa doctor [fix]` finds and repairs broken records.
+- The self-test also lists the game functions Ledger uses that are missing in this game.
+
 **New look**
 - Every tab of the ledger window is now cards and bars instead of tables. Money shows with coin icons, leaves out copper from 1 gold and silver from 100 gold, and skips zero parts.
 - The sidebar groups the tabs into Money, Farming, Selling and Adventure, A to Z inside each group. Lists inside the tabs are A to Z where that reads best, and best first where you pick from them (recipes, sales, zones).
@@ -97,6 +105,9 @@
 - WoW statistics on the Stats tab show their parent category (such as Character: Wealth), so two categories with the same name can be told apart.
 - Item tooltips show only the sold count when nothing was tracked as looted.
 - Battleground runs on the Runs tab use the PvP icon.
+- Text colors are right again after you switch themes (some names stayed in the old theme's color), and theme names in the gallery are readable on dark themes.
+- Recipes saved without a profession get their profession back.
+- A sold auction counted twice is counted once (`/loa doctor fix`).
 
 ## 1.4.0
 

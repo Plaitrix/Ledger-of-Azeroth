@@ -198,6 +198,7 @@ end
 function H.Layouts()
   local s = S()
   if not s.hudLayouts then s.hudLayouts = { default = defaultLayout() } end
+  if not s.hudLayouts.default then s.hudLayouts.default = defaultLayout() end
   return s.hudLayouts
 end
 

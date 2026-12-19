@@ -2,6 +2,7 @@
 -- an optional deadline. Progress comes from the gold each character holds;
 -- the pace is how fast that gold really grew over the last week.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local G = {}
 ns.Goals = G
 

@@ -14,6 +14,7 @@
 -- Results travel the same way: a tester sends a result line back, the
 -- author adds it, and the guide shows what other players made with it.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local G = {}
 ns.Guides = G
 

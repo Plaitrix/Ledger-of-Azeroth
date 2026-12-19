@@ -5,6 +5,7 @@
 -- the later features have history on day one. All counts are small
 -- aggregates with caps, so the saved file stays small.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Rec = {}
 ns.Recorder = Rec
 

@@ -2,6 +2,7 @@
 -- into the ledger, the first time the addon runs and on every login after,
 -- so the Stats tab can show numbers from before Ledger was installed.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local St = {}
 ns.Stats = St
 

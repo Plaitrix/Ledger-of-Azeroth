@@ -3,6 +3,7 @@
 -- instances, the run history and the loot per boss of the picked run.
 -- Gathering: value per gather, node spawns and skinning.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

@@ -3,6 +3,7 @@
 -- the addon does not need to parse loot chat messages, which Midnight-era
 -- clients may hide from addons inside instances.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Loot = {}
 ns.Loot = Loot
 

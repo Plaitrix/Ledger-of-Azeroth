@@ -87,9 +87,14 @@ UI\MailPanel.lua
 UI\RoutePanel.lua
 UI\Welcome.lua
 Core\Debug.lua
+Core\ApiUsed.lua
 Core\SelfTest.lua
+Core\Sandbox.lua
+Core\Doctor.lua
+Core\DevTools.lua
 Core\DataDump.lua
 UI\TestLab.lua
 UI\AutoTest.lua
 Modules\Simulator.lua
+Modules\Demo.lua
 Core\Commands.lua

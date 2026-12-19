@@ -2,6 +2,7 @@
 -- a chart (earned above the line, spent below it). Click a bar to see its
 -- numbers and where the money came from and went.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

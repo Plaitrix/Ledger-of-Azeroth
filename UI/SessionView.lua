@@ -2,6 +2,7 @@
 -- where you are now, the farm session, experience, the best loot and past
 -- sessions. Loot: everything looted this session by value, and the log.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

@@ -1,6 +1,7 @@
 -- Node pins on the world map and the minimap, drawn with HereBeDragons-Pins
 -- (handles minimap rotation, shape, zoom and indoor maps).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Pins = {}
 ns.Pins = Pins
 

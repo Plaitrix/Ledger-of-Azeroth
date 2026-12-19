@@ -34,6 +34,7 @@ local function store(recipeID, name, output, qMin, qMax, reagents, profession)
   if not (recipeID and output and #reagents > 0) then return end
   local r = db()[recipeID] or { crafted = 0, mCount = 0, mSecs = 0, known = {} }
   r.name, r.output, r.qtyMin, r.qtyMax, r.reagents = name, output, qMin or 1, qMax or qMin or 1, reagents
+  if profession == "" then profession = nil end
   r.profession = profession or r.profession
   r.castSecs = castSeconds(recipeID) or r.castSecs or 2
   r.known = r.known or {}
@@ -49,11 +50,32 @@ local function basicSlot(slot)
 end
 
 -- Modern client (C_TradeSkillUI with recipe schematics). Store one recipe.
-local function professionName()
+-- The profession's name. Forever sometimes gives an empty name from
+-- GetBaseProfessionInfo, so the recipe's own profession and the child
+-- profession are asked as well.
+local function named(v) if type(v) == "string" and v ~= "" and not ns.IsSecret(v) then return v end end
+local function professionName(recipeID)
   local T = C_TradeSkillUI
-  if T and T.GetBaseProfessionInfo then
-    local ok, info = pcall(T.GetBaseProfessionInfo)
-    if ok and type(info) == "table" then return info.professionName end
+  if not T then return nil end
+  if recipeID and T.GetProfessionInfoByRecipeID then
+    local ok, info = pcall(T.GetProfessionInfoByRecipeID, recipeID)
+    if ok and type(info) == "table" then
+      local n = named(info.parentProfessionName) or named(info.professionName)
+      if n then return n end
+    end
+  end
+  for _, fn in ipairs({ "GetBaseProfessionInfo", "GetChildProfessionInfo" }) do
+    if T[fn] then
+      local ok, info = pcall(T[fn])
+      if ok and type(info) == "table" then
+        local n = named(info.parentProfessionName) or named(info.professionName)
+        if n then return n end
+      end
+    end
+  end
+  if GetTradeSkillLine then
+    local ok, n = pcall(GetTradeSkillLine)
+    if ok and named(n) and n ~= "UNKNOWN" then return n end
   end
 end
 
@@ -69,11 +91,12 @@ local function remember(name, profession)
 end
 
 local function learnRecipe(id, profession)
+  if profession == "" then profession = nil end
   local T = C_TradeSkillUI
   if not (T and T.GetRecipeSchematic and T.GetRecipeInfo) or ns.IsSecret(id) then return end
   local ok, info = pcall(T.GetRecipeInfo, id)
   if not ok or type(info) ~= "table" or info.learned == false then return end
-  remember(info.name, profession or professionName())
+  remember(info.name, profession or professionName(id))
   local ok2, sch = pcall(T.GetRecipeSchematic, id, false)
   if not ok2 or type(sch) ~= "table" or not sch.outputItemID then return end
   local reagents = {}
@@ -83,7 +106,7 @@ local function learnRecipe(id, profession)
       reagents[#reagents + 1] = { itemID = first.itemID, qty = slot.quantityRequired }
     end
   end
-  return store(id, info.name or sch.name, sch.outputItemID, sch.quantityMin, sch.quantityMax, reagents, profession or professionName())
+  return store(id, info.name or sch.name, sch.outputItemID, sch.quantityMin, sch.quantityMax, reagents, profession or professionName(id))
 end
 C.LearnRecipe = learnRecipe
 
@@ -344,6 +367,19 @@ local function readProfessions()
   ns.char.professions = list
 end
 ns:Listen("READY", function() C_Timer.After(3, readProfessions) end)
+-- Recipes saved with an empty profession name (Forever, before 1.5.0):
+-- ask the game again for each one.
+function C.RepairProfessions()
+  local fixed = 0
+  for id, r in pairs(db()) do
+    if r.profession == nil or r.profession == "" then
+      local n = professionName(id)
+      if n then r.profession = n fixed = fixed + 1 end
+    end
+  end
+  return fixed
+end
+ns:Listen("READY", function() C_Timer.After(12, function() pcall(C.RepairProfessions) end) end)
 ns:On("SKILL_LINES_CHANGED", function() if ns.char then readProfessions() end end)
 C.ReadProfessions = readProfessions
 

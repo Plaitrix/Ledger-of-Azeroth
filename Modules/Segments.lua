@@ -4,6 +4,7 @@
 -- only while a farm session is running: you start and stop that yourself,
 -- so questing and leveling never show up as a farm.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Seg = {}
 ns.Segments = Seg
 

@@ -141,6 +141,11 @@ function TE.PaintTiles()
     -- thin display fonts readable.
     tile.name:SetShadowOffset(light and 0 or 1, light and 0 or -1)
     tile.name:SetShadowColor(0, 0, 0, 1)
+    -- The name is not a themed font string (each tile shows its own
+    -- theme's font), so its color is painted here on every theme change.
+    local tc = T.C("title")
+    local set = rawget(tile.name, "SetRawTextColor") or tile.name.SetTextColor
+    set(tile.name, tc[1], tc[2], tc[3], 1)
     if tile.on then
       tile:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.07)
       tile:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)

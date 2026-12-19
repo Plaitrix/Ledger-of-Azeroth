@@ -10,6 +10,7 @@
 -- start of each day; today / this week / this month is the difference
 -- between now and that copy.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Cb = {}
 ns.Combat = Cb
 

@@ -3,6 +3,7 @@
 -- list (items a character asks the others to mail) and the mail that is
 -- waiting on each character, with a warning before it expires.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Inv = {}
 ns.Inventory = Inv
 

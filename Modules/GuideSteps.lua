@@ -10,6 +10,7 @@
 -- click on the step number on the guide page).
 -- State lives on the guide run: run.step (current), run.ticks[i], run.count[i].
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local GS = {}
 ns.GuideSteps = GS
 

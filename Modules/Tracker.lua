@@ -2,6 +2,7 @@
 -- target count), an alert for big drops, and a target for the farm session
 -- (gold or time).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local T = {}
 ns.Tracker = T
 

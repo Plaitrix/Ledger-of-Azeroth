@@ -6,6 +6,7 @@
 -- and the difference is the flip's profit. Buys that are never sold on the
 -- auction house simply stay in the "not sold yet" list until you drop them.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local F = {}
 ns.Flips = F
 

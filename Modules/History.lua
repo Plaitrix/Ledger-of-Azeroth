@@ -3,6 +3,7 @@
 -- and the price trend. Looted counts start with this version; sales go
 -- back as far as the sales list does.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local H = {}
 ns.History = H
 

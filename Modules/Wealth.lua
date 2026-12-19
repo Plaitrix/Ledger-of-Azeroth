@@ -1,6 +1,7 @@
 -- Wealth: gold on every character at the end of each day, plus what the
 -- items in your bags and bank are worth (net worth = gold + items).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Wl = {}
 ns.Wealth = Wl
 

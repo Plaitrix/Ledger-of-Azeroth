@@ -5,6 +5,7 @@
 -- and share as a line of text (LOAB1). No lists or weights are copied from
 -- guide sites; the tab only links to them.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local B = {}
 ns.Bis = B
 

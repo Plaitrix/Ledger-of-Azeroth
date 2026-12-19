@@ -2,6 +2,7 @@
 -- maps by win rate, last matches, and what changed in WoW's statistics today,
 -- this week and this month.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

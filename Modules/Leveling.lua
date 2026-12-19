@@ -6,6 +6,7 @@
 --   * The best reward on a quest's reward screen, by value at today's
 --     prices, and what the quests in your log are worth.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local L = {}
 ns.Leveling = L
 

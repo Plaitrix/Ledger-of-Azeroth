@@ -1,5 +1,6 @@
 -- The current play session: gold, loot value, XP and per-hour rates.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local S = {}
 ns.Session = S
 

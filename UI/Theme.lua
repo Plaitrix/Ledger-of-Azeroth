@@ -1364,6 +1364,7 @@ function T.Gray(l)
   return c[1], c[2], c[3]
 end
 
+local themeKeyOf
 local function isGray(r, g, b)
   return type(r) == "number" and type(g) == "number" and type(b) == "number"
     and math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051
@@ -1447,6 +1448,18 @@ function T.InkText(text)
   return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end))
 end
 
+-- Colors the kit hands out as shared tables (C.TEXT, C.SUB, W.ACCENT...)
+-- hold the current theme's value. Text painted with one of them is
+-- remembered by the color's name, not by its value.
+local SHARED_KEYS = { "text", "sub", "dim", "label", "title", "accent", "gold", "logo", "good", "bad", "blue", "icon", "cost", "kept", "items", "bank" }
+function themeKeyOf(r, g, b)
+  if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return nil end
+  for _, k in ipairs(SHARED_KEYS) do
+    local c = cur.color[k]
+    if c and math.abs(c[1] - r) < 0.002 and math.abs(c[2] - g) < 0.002 and math.abs(c[3] - b) < 0.002 then return k end
+  end
+end
+
 -- Make a font string follow the theme's text colors.
 function T.TextColors(fs)
   if rawget(fs, "themedColor") then return end
@@ -1460,6 +1473,13 @@ function T.TextColors(fs)
   end)
   fs.SetTextColor = function(self, r, g, b, a)
     local e = fonts[self]
+    -- One of the theme's own colors (code passes C.TEXT, W.ACCENT...): keep
+    -- the name of the color, so a theme change paints this theme's one.
+    local key = e and themeKeyOf(r, g, b)
+    if key then
+      e.key, e.alpha, e.gray, e.rgb = key, a, nil, nil
+      return orig(self, r, g, b, a or 1)
+    end
     if isGray(r, g, b) then
       if e then e.gray, e.alpha, e.rgb, e.key = (r + g + b) / 3, a, nil, nil end
       local rr, gg, bb = T.Gray((r + g + b) / 3)

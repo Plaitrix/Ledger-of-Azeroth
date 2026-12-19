@@ -3,6 +3,7 @@
 -- standing, goals per faction, and where the rep came from (quests,
 -- instances or the open world).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local R = {}
 ns.Reputation = R
 

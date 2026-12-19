@@ -2,6 +2,7 @@
 -- /played totals, instance lockouts, and a snapshot of each character
 -- (zone, rested XP, last seen) for the Characters tab.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Ch = {}
 ns.Characters = Ch
 

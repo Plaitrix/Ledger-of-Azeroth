@@ -104,6 +104,24 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     if arg == "tour" then ns.AutoTest.Tour()
     elseif arg == "shots" or arg == "shots all" then ns.AutoTest.Shots(arg == "shots all")
     else ns.AutoTest.Run(arg == "all") end
+  elseif cmd == "testall" or cmd == "runall" then
+    ns.Dev.TestAll()
+  elseif cmd == "demo" then
+    if arg == "off" then ns.Sandbox.Leave() else ns.Demo.Show(tonumber(arg)) end
+  elseif cmd == "fresh" or cmd == "newplayer" then
+    if arg == "off" then ns.Sandbox.Leave() else ns.Sandbox.Fresh() end
+  elseif cmd == "real" or cmd == "sandbox" then
+    if not ns.Sandbox.Leave() then ns.Print("You are already looking at your real data.") end
+  elseif cmd == "time" or cmd == "timemachine" then
+    ns.Sandbox.TimeTravel(arg)
+  elseif cmd == "where" then
+    if arg == "list" then ns.Dev.ShowPlaces() else ns.Dev.Where(arg) end
+  elseif cmd == "events" or cmd == "watch" then
+    ns.Dev.Events(arg)
+  elseif cmd == "point" or cmd == "problem" then
+    if arg == "list" then ns.Dev.ShowProblems() else ns.Dev.Point() end
+  elseif cmd == "doctor" then
+    ns.Doctor.Show(arg == "fix" or arg == "repair")
   elseif cmd == "lab" or cmd == "test" or cmd == "testlab" then
     ns.TestLab.Toggle()
   elseif cmd == "debug" then
@@ -219,6 +237,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa search [text]  - search tabs, settings, items, guides and characters")
     print("  /loa selftest  - check that the game gives Ledger everything it needs")
+    print("  /loa testall  - run every test, then /reload so the developer can read the reports")
+    print("  /loa demo [days] | fresh | time +1d | real  - demo data, new player view, time machine; real = your data back")
+    print("  /loa where [note] | events [secs] | point | doctor [fix]  - tools for guides and bug reports")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
     print("  /loa hud edit  - choose what the HUD shows (or Ctrl-click the HUD)")

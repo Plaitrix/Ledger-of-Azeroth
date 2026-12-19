@@ -2,6 +2,7 @@
 -- by what was open at the time, and stored per character per day.
 -- Daily / weekly / monthly profit and loss are sums over these day buckets.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local L = {}
 ns.Ledger = L
 

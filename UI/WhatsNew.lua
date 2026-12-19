@@ -31,10 +31,13 @@ News.LIST = {
     { "search", "Search", "The ledger window has a search box in its sidebar (tabs, characters, guides, items on all your characters), and the options window has one for settings that takes you right to them. /loa search or a key binding searches both." },
     { "person", "Your sidebar and profiles", "Right-click a tab to pin it to the top (with key bindings for pinned tabs), hide tabs you never use, pick the start tab, scale the window and let it fade while you move. Profiles save all your settings, per character too, and can be shared." },
     { "note", "Easier to read, easier to report", "Text size, window opacity, color-blind friendly colors and a high contrast theme. Hover a number to see how it is counted. /loa selftest checks your game for what Ledger needs, and a Ledger error now tells you how to report it." },
+    { "check", "Tools for testing and guides", "/loa testall runs every check at once. /loa demo fills every tab with made-up play (/loa real brings your data back), /loa fresh shows Ledger as a new player sees it and /loa time +1d jumps ahead a day. /loa where saves your spot for guides, /loa point reports a part of the window that looks wrong and /loa doctor repairs broken records." },
     { "note", "What's New", "After an update, a window shows what changed, once. The notes for every version are on their own page, Options > What's New (or /loa news)." },
   }, {
     "WoW statistics categories with the same name, like World, can be told apart: each shows its parent category, such as Deaths.",
     "Item tooltips show only the sold count when nothing was tracked as looted.",
+    "Text keeps the right color after you switch themes, and theme names in the gallery are readable on dark themes.",
+    "Recipes saved without a profession get it back, and a sold auction counted twice is counted once.",
   } },
   { "1.4.0", "Selling smarter", {
     { "bag", "Sell list", "Everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell." },

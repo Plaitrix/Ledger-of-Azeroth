@@ -1,6 +1,7 @@
 -- Reputation tab as cards: gains today and this week, goals, the picked
 -- faction with its bar, pace, goal and alts, and every faction by group.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

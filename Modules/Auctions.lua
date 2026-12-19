@@ -24,6 +24,7 @@
 --              it (in Forever that event also comes for every auction that
 --              sold or expired), or the "Auction cancelled" mail
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local A = {}
 ns.Auctions = A
 

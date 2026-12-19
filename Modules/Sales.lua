@@ -5,6 +5,7 @@
 -- AutoLootMailItem) are older globals that /api does not list. C_Mail only
 -- holds a few newer helpers, so we hook the globals and skip them if absent.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Sales = {}
 ns.Sales = Sales
 

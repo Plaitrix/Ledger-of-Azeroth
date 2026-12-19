@@ -6,6 +6,7 @@
 -- opens right after a successful cast is that node's loot. The node type comes
 -- from the loot source's GameObject ID (Data/Nodes.lua) when known.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local G = {}
 ns.Gathering = G
 

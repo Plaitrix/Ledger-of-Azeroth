@@ -4,6 +4,7 @@
 -- is and needs (mount, group, loop time), how to run it step by step, what
 -- it was measured at, what you get, what to bring and what to kill.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

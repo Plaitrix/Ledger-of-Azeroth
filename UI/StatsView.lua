@@ -2,6 +2,7 @@
 -- account over a period, where the money came from and where it went,
 -- records, and WoW's own statistics as a grid of categories.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow

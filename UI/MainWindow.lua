@@ -1,5 +1,6 @@
 -- Main window: stat cards on top, tabs, and a scrolling list per tab.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local MW = {}
 ns.MainWindow = MW

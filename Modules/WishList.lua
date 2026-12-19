@@ -4,6 +4,7 @@
 -- loot and the vendors you visit. No drop tables are shipped.
 -- settings.wish[charKey][itemID] = { tag = "bis" | "upgrade", note, added, got, src = { [text] = count } }
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Wi = {}
 ns.WishList = Wi
 

@@ -4,6 +4,7 @@
 -- Other players' names (buyers, senders) and player GUIDs are left out.
 -- Settings and price caches are left out (they say nothing new and are big).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local DD = {}
 ns.DataDump = DD
 

@@ -154,7 +154,7 @@ local function plan(allThemes)
 end
 
 AT.running = false
-function AT.Run(allThemes)
+function AT.Run(allThemes, onDone)
   if AT.running then ns.Print("Layout check is already running.") return end
   if InCombatLockdown and InCombatLockdown() then ns.Print("Layout check: leave combat first.") return end
   AT.running = true
@@ -182,7 +182,13 @@ function AT.Run(allThemes)
     for _, l in ipairs(out) do lines[#lines + 1] = l end
     if #out == 0 and #newErr == 0 then lines[#lines + 1] = "Nothing found." end
     local _ = errorsBefore
-    ns.Debug.ShowText("Ledger layout check", "Press Ctrl+C to copy it, then paste it to the developer.", table.concat(lines, "\n"))
+    local text = table.concat(lines, "\n")
+    if onDone then
+      pcall(ns.SaveReport, "Ledger layout check", text)
+      onDone(text, #out + #newErr)
+    else
+      ns.Debug.ShowText("Ledger layout check", "Press Ctrl+C to copy it, then paste it to the developer.", text)
+    end
   end
   local function nextStep()
     i = i + 1

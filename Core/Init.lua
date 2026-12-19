@@ -7,6 +7,20 @@ ns.name = ADDON
 -- version until the client restarts, a /reload always loads this line.
 ns.VERSION = "1.5.0"
 
+-- Ledger's clock. Every file reads the time through these two (each file
+-- starts with "local time, date = ns.Time, ns.Date"), so the time machine
+-- (Core/Sandbox.lua) can pretend it is another day without touching the
+-- game's own time and date functions.
+-- The game's own functions are looked up on each call (test tools may
+-- stand in for them).
+local G = _G
+ns.timeShift = 0
+function ns.RealTime(t) return G.time(t) end
+function ns.RealDate(fmt, t) return G.date(fmt, t) end
+function ns.Time(t) if t then return G.time(t) end return G.time() + (ns.timeShift or 0) end
+function ns.Date(fmt, t) return G.date(fmt, t or ns.Time()) end
+local time, date = ns.Time, ns.Date
+
 ---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
 ---------------------------------------------------------------------------
@@ -26,6 +40,9 @@ function ns:On(event, fn)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+  -- Demo data, fresh install mode and the time machine never reach the saved
+  -- file: your real data is put back before anything is written.
+  if event == "PLAYER_LOGOUT" and ns.Sandbox and ns.Sandbox.active then pcall(ns.Sandbox.Leave, true) end
   local list = handlers[event]
   if not list then return end
   for i = 1, #list do
@@ -193,7 +210,10 @@ local DEFAULTS = {
   winPos = nil,
 }
 
-local function applyDefaults(dst, src)
+local applyDefaults
+-- A brand new saved file, as a first install gets it.
+function ns.FreshDB() local d = {} applyDefaults(d, DEFAULTS) return d end
+function applyDefaults(dst, src)
   for k, v in pairs(src) do
     if dst[k] == nil then
       if type(v) == "table" then dst[k] = {} applyDefaults(dst[k], v) else dst[k] = v end

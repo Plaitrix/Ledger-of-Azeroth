@@ -3,6 +3,7 @@
 -- your best farm). And the alert history: every popup Ledger showed, so a
 -- missed one can be read later.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Adv = {}
 ns.Advisor = Adv
 

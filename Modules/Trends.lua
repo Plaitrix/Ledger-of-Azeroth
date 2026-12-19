@@ -9,6 +9,7 @@
 -- Until an item has 5 days of snapshots, TSM's 60-day price is used for the
 -- comparison when TSM is installed.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local T = {}
 ns.Trends = T
 

@@ -2,6 +2,7 @@
 -- copy out of the game and paste into a spreadsheet. Money is in gold with
 -- decimals (1.2345 = 1g 23s 45c), dates are YYYY-MM-DD HH:MM.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local E = {}
 ns.Export = E
 

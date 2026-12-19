@@ -6,6 +6,7 @@
 -- The cooldown list (Forever's own values) and the way they are read are
 -- adapted from AltGlance by bizzal70 (MIT, see Libs/THIRD_PARTY.md).
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local Cd = {}
 ns.Cooldowns = Cd
 

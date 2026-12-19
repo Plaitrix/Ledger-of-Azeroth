@@ -3,6 +3,7 @@
 -- the interface for a moment, takes the screenshot and brings it back.
 -- /loa card [today|week|month|session]
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local SC = {}
 ns.ShareCard = SC

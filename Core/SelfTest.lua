@@ -3,6 +3,7 @@
 -- in a copyable window for bug reports. Also the error catcher: the first
 -- Ledger error of a session shows a small popup that says how to report it.
 local _, ns = ...
+local time, date = ns.Time, ns.Date
 local ST = {}
 ns.SelfTest = ST
 
@@ -92,6 +93,16 @@ function ST.Run()
     lines[#lines + 1] = "  " .. date("%H:%M:%S", e.t) .. "  " .. tostring(e.where) .. ": " .. tostring(e.err):sub(1, 300)
   end
   table.insert(lines, 2, bad == 0 and "Everything Ledger needs is here." or (bad .. " things are missing (see MISS below). Optional ones are fine to miss."))
+  -- Every game name Ledger's code uses (list written by tools/api/check_api.py
+  -- before each update). Missing ones usually have a fallback; the developer
+  -- checks each one.
+  if ns.API_USED then
+    local missing = {}
+    for _, name in ipairs(ns.API_USED) do if not has(name) then missing[#missing + 1] = name end end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "Game names used by Ledger: " .. #ns.API_USED .. ", not in this game: " .. #missing ..
+      (#missing > 0 and (" (most have a fallback): " .. table.concat(missing, ", ")) or "")
+  end
   return table.concat(lines, "\n"), bad
 end
 
