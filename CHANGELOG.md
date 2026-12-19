@@ -27,6 +27,9 @@
 **Best move now and alerts**
 - The Alerts button in the window header lists the most useful things to do now (full bags, a ready cooldown, mail about to expire, items worth selling, a gold goal falling behind, your best farm) and the last 50 popups. Alt-click the HUD to go to the best move.
 
+**Combat and Activity**
+- the Combat tab now shows only PvP and PvE numbers from WoW's statistics. Everything else WoW counts (auctions, skills, quests, travel and more) moved to a new Activity tab.
+
 **Search**
 - The ledger window has a search box at the top of the sidebar: tabs, characters, guides and items on all your characters.
 - The options window has its own search box: it finds settings and takes you to them (the page opens, scrolls to the setting and flashes it).

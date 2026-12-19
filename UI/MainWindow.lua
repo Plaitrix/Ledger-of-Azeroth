@@ -19,7 +19,7 @@ local TAB_GROUPS = {
   { "Money", { "Characters", "Goals", "Profit", "Stats", "Wealth" } },
   { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Session" } },
   { "Selling", { "Crafting", "Flips", "Items", "Sales" } },
-  { "Adventure", { "Combat", "Leveling", "Reputation", "Runs", "Wish list" } },
+  { "Adventure", { "Activity", "Combat", "Leveling", "Reputation", "Runs", "Wish list" } },
 }
 local TAB_ORDER = {}
 for _, g in ipairs(TAB_GROUPS) do for _, t in ipairs(g[2]) do TAB_ORDER[#TAB_ORDER + 1] = t end end
@@ -42,7 +42,8 @@ local NAV = {
   Runs = { "Interface\\Icons\\INV_Misc_Key_03", "Dungeons, raids and battlegrounds, with loot per boss." },
   Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
   Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
-  Combat = { "Interface\\Icons\\INV_Sword_27", "PvP matches and PvE numbers." },
+  Activity = { "Interface\\Icons\\INV_Misc_Book_09", "What you did today, this week and this month: auctions, skills, quests, travel and more." },
+  Combat = { "Interface\\Icons\\INV_Sword_27", "PvP matches, and PvP and PvE numbers from WoW's statistics." },
   Reputation = { "Interface\\Icons\\INV_Misc_Note_02", "Every faction, what you gained, rep per hour and time to the next standing." },
   Characters = { "Interface\\Icons\\INV_Misc_GroupNeedMore", "All your characters: level, gold, time played, professions and lockouts." },
   Leveling = { "Interface\\Icons\\Spell_Holy_SurgeOfLight", "XP per hour, time per level, and what quests pay." },

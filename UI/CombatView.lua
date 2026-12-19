@@ -35,6 +35,53 @@ local function statIcon(name)
   return "chart"
 end
 
+-- Which kind a WoW statistic is: "pvp", "pve" or "other" (auctions,
+-- skills, quests, travel...), from its category and name.
+local PVP = { "player vs", "honorable", "battleground", "arena", "pvp", "duel", "other players", "opposite faction", "killing blow" }
+-- Whole words only ("kill" must not match "skills").
+local PVE = { "kills?", "deaths?", "dungeons?", "raids?", "combat", "boss", "creatures?", "damage", "healing", "consumables?", "potions?", "resurrect%a*" }
+function V.StatKind(group, name)
+  local g, s = (group or ""):lower(), (name or ""):lower()
+  for _, k in ipairs(PVP) do if g:find(k, 1, true) or s:find(k, 1, true) then return "pvp" end end
+  for _, k in ipairs(PVE) do if g:find("%f[%a]" .. k .. "%f[%A]") then return "pve" end end
+  return "other"
+end
+
+-- Fill a list with the statistics of one kind that changed today, this
+-- week or this month. Returns its height.
+function V.StatList(list, w, kind, caption)
+  local Cb = ns.Combat
+  local rows, empty = {}, nil
+  if ns.IsViewingOther() then
+    empty = "Daily numbers are only shown for the character you are playing."
+  else
+    local today, tkey = Cb.StatDeltas("day")
+    local week = Cb.StatDeltas("week") or {}
+    local month = Cb.StatDeltas("month") or {}
+    local ws = ns.char.wowStats
+    if not ws or not today then
+      empty = "Counting starts after your first statistics import (a few seconds after login)."
+    else
+      local fmt = function(v) return v and n(v) or "|cff5c5c620|r" end
+      for _, g in ipairs(ws.groups) do
+        for _, st in ipairs(g.stats) do
+          local a, b, c = today[st.id], week[st.id], month[st.id]
+          if (a or b or c) and V.StatKind(g.name, st.name) == kind then
+            rows[#rows + 1] = { icon = statIcon(st.name .. " " .. g.name), name = st.name, sub = g.name, vals = { fmt(a), fmt(b), fmt(c) }, group = g.name }
+          end
+        end
+      end
+      if kind == "other" then
+        table.sort(rows, function(x, y) if x.group ~= y.group then return x.group < y.group end return x.name < y.name end)
+      end
+      empty = kind == "pve" and ("Nothing has changed yet since " .. (tkey or "today") .. ". Kill something!")
+        or kind == "pvp" and "No PvP numbers changed this month."
+        or "Nothing has changed this month yet."
+    end
+  end
+  return list:Set(w, { caption = caption, cols = { { "Today", 60 }, { "Week", 60 }, { "Month", 60 } }, rows = rows, empty = empty })
+end
+
 function V:Build(f)
   self.f = f
   self.caption = C.Label(f)
@@ -43,6 +90,7 @@ function V:Build(f)
   self.strip = C.Strip(f, 4)
   self.maps = C.Breakdown(f, C.BLUE)
   self.last = C.List(f)
+  self.pvp = C.List(f)
   self.pve = C.List(f)
 end
 
@@ -102,32 +150,29 @@ function V:Render(w)
     y = lastY + h2 + GAP
   end
 
-  -- PvE and more, from WoW's statistics.
-  local prow, empty = {}, nil
-  if ns.IsViewingOther() then
-    empty = "Daily PvE numbers are only shown for the character you are playing."
-  else
-    local today, tkey = Cb.StatDeltas("day")
-    local week = Cb.StatDeltas("week") or {}
-    local month = Cb.StatDeltas("month") or {}
-    local ws = ns.char.wowStats
-    if not ws or not today then
-      empty = "Counting starts after your first statistics import (a few seconds after login)."
-    else
-      local fmt = function(v) return v and n(v) or "|cff5c5c620|r" end
-      for _, g in ipairs(ws.groups) do
-        for _, st in ipairs(g.stats) do
-          local a, b, c = today[st.id], week[st.id], month[st.id]
-          if a or b or c then
-            prow[#prow + 1] = { icon = statIcon(st.name .. " " .. g.name), name = st.name, sub = g.name, vals = { fmt(a), fmt(b), fmt(c) } }
-          end
-        end
-      end
-      empty = "Nothing has changed yet since " .. (tkey or "today") .. ". Kill something!"
-    end
-  end
+  -- PvP and PvE from WoW's statistics; everything else is on the Activity tab.
+  place(self.pvp, f, 0, y)
+  y = y + V.StatList(self.pvp, w, "pvp", { "PvP", { "from WoW statistics" } }) + GAP
   place(self.pve, f, 0, y)
-  y = y + self.pve:Set(w, { caption = { "PvE and more", { "from WoW statistics" } }, cols = { { "Today", 60 }, { "Week", 60 }, { "Month", 60 } },
-    rows = prow, empty = empty })
+  y = y + V.StatList(self.pve, w, "pve", { "PvE", { "from WoW statistics" } })
   return y + 6
+end
+
+---------------------------------------------------------------------------
+-- Activity: everything else WoW counts (auctions, skills, quests, travel,
+-- social...), today, this week and this month.
+---------------------------------------------------------------------------
+local A = {}
+MW.views.Activity = A
+function A:Build(f)
+  self.f = f
+  self.caption = C.Label(f)
+  self.list = C.List(f)
+end
+function A:Render(w)
+  local f = self.f
+  self.caption:SetText(C.Caption("Activity", "from WoW statistics", ns.CharLabel(ns.ViewKey())))
+  place(self.caption, f, 2, 7)
+  place(self.list, f, 0, 32)
+  return 32 + V.StatList(self.list, w, "other", { "What changed", { "PvP and PvE are on the Combat tab" } }) + 6
 end
