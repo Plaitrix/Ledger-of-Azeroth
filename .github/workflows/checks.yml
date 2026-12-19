@@ -11,7 +11,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the code
+        # (actions/checkout cannot fetch this repository: it uses SHA-256 ids)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 50 --tags origin "${{ github.sha }}" || git fetch -q --depth 50 --tags origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
       - name: Install Lua 5.1 and luacheck
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check
       - name: Get the WoW API list

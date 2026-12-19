@@ -1,34 +1,97 @@
 name: Release
 
-# When you publish a version tag (for example v1.5.0, made with a GitHub
-# release), this runs the checks, builds the addon zip from .pkgmeta (only
-# the files players need) and attaches it to the GitHub release.
-# CurseForge upload: add your CurseForge API token as the repository secret
-# CF_API_KEY and the line "## X-Curse-Project-ID: <id>" to the .toc. Without
-# them, this step only skips CurseForge.
+# Builds the addon zip (only the files players need, as in .pkgmeta) and
+# puts it on GitHub, after every check and test passes.
+#
+#   Alpha  every push to main updates one pre-release called "alpha".
+#   Beta   when the .toc says "## X-Release-Type: beta" (or rc), a new
+#          pre-release v<Version>-beta<X-Build> is made once per build number.
+#   Stable never by itself: the owner gives the go with Actions > Release >
+#          Run workflow, typing the version. Then v<Version> is released.
+# CurseForge upload is not switched on yet.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      stable:
+        description: "Release this version as stable: type the version from the .toc (for example 1.5.0)"
+        required: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Get the code
+        # (actions/checkout cannot fetch this repository: it uses SHA-256 ids)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 50 --tags origin "${{ github.sha }}" || git fetch -q --depth 50 --tags origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
       - name: Install Lua 5.1 and luacheck
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua-check zip
       - name: Get the WoW API list
-        run: git clone --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
+        run: git clone -q --depth 1 https://github.com/Plaitrix/wow-apis-list.git ../wow-apis-list
       - name: Run checks and tests
         run: bash tests/run.sh ../wow-apis-list
-      - name: Build the zip and publish it
-        uses: BigWigsMods/packager@v2
-        env:
-          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      - name: Work out what to release
+        id: what
+        run: |
+          version=$(grep -m1 '^## Version:' LedgerOfAzeroth.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r ')
+          type=$(grep -m1 '^## X-Release-Type:' LedgerOfAzeroth.toc | sed 's/^## X-Release-Type:[[:space:]]*//' | tr -d '\r ' | tr A-Z a-z)
+          build=$(grep -m1 '^## X-Build:' LedgerOfAzeroth.toc | sed 's/^## X-Build:[[:space:]]*//' | tr -d '\r ')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.event.inputs.stable }}" != "$version" ]; then
+              echo "You typed ${{ github.event.inputs.stable }}, the .toc says $version: nothing released."; exit 1
+            fi
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"; echo "kind=stable" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=alpha" >> "$GITHUB_OUTPUT"; echo "kind=alpha" >> "$GITHUB_OUTPUT"
+            if [ "$type" = "beta" ] || [ "$type" = "rc" ]; then echo "pre=v$version-$type${build:-1}" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - name: Build the zip
+        run: |
+          git archive --format=zip --prefix=LedgerOfAzeroth/ -o addon.zip HEAD
+          ignore=$(awk '/^ignore:/{f=1;next} f&&/^  - /{sub(/^  - /,"");print} f&&!/^  - /{f=0}' .pkgmeta)
+          for p in $ignore; do zip -q -d addon.zip "LedgerOfAzeroth/$p" "LedgerOfAzeroth/$p/*" 2>/dev/null || true; done
+          unzip -l addon.zip | tail -1
+          cp addon.zip "LedgerOfAzeroth-${{ steps.what.outputs.tag }}.zip"
+          pre="${{ steps.what.outputs.pre }}"; [ -n "$pre" ] && cp addon.zip "LedgerOfAzeroth-$pre.zip"; true
+      - name: Notes from the changelog
+        run: |
+          v="${{ steps.what.outputs.version }}"
+          awk -v v="## $v" '$0==v{f=1;next} /^## /&&f{exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Ledger of Azeroth ${{ steps.what.outputs.tag }}" > notes.md
+          if [ "${{ steps.what.outputs.kind }}" = "alpha" ]; then
+            { echo "Latest build from main (${GITHUB_SHA:0:12}), made by itself after the checks passed. Not tested in game yet."; echo; cat notes.md; } > n2.md && mv n2.md notes.md
+          fi
+      - name: Publish on GitHub
+        run: |
+          tag="${{ steps.what.outputs.tag }}"; kind="${{ steps.what.outputs.kind }}"
+          if [ "$kind" = "alpha" ]; then
+            gh release delete alpha --cleanup-tag -y 2>/dev/null || true
+            gh release create alpha LedgerOfAzeroth-alpha.zip --prerelease --target "$GITHUB_SHA" --title "Latest alpha" --notes-file notes.md
+            pre="${{ steps.what.outputs.pre }}"
+            if [ -n "$pre" ]; then
+              if gh release view "$pre" >/dev/null 2>&1; then echo "$pre is already out: raise X-Build in the .toc for the next one."
+              else
+                tail -n +3 notes.md > pre.md
+                gh release create "$pre" "LedgerOfAzeroth-$pre.zip" --prerelease --target "$GITHUB_SHA" --title "Ledger of Azeroth $pre" --notes-file pre.md
+              fi
+            fi
+          elif gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released."; exit 1
+          else
+            gh release create "$tag" "LedgerOfAzeroth-$tag.zip" --target "$GITHUB_SHA" --title "Ledger of Azeroth ${{ steps.what.outputs.version }}" --notes-file notes.md --latest
+          fi

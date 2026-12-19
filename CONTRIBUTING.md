@@ -40,3 +40,13 @@ Every feature ships with its own tests, so testing stays fast as Ledger grows:
 - **Network**: send with `ns.Net.Send(kind, table, channel, target)` and receive with `ns.Net.On(kind, fn)`. `/loa fakeplayer` and `t_tools2.lua` test it with a fake second player.
 - **Outside the game**: `bash tests/run.sh <WoW-APIs-list folder>` runs everything GitHub runs on each push: syntax, globals, luacheck (typos), combat log, game functions and every test in `tests/`. `tests/t_layout.lua <addon> all` is the layout check in every theme with the real letter widths of Ledger's fonts (`tests/lib/ui.lua`); its report is `tests/out/layout.txt`. After changing a font, run `python3 tools/fonts/metrics.py`.
 - **Run everything** (`/loa testall`): self-test, simulator, data doctor and the layout check in every theme, then one summary. Every report is saved in `LedgerOfAzerothReports` at the next `/reload`.
+
+## Releases
+
+GitHub makes the zip by itself (`.github/workflows/release.yml`), after every check passes:
+
+- **Alpha**: every push to `main` replaces the pre-release called `alpha`.
+- **Beta and release candidate**: set `## X-Release-Type: beta` (or `rc`) in the `.toc`. The first push makes the pre-release `v<Version>-beta<X-Build>`. Raise `## X-Build` for the next one.
+- **Stable**: never by itself. The owner gives the go in GitHub under Actions > Release > Run workflow, typing the version from the `.toc`.
+- **CurseForge**: not switched on yet.
+
