@@ -15,7 +15,7 @@ MW.statsUI = ui
 local GAP = 10
 local function S() return ns.db.settings end
 local function scopeAll() return S().statsAll == true end
-local function period() return S().statsPeriod or "all" end
+local function period() return C.Period({ "month", "year", "all" }, S().statsPeriod or "all") end
 
 -- Icon for a WoW statistics category, by words in its name (first match).
 local STAT_ICONS = {
@@ -156,7 +156,7 @@ function V:Build(f)
   self.scope = C.Switch(f, { { false, "This character" }, { true, "All characters" } }, scopeAll,
     function(v) S().statsAll = v or nil MW.Refresh() end)
   self.period = C.Switch(f, { { "all", "Lifetime" }, { "year", date("%Y") }, { "month", "This month" } }, period,
-    function(v) S().statsPeriod = (v ~= "all") and v or nil MW.Refresh() end)
+    function(v) S().statsPeriod = (v ~= "all") and v or nil C.SetPeriod(v) MW.Refresh() end)
 
   -- Summary: earned, spent, net, kept, and the spent / kept bar.
   local sum = C.Card(f)

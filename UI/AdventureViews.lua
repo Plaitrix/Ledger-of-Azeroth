@@ -419,8 +419,8 @@ function Cv:Detail(w, y, key)
       local a, b = Inv.Count(key, wt.id)
       srows[#srows + 1] = { gameIcon = select(10, ns.GetItemInfo(wt.id)) or 134400, name = Inv.Name(wt.id),
         sub = "keep " .. wt.qty .. C.SEP .. "has " .. (a + b), vals = { wt.missing > 0 and ("|cffff8040" .. wt.missing .. " short|r") or "|cff40ff40stocked|r" },
-        link = ns.Prices.LinkFor(wt.id), tip = hint("Right-click to stop keeping it stocked."),
-        onClick = function(button) if button == "RightButton" then Inv.Want(wt.id, 0, key) MW.Refresh() end end }
+        link = ns.Prices.LinkFor(wt.id), tip = hint("Right-click for options, such as to stop keeping it stocked."),
+        menu = { { sep = true }, { text = "Stop keeping it stocked", fn = function() Inv.Want(wt.id, 0, key) MW.Refresh() end } } }
     end
   end
   table.sort(srows, function(a, b) return a.name < b.name end)

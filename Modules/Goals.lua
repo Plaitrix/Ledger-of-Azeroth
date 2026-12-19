@@ -111,6 +111,7 @@ end
 
 function G.Remove(id)
   local list = ns.db.goals
+  if ns.Undo then ns.Undo.Keep("Deleted a gold goal", { list }, { "GOALS" }) end
   for i = #list, 1, -1 do if list[i].id == id then table.remove(list, i) end end
   ns:Fire("GOALS")
 end

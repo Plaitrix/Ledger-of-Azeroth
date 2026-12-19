@@ -179,8 +179,8 @@ function It:Render(w)
       rows[#rows + 1] = { gameIcon = itemIcon(wt.id) or 134400, name = Inv.Name(wt.id) .. "  |cff9a9aa0x" .. wt.qty .. "|r",
         sub = "for " .. ns.CharLabel(wt.key) .. (wt.keep and (C.SEP .. "|cff6fa8ffkeep stocked|r") or "") .. C.SEP .. (#list > 0 and ("has it: " .. holders(list)) or "|cffff8040nobody has it|r"),
         vals = { wt.missing > 0 and tostring(wt.missing) or "|cff40ff40on its way|r" }, link = ns.Prices.LinkFor(wt.id),
-        tip = hint("Right-click to take it off the wanted list."),
-        onClick = function(button) if button == "RightButton" then Inv.Want(wt.id, 0, wt.key) MW.Refresh() end end }
+        tip = hint("Right-click for options, such as to take it off the wanted list."),
+        menu = { { sep = true }, { text = "Take it off the wanted list", fn = function() Inv.Want(wt.id, 0, wt.key) MW.Refresh() end } } }
     end
     table.sort(rows, byName)
     place(self.wants, f, 0, y)
@@ -383,8 +383,8 @@ function Sa:Build(f)
   self.hist = C.List(f)
   -- Insights
   self.caption = C.Label(f)
-  self.period = C.Switch(f, { { "month", "This month" }, { "all", "All time" } }, function() return salesUI.period or "month" end,
-    function(v) salesUI.period = v MW.Refresh() end)
+  self.period = C.Switch(f, { { "month", "This month" }, { "all", "All time" } }, function() return C.Period({ "month", "all" }, salesUI.period or "month") end,
+    function(v) salesUI.period = v C.SetPeriod(v) MW.Refresh() end)
   self.iStrip = C.Strip(f, 5)
   self.hours = C.List(f)
   self.items = C.List(f)
@@ -499,7 +499,7 @@ end
 function Sa:Insights(w)
   local f, A, H = self.f, ns.Auctions, ns.History
   local who = ns.ViewKey()
-  local p = salesUI.period or "month"
+  local p = C.Period({ "month", "all" }, salesUI.period or "month")
   local all = A.List(who)
   if #all == 0 then
     for _, k in ipairs(GROUPS.insights) do self[k]:Hide() end

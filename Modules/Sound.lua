@@ -53,8 +53,39 @@ function S.PlayId(id, kind)
   if PlaySoundFile then pcall(PlaySoundFile, PATH .. id .. ".ogg", "Master") end
 end
 
+---------------------------------------------------------------------------
+-- Quiet mode: no pop-ups, sounds or speech for a while, or inside dungeons
+-- and raids. Alerts still go to the alert history.
+---------------------------------------------------------------------------
+function ns.Quiet()
+  local st = settings()
+  if (st.quietUntil or 0) > ns.Time() then return true end
+  if st.quietInstances and IsInInstance then
+    local inside, kind = IsInInstance()
+    if inside and (kind == "party" or kind == "raid") then return true end
+  end
+  return false
+end
+
+-- minutes: a number, 0 = off. Returns the time it ends (or nil).
+function S.QuietFor(minutes)
+  local st = settings()
+  minutes = tonumber(minutes) or 0
+  st.quietUntil = minutes > 0 and (ns.Time() + minutes * 60) or nil
+  if ns.HUD and ns.HUD.Update then pcall(ns.HUD.Update) end
+  return st.quietUntil
+end
+
+function S.QuietText()
+  local st = settings()
+  local left = (st.quietUntil or 0) - ns.Time()
+  if left > 0 then return "Quiet for " .. math.ceil(left / 60) .. " more minutes." end
+  if st.quietInstances then return "Quiet inside dungeons and raids." end
+  return "Alerts are on."
+end
+
 function S.Play(kind)
-  if ns.simulating then return end
+  if ns.simulating or ns.Quiet() then return end
   if settings().alertSound == false then return end
   S.PlayId(S.For(kind), kind)
 end
@@ -104,7 +135,7 @@ function S.Say(text)
 end
 
 function S.Speak(kind, title, text)
-  if ns.simulating then return end
+  if ns.simulating or ns.Quiet() then return end
   local st = settings()
   if not st.speak then return end
   kind = DEFAULT[kind or ""] and kind or "alert"

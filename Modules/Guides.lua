@@ -484,10 +484,13 @@ end
 function G.Delete(id, dropResults)
   local _, run = G.Running()
   if run and run.id == id then G.Stop() end
+  if ns.Undo then ns.Undo.Keep("Deleted a guide", { guides(), results(), ns.Routes.All() }, { "GUIDES", "ROUTES" }) end
   guides()[id] = nil
   if dropResults then results()[id] = nil end
   local r = routeOf(id)
-  if r then ns.Routes.Delete(r) end
+  if r then
+    if ns.Undo then ns.Undo.Inside(function() ns.Routes.Delete(r) end) else ns.Routes.Delete(r) end
+  end
   ns:Fire("GUIDES")
 end
 

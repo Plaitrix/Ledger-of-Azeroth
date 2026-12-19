@@ -1,5 +1,5 @@
 -- Round minimap button with the Ledger icon. Drag to move it around the
--- minimap; left-click opens the ledger, right-click opens the options.
+-- minimap; left-click opens the ledger, right-click opens the quick menu.
 local _, ns = ...
 local MB = {}
 ns.MinimapButton = MB
@@ -53,7 +53,11 @@ local function build()
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 
   btn:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then ns.Options.Open() else ns.MainWindow.Toggle() end
+    if button == "RightButton" then
+      if ns.Comfort then ns.Comfort.QuickMenu(btn) else ns.Options.Open() end
+    else
+      ns.MainWindow.Toggle()
+    end
   end)
   btn:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onDragUpdate) end)
   btn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
@@ -65,7 +69,7 @@ local function build()
     GameTooltip:AddDoubleLine("Gold per hour", ns.FormatMoney(ns.Session.GoldPerHour(), true) .. "/h", 0.8, 0.8, 0.8)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Left-click: open the ledger", 1, 1, 1)
-    GameTooltip:AddLine("Right-click: options", 1, 1, 1)
+    GameTooltip:AddLine("Right-click: quick menu", 1, 1, 1)
     GameTooltip:AddLine("Drag: move", 1, 1, 1)
     GameTooltip:Show()
   end)

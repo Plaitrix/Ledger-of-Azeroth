@@ -10,6 +10,32 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.MainWindow.Toggle()
   elseif cmd == "options" or cmd == "config" or cmd == "settings" then
     ns.Options.Open()
+  elseif cmd == "undo" then
+    ns.Undo.Undo()
+  elseif cmd == "quiet" then
+    local a = arg:lower()
+    if a == "off" or a == "0" then ns.Sound.QuietFor(0)
+    elseif a == "dungeons" or a == "instances" then s.quietInstances = not s.quietInstances
+    elseif a == "" and (s.quietUntil or 0) > ns.Time() then ns.Sound.QuietFor(0)
+    else ns.Sound.QuietFor(tonumber(a) or 30) end
+    ns.Print(ns.Sound.QuietText())
+  elseif cmd == "yesterday" then
+    ns.Comfort.LoginSummary(true)
+  elseif cmd == "ignore" then
+    if arg == "" then
+      local n = 0
+      for id in pairs(s.ignoreItems or {}) do n = n + 1 print("  " .. (select(2, ns.GetItemInfo(id)) or ns.db.itemNamesById[id] or ("item " .. id))) end
+      ns.Print(n .. " items ignored in loot value. /loa ignore <item link> adds or removes one.")
+    else
+      local id = ns.ItemIDFromLink(arg) or tonumber(arg)
+      if id then
+        ns.SetIgnored(id, not ns.IsIgnored(id))
+        ns.Print((ns.IsIgnored(id) and "Ignored in loot value: " or "Counted in loot value again: ") .. arg)
+        ns.SafeRefresh()
+      else
+        ns.Print("Usage: /loa ignore <item link>  (Shift-click an item into the chat box)")
+      end
+    end
   elseif cmd == "minimap" then
     s.minimapButton = not s.minimapButton
     ns.MinimapButton.Update()
@@ -248,6 +274,10 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa pins world | minimap | auto | known | mining | herbs | fishing | chests  - turn node pins on or off")
     print("  /loa pins size <4-32> | alpha <10-100>  - pin size and opacity")
     print("  /loa pause | reset  - pause or restart the session")
+    print("  /loa undo  - undo the last delete")
+    print("  /loa quiet [minutes | off | dungeons]  - mute alert pop-ups, sounds and speech for a while")
+    print("  /loa ignore [item]  - list ignored items, or ignore an item in loot value")
+    print("  /loa yesterday  - what you made yesterday")
     print("  /loa price auto | tsm | auctionator | vendor  - where auction prices come from (now: " .. s.priceSource .. ")")
     print("  /loa tsmprice <custom string>  - TSM price, e.g. dbmarket or dbminbuyout (now: " .. s.tsmPriceString .. ")")
     print("  /loa craftgph <gold>  - gold per hour crafting must beat (instead of your best farm)")

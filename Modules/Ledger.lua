@@ -250,6 +250,9 @@ function L.Totals(period, allChars, own)
   return sumDays(keys, char)
 end
 
+-- Totals over day keys for one character table (nil = all characters).
+function L.TotalsOf(keys, char) return sumDays(keys, char) end
+
 -- Totals over the given day keys (see L.Totals).
 function L.TotalsFor(keys, allChars)
   return sumDays(keys, (not allChars) and ns.ViewChar() or nil)

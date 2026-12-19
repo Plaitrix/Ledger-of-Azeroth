@@ -693,8 +693,84 @@ end
 --   note = text, cols = { { head, width }, ... }, rows = { row, ... },
 --   empty = text, foot = text }
 -- row = { icon = line icon name, gameIcon = texture, name, sub, vals = {},
---   link, tip = function(tooltip), onClick = function(mouseButton) }
+--   link, tip = function(tooltip), onClick = function(mouseButton),
+--   menu = { extra right-click menu entries }, noMenu = true }
+-- A row with a link opens the item menu on right-click (UI/Menu.lua).
 ---------------------------------------------------------------------------
+-- Sorting a list by a column (click its header): the value behind a shown
+-- text. Coins (icons or g/s/c), 12.4k, 45%, x12 and plain numbers count as
+-- numbers; anything else sorts as text.
+local MULT = { k = 1e3, K = 1e3, m = 1e6, M = 1e6 }
+local COINV = { g = 10000, s = 100, c = 1 }
+function C.SortValue(v)
+  if type(v) == "number" then return v end
+  local s = tostring(v or "")
+  s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  s = s:gsub("|T[^|]*GoldIcon[^|]*|t", "g"):gsub("|T[^|]*SilverIcon[^|]*|t", "s"):gsub("|T[^|]*CopperIcon[^|]*|t", "c")
+  s = s:gsub("|T.-|t", ""):gsub("|A.-|a", "")
+  local neg = s:find("^%s*%-") ~= nil
+  local money, any = 0, false
+  for num, mult, unit in s:gmatch("([%d,]+%.?%d*)([kKmM]?)%s?([gsc])%f[^%a]") do
+    local n = tonumber((num:gsub(",", "")))
+    if n then money = money + n * (MULT[mult] or 1) * COINV[unit] any = true end
+  end
+  if any then return neg and -money or money end
+  local num, mult = s:match("([%d,]+%.?%d*)([kKmM]?)")
+  local n = num and tonumber((num:gsub(",", "")))
+  if n then n = n * (MULT[mult] or 1) return neg and -n or n end
+  s = s:lower():gsub("^%s+", "")
+  if s == "" then return nil end
+  return s
+end
+
+-- One period for every tab (Combat, Stats, Sales insights): pick it on any
+-- of them and the others follow. A tab without that period uses the next
+-- longer one it has. supported = { "day", "week", ... }; own = the tab's
+-- old choice, used until a shared one is picked.
+local PERIOD_ORDER = { day = 1, week = 2, month = 3, year = 4, all = 5 }
+function C.Period(supported, own)
+  local want = ns.db.settings.period or own
+  local best, bestRank, top, topRank = nil, 99, nil, 0
+  for _, p in ipairs(supported) do
+    local r = PERIOD_ORDER[p] or 5
+    if p == want then return p end
+    if r >= (PERIOD_ORDER[want] or 5) and r < bestRank then best, bestRank = p, r end
+    if r > topRank then top, topRank = p, r end
+  end
+  return best or top
+end
+function C.SetPeriod(p) ns.db.settings.period = p end
+
+local function sortState(key)
+  local st = ns.db.settings
+  st.listSort = st.listSort or {}
+  return st.listSort, key
+end
+
+-- Rows sorted by column k (desc = biggest first); rows without a value last.
+local function sortRows(rows, k, desc)
+  local out, keyOf = {}, {}
+  for i, r in ipairs(rows) do
+    out[i] = r
+    local v = r.sort and r.sort[k]
+    if v == nil then v = C.SortValue(r.vals and r.vals[k]) end
+    keyOf[r] = { v, i }
+  end
+  table.sort(out, function(a, b)
+    local x, y = keyOf[a], keyOf[b]
+    local va, vb = x[1], y[1]
+    if va == nil or vb == nil then
+      if va == vb then return x[2] < y[2] end
+      return vb == nil
+    end
+    if type(va) ~= type(vb) then return type(va) == "number" end
+    if va == vb then return x[2] < y[2] end
+    if desc then return va > vb end
+    return va < vb
+  end)
+  return out
+end
+
 local function newListRow(card)
   local r = CreateFrame("Button", nil, card)
   r.d = false
@@ -734,6 +810,12 @@ local function newListRow(card)
       if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
       return
     end
+    -- Right-click an item: a menu (link, watch, wish list, sell list,
+    -- ignore), with the row's own actions (d.menu) at the end.
+    if button == "RightButton" and d.link and ns.Menu and not d.noMenu then
+      ns.Menu.ItemMenu(self, d.link, d.menu)
+      return
+    end
     if d.onClick then d.onClick(button) end
   end)
   return r
@@ -749,6 +831,29 @@ function C.List(parent)
   f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -34)
   f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -34)
   f.heads = C.Pool(function() return W.Text(f, 10, C.DIM[1], C.DIM[2], C.DIM[3], "RIGHT") end)
+  -- Click a column header to sort by it (biggest first, then smallest
+  -- first, then back to the list's own order). Remembered per list.
+  f.hbtns = C.Pool(function()
+    local b = CreateFrame("Button", nil, f)
+    b.arrow = f:CreateTexture(nil, "ARTWORK")
+    b.arrow:SetSize(9, 9)
+    b:SetScript("OnClick", function(self)
+      local store, key = sortState(f.sortKey)
+      if not key then return end
+      local cur = store[key]
+      if not cur or cur[1] ~= self.col then store[key] = { self.col, true }
+      elseif cur[2] then store[key] = { self.col, false }
+      else store[key] = nil end
+      if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText("Click to sort by this column")
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+  end)
   f.rows = C.Pool(function() return newListRow(f) end)
   f.empty = C.Para(f, 12, C.DIM)
   f.foot = C.Para(f, 11, C.DIM)
@@ -812,6 +917,44 @@ function C.List(parent)
       if c[1] and c[1] ~= "" then anyHead = true end
     end
     f.heads.HideFrom(#cols + 1)
+    -- Sort (d.sortKey, else the caption's text, names the list).
+    local capText = ""
+    if type(cap) == "table" then
+      for _, part in ipairs(cap) do if type(part) == "string" then capText = capText .. part .. " " end end
+    else
+      capText = tostring(cap or "")
+    end
+    f.sortKey = d.noSort and nil or (d.sortKey or (capText ~= "" and capText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%d", "#")) or nil)
+    local sorted = f.sortKey and ns.db.settings.listSort and ns.db.settings.listSort[f.sortKey]
+    if sorted and (not cols[sorted[1]] or #rows < 2) then sorted = nil end
+    if sorted then rows = sortRows(rows, sorted[1], sorted[2]) end
+    local nb = 0
+    if f.sortKey and anyHead and #rows > 1 then
+      for i, c in ipairs(cols) do
+        if c[1] and c[1] ~= "" then
+          nb = nb + 1
+          local b = f.hbtns(nb)
+          local h = f.heads(i)
+          b.col = i
+          b:ClearAllPoints()
+          b:SetPoint("TOPRIGHT", h, "TOPRIGHT", 2, 3)
+          b:SetSize(c[2] + 4, 16)
+          b.arrow:ClearAllPoints()
+          local on = sorted and sorted[1] == i
+          if on then
+            local tw = tonumber((h:GetStringWidth())) or 20
+            b.arrow:SetPoint("RIGHT", h, "RIGHT", -tw - 3, 0)
+            C.SetIcon(b.arrow, "chev", C.LABEL, sorted[2])
+            b.arrow:Show()
+          else
+            b.arrow:Hide()
+          end
+          b:Show()
+        end
+      end
+    end
+    for i = nb + 1, #f.hbtns.list do f.hbtns.list[i].arrow:Hide() end
+    f.hbtns.HideFrom(nb + 1)
     if anyHead and #rows > 0 then y = y + 16 else for i = 1, #cols do f.heads(i):Hide() end end
     local two = false
     for _, r in ipairs(rows) do if r.sub and r.sub ~= "" then two = true break end end

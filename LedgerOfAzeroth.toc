@@ -6,7 +6,7 @@
 ## Author: Juns
 ## Version: 1.5.0
 ## X-Release-Type: beta
-## X-Build: 5
+## X-Build: 6
 ## X-Curse-Project-ID: 1866042
 ## SavedVariables: LedgerOfAzerothDB, LedgerOfAzerothReports
 ## OptionalDeps: TradeSkillMaster, Auctionator
@@ -59,11 +59,14 @@ Modules\Bis.lua
 Modules\GuideSteps.lua
 Modules\Advisor.lua
 Modules\Recorder.lua
+Modules\Comfort.lua
 UI\Skin.lua
 UI\Theme.lua
 UI\Widgets.lua
+UI\Menu.lua
 UI\Cards.lua
 UI\Toast.lua
+UI\Undo.lua
 UI\HUD.lua
 UI\MainWindow.lua
 UI\StatsView.lua

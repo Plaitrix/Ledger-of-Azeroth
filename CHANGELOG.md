@@ -100,6 +100,20 @@
 **Runs**
 - Runs keep the level they were run at. The Runs tab ranks the dungeons your characters ran near your level by XP per hour, or by gold per hour at the top level.
 
+**Small comforts**
+- **Undo:** deleting a goal, guide, route, wish, gear list, flip, profile or a whole part of your data (Options > Data) shows an Undo button for 10 seconds. `/loa undo` works until the next delete or `/reload`.
+- **Right-click an item** in any list of the ledger window for a menu: link it in chat, watch it on the HUD bar, put it on your wish list, keep it out of the sell list, or ignore it in loot value.
+- **Ignore list:** ignored items are worth nothing in your loot value, sessions and farms (quest junk, your own crafted mats). Options > Prices lists and clears them, or `/loa ignore`.
+- **Sort by a column:** click a column header to sort a list biggest first, then smallest first, then back. Each list remembers it. Each tab also remembers how far down you scrolled.
+- **One period for every tab:** pick Today, Week, Month or Lifetime on Combat, Stats or the Sales insights, and the others follow (a tab without that period uses the next longer one).
+- **Quiet mode:** no alert pop-ups, sounds or speech for 30 minutes to 2 hours, or always inside dungeons and raids (Options > Tracking, `/loa quiet [minutes | off | dungeons]`). Alerts still go to the alert history.
+- **Short numbers** (Options > General): 12.4k gold instead of 12,431g 22s 5c.
+- **Yesterday at login:** one chat line at your first login of the day with what you made yesterday and your best farm (`/loa yesterday`, can be turned off).
+- **Quick menu:** right-click the minimap button to open the ledger, options or search, start a farm session, pause, turn the HUD and map pins on or off, go quiet, or undo.
+- **Item tooltips** also show the last price you sold an item for and how many you have on all your characters.
+- **Windows snap** to the screen edges and to each other when you let go of them close by (Options > General).
+- **Data feed:** with Titan Panel, ElvUI, Bazooka or another LibDataBroker bar, a Ledger entry shows today's gold and gold per hour; left-click opens the ledger, right-click the quick menu.
+
 **What's New**
 - After an update, a small window shows what changed in the new version, once. It waits until you are out of combat, and a new install gets the welcome tour instead.
 - The notes for every version are on a new What's New page in the options (`/loa news`), one card per version, where you can also turn the window off.

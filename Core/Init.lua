@@ -207,6 +207,11 @@ local DEFAULTS = {
     vendorDealMin = 1,          -- gold: smallest profit per item for a vendor deal
     vendorDealChat = true,      -- one chat line per merchant visit with its deals
     sellKeep = {},              -- [itemID] = true: kept out of the sell list
+    ignoreItems = {},           -- [itemID] = true: worth nothing in loot value (right-click an item row)
+    shortNumbers = false,       -- 12.4k gold instead of 12,431g 22s 5c
+    loginSummary = true,        -- one chat line about yesterday when you log in
+    snapWindows = true,         -- windows snap to the screen edges and to each other
+    quietInstances = false,     -- no alert pop-ups, sounds or speech inside dungeons and raids
   },
   chars = {},     -- [Name-Realm] = { days = { ["YYYY-MM-DD"] = { inc = {cat=copper}, exp = {cat=copper} } } }
   farms = {},     -- [zoneName] = { time, coin, value, xp, visits, items = { [itemID] = { link, qty } } }
@@ -416,12 +421,41 @@ function ns.Print(...)
   print("|cff33ccffLedger of Azeroth|r:", ...)
 end
 
+-- Refresh the ledger window and the HUD, if they are there.
+function ns.SafeRefresh()
+  if ns.MainWindow and ns.MainWindow.Refresh then pcall(ns.MainWindow.Refresh) end
+  if ns.HUD and ns.HUD.Update then pcall(ns.HUD.Update) end
+end
+
+-- Items you never want counted in loot value (quest junk, your own mats).
+function ns.IsIgnored(id)
+  local t = ns.db and ns.db.settings.ignoreItems
+  return (id and t and t[id]) and true or false
+end
+function ns.SetIgnored(id, on)
+  if not id then return end
+  local s = ns.db.settings
+  s.ignoreItems = s.ignoreItems or {}
+  s.ignoreItems[id] = on and true or nil
+  ns:Fire("IGNORE")
+end
+
+-- Short numbers (setting): 12.4k, 1.25m. Gold only, from 1 gold.
+local function shortGold(g)
+  if g >= 1000000 then return (string.format("%.2fm", g / 1000000):gsub("%.?0+m$", "m")) end
+  if g >= 10000 then return (string.format("%.1fk", g / 1000):gsub("%.0k$", "k")) end
+  return BreakUpLargeNumbers(g)
+end
+ns.ShortGold = shortGold
+local function shortOn() return ns.db and ns.db.settings and ns.db.settings.shortNumbers end
+
 local GOLD, SILVER = "|cffffd700", "|cffc7c7cf"
 function ns.FormatMoney(copper, short)
   copper = math.floor((copper or 0) + 0.5)
   local sign = ""
   if copper < 0 then sign = "-" copper = -copper end
   local g = math.floor(copper / 10000)
+  if g > 0 and shortOn() then return sign .. GOLD .. shortGold(g) .. "g|r" end
   local s = math.floor((copper % 10000) / 100)
   local c = copper % 100
   if short or g >= 100 then
@@ -450,6 +484,7 @@ function ns.FormatCoins(copper, short)
   local s = math.floor((copper % 10000) / 100)
   local c = copper % 100
   local out = {}
+  if g > 0 and shortOn() then return sign .. shortGold(g) .. COIN.g end
   if g > 0 then
     out[1] = BreakUpLargeNumbers(g) .. COIN.g
     if s > 0 and g < 100 and not short then out[2] = s .. COIN.s end

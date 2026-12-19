@@ -45,7 +45,11 @@ function H.Sold(name)
         else
           e.vendorQty, e.vendorGross = e.vendorQty + qty, e.vendorGross + (s.gross or 0)
         end
-        if (s.t or 0) > e.last then e.last = s.t end
+        if (s.t or 0) >= e.last then
+          e.last = s.t or e.last
+          local net = s.kind == "auction" and ((s.gross or 0) - (s.cut or 0)) or (s.gross or 0)
+          e.lastUnit, e.lastKind = net / math.max(qty, 1), s.kind
+        end
       end
     end
   end
@@ -90,6 +94,22 @@ function H.Lines(id, link)
       out[#out + 1] = { "Average auction sale", ns.FormatMoney(sold.ahNet / sold.ahQty) .. " each, " .. H.Ago(sold.last) }
     elseif sold and sold.vendorQty > 0 then
       out[#out + 1] = { "Sold to vendors", sold.vendorQty .. ", " .. H.Ago(sold.last) }
+    end
+    if sold and sold.lastUnit and (sold.ahQty > 0 or sold.vendorQty > 0) then
+      out[#out + 1] = { "Last sold", ns.FormatMoney(sold.lastUnit) .. " each"
+        .. (sold.lastKind == "auction" and " at auction, " or " to a vendor, ") .. H.Ago(sold.last) }
+    end
+    -- How many you have, on every character you play.
+    if id and ns.Inventory then
+      local who = ns.Inventory.WhoHas(id)
+      local total, names = 0, {}
+      for i, h in ipairs(who) do
+        total = total + h.n
+        if i <= 3 then names[#names + 1] = (ns.CharLabel(h.key):match("^(%S+)") or h.key) .. " " .. h.n end
+      end
+      if total > 0 then
+        out[#out + 1] = { "You have", total .. ((#who > 1 or who[1].key ~= ns.charKey) and ("  (" .. table.concat(names, ", ") .. (#who > 3 and ", ..." or "") .. ")") or "") }
+      end
     end
     local sum = ns.Auctions and ns.Auctions.ForItem(id, name)
     if sum and sum.rate then

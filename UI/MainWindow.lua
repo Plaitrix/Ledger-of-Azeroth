@@ -204,7 +204,11 @@ local function render()
 end
 MW.Refresh = render
 
+-- Each tab remembers how far down you scrolled (until /reload).
+local scrollOf = {}
 local function selectTab(name)
+  if activeTab and list then scrollOf[activeTab] = list:GetVerticalScroll() end
+  local back = activeTab ~= name and scrollOf[name] or nil
   activeTab = name
   ns.db.settings.lastTab = name
   for _, t in ipairs(tabs) do
@@ -230,6 +234,16 @@ local function selectTab(name)
   list:SetPoint("TOPLEFT", LEFT, -MW.listTop)
   list:SetVerticalScroll(0)
   render()
+  if back and back > 0 then
+    -- The scroll range is known a frame later.
+    local function go()
+      if activeTab ~= name then return end
+      local max = list.GetVerticalScrollRange and list:GetVerticalScrollRange() or back
+      pcall(list.SetVerticalScroll, list, math.min(back, max or back))
+    end
+    go()
+    C_Timer.After(0, go)
+  end
 end
 
 -- A toggle chip for the bars above a list.

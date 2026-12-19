@@ -405,10 +405,15 @@ function B.SaveList(name, key, items)
   return l
 end
 
-function B.Delete(id) B.Lists()[id] = nil ns:Fire("BIS") end
+function B.Delete(id)
+  if ns.Undo then ns.Undo.Keep("Deleted a gear list", { B.Lists() }, { "BIS" }) end
+  B.Lists()[id] = nil
+  ns:Fire("BIS")
+end
 
 function B.RemoveItem(id, slot)
   local l = B.Lists()[id]
+  if l and l.mine and ns.Undo then ns.Undo.Keep("Took an item off the list", { l.items }, { "BIS" }) end
   if l and l.mine then l.items[slot] = nil l.v = (l.v or 1) + 1 ns:Fire("BIS") end
 end
 

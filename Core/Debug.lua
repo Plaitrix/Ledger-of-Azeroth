@@ -201,11 +201,38 @@ function Data.Merge(from, into)
   if ns.db.settings.viewChar == from then ns.db.settings.viewChar = nil end
 end
 
+-- What each reset changes, copied first so it can be undone.
+local function everyCharPart()
+  local d = ns.db
+  return { d.chars, d.runs, d.sales, d.pvp, d.sessions, d.farmSessions, d.auctions or {}, d.crafting, d.settings }
+end
+local UNDO_PARTS = {
+  ledger = function() local c = ns.ViewChar() return c and { c.days } end,
+  farms = function() return { ns.db.farms, ns.db.farmSessions } end,
+  flips = function() return { ns.db.flips } end,
+  runs = function() return { ns.db.runs } end,
+  sales = function() return { ns.db.sales } end,
+  pvp = function() return { ns.db.pvp } end,
+  crafting = function() return { ns.db.crafting } end,
+  nodes = function() return { ns.db.nodes } end,
+  skinning = function() return { ns.db.skinning } end,
+  auctions = function() return { ns.db.auctions or {} } end,
+  trends = function() return { ns.db.priceHist, ns.db.priceWatch } end,
+  char = everyCharPart,
+  merge = everyCharPart,
+}
+local UNDO_NAMES = { ledger = "the gold ledger", farms = "farms", flips = "flips", runs = "runs", sales = "sales", pvp = "PvP matches",
+  crafting = "recipes", nodes = "your nodes", skinning = "skinning records", auctions = "your auctions", trends = "price history",
+  char = "a character", merge = "the merge" }
+local REFRESH_AFTER = { "SESSION_RESET", "WEALTH", "FLIPS", "AUCTIONS", "TRENDS", "CRAFTING_UPDATED", "ROUTES", "CHARACTERS" }
+
 function Data.Reset(kind)
   local r = RESETS[kind]
   if not r then return end
   local text = r[1]:format(ns.CharLabel(ns.ViewKey()))
   StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", text, nil, function()
+    local keep = UNDO_PARTS[kind] and UNDO_PARTS[kind]()
+    if keep and ns.Undo then ns.Undo.Keep("Cleared " .. (UNDO_NAMES[kind] or kind), keep, REFRESH_AFTER) end
     r[2]()
     ns.Print("Done.")
     if ns.MainWindow then ns.MainWindow.Refresh() end

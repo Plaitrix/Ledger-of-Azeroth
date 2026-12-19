@@ -214,10 +214,11 @@ function Wv:RenderWish(w, top)
     local val
     if not it.buyable then val = DIM .. "drop only|r" elseif it.price then val = coins(it.price) else val = DIM .. "no price|r" end
     rows[#rows + 1] = { gameIcon = icon(it.id), iconColor = nil, name = it.name, sub = table.concat(sub, C.SEP), vals = { val },
-      link = it.link, tip = hint("Click for details. Right-click to remove."),
-      onClick = function(btn)
-        if btn == "RightButton" then Wi.Remove(it.id, ns.ViewKey()) if ui.pick == it.id then ui.pick = false end
-        else ui.pick = (ui.pick ~= it.id) and it.id or false end
+      link = it.link, tip = hint("Click for details. Right-click for options, such as to remove it."),
+      menu = { { sep = true }, { text = "Remove from my wish list", fn = function()
+        Wi.Remove(it.id, ns.ViewKey()) if ui.pick == it.id then ui.pick = false end MW.Refresh() end } },
+      onClick = function()
+        ui.pick = (ui.pick ~= it.id) and it.id or false
         MW.Refresh()
       end }
   end
@@ -412,10 +413,10 @@ function Wv:RenderSuggest(w, top)
         local k = KIND[kind or "drop"] or KIND.drop
         rows[#rows + 1] = { gameIcon = icon(id), name = ns.Inventory.Name(id), sub = sl[3] .. C.SEP .. k[2] .. (src and (C.SEP .. src) or ""),
           vals = { ns.WishList.Get(id) and "|cffffd100wished|r" or "" }, link = ns.Prices.LinkFor(id),
-          tip = hint(sel.mine and "Click to wish for it. Right-click to take it off this list." or "Click to wish for it."),
-          onClick = function(btn)
-            if btn == "RightButton" and sel.mine then B.RemoveItem(sel.id, sl[1])
-            elseif not ns.WishList.Get(id) then ns.WishList.Add(id, "bis") end
+          tip = hint(sel.mine and "Click to wish for it. Right-click for options, such as to take it off this list." or "Click to wish for it."),
+          menu = sel.mine and { { sep = true }, { text = "Take it off this list", fn = function() B.RemoveItem(sel.id, sl[1]) MW.Refresh() end } } or nil,
+          onClick = function()
+            if not ns.WishList.Get(id) then ns.WishList.Add(id, "bis") end
             MW.Refresh()
           end }
       end

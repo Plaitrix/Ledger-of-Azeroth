@@ -57,6 +57,8 @@ end
 -- and the item can be traded; otherwise the vendor price.
 function P.Value(link, qty)
   qty = qty or 1
+  -- Items on your ignore list are worth nothing in loot value.
+  if ns.IsIgnored(ns.ItemIDFromLink(link)) then return 0, "Ignored", 0, nil end
   local vendor = P.Vendor(link) or 0
   local ah, source
   if not P.IsBoP(link) then ah, source = P.Auction(link) end

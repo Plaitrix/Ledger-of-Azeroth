@@ -63,7 +63,69 @@ function UI.SignedCoins(copper, short)
   return hex .. (copper >= 0 and "+" or "") .. ns.FormatCoins(copper, short) .. "|r"
 end
 
+-- Windows snap to the screen edges and to each other when you let go of
+-- them close by (setting snapWindows).
+local SNAP = 12
+local movables = setmetatable({}, { __mode = "k" })
+UI.movables = movables
+
+local function rectOf(f)
+  local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+  if not (l and r and t and b) then return nil end
+  local s = f:GetEffectiveScale()
+  return { l = l * s, r = r * s, t = t * s, b = b * s }
+end
+
+-- The nearest edge within SNAP: returns the shift (or nil).
+local function nearest(value, targets)
+  local best
+  for _, v in ipairs(targets) do
+    local d = v - value
+    if math.abs(d) <= SNAP and (not best or math.abs(d) < math.abs(best)) then best = d end
+  end
+  return best
+end
+
+function UI.Snap(f)
+  if ns.db and ns.db.settings and ns.db.settings.snapWindows == false then return false end
+  local me, screen = rectOf(f), rectOf(UIParent)
+  if not (me and screen) then return false end
+  local xs, ys = { screen.l, screen.r }, { screen.t, screen.b }
+  local xEdges, yEdges = {}, {}
+  for o in pairs(movables) do
+    if o ~= f and o.IsVisible and o:IsVisible() then
+      local r = rectOf(o)
+      if r and r.b < me.t + SNAP and r.t > me.b - SNAP then
+        -- Side by side: my left to its right, my right to its left; same tops.
+        xEdges[#xEdges + 1] = { r.r, "l" } xEdges[#xEdges + 1] = { r.l, "r" }
+        yEdges[#yEdges + 1] = { r.t, "t" }
+      end
+      if r and r.l < me.r + SNAP and r.r > me.l - SNAP then
+        -- Stacked: my top to its bottom, my bottom to its top; same lefts.
+        yEdges[#yEdges + 1] = { r.b, "t" } yEdges[#yEdges + 1] = { r.t, "b" }
+        xEdges[#xEdges + 1] = { r.l, "l" }
+      end
+    end
+  end
+  local function shiftFor(edges, mine, screenList, a, b)
+    local best
+    local function try(d) if d and (not best or math.abs(d) < math.abs(best)) then best = d end end
+    try(nearest(mine[a], { screenList[1] }))
+    try(nearest(mine[b], { screenList[2] }))
+    for _, e in ipairs(edges) do try(nearest(mine[e[2]], { e[1] })) end
+    return best or 0
+  end
+  local dx = shiftFor(xEdges, me, xs, "l", "r")
+  local dy = shiftFor(yEdges, me, ys, "t", "b")
+  if dx == 0 and dy == 0 then return false end
+  local s = f:GetEffectiveScale()
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (me.l + dx) / s, (me.t + dy) / s)
+  return true
+end
+
 function UI.MakeMovable(f, posKey)
+  movables[f] = true
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
@@ -71,6 +133,7 @@ function UI.MakeMovable(f, posKey)
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
+    pcall(UI.Snap, self)
     local point, _, rel, x, y = self:GetPoint()
     ns.db[posKey] = { point, rel, x, y }
   end)

@@ -38,6 +38,7 @@ function Wi.Add(id, tag, key, note)
 end
 
 function Wi.Remove(id, key)
+  if ns.Undo then ns.Undo.Keep("Took an item off the wish list", { mine(key) }, { "WISHLIST" }) end
   mine(key)[id] = nil
   ns:Fire("WISHLIST")
 end

@@ -11,7 +11,7 @@ local V = {}
 MW.views.Combat = V
 local GAP = 10
 local function S() return ns.db.settings end
-local function period() return S().combatPeriod or "all" end
+local function period() return C.Period({ "day", "week", "month", "all" }, S().combatPeriod or "all") end
 local function place(obj, parent, x, y)
   obj:ClearAllPoints()
   obj:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
@@ -87,7 +87,7 @@ function V:Build(f)
   self.f = f
   self.caption = C.Label(f)
   self.period = C.Switch(f, { { "day", "Today" }, { "week", "Week" }, { "month", "Month" }, { "all", "Lifetime" } }, period,
-    function(v) S().combatPeriod = (v ~= "all") and v or nil MW.Refresh() end)
+    function(v) S().combatPeriod = (v ~= "all") and v or nil C.SetPeriod(v) MW.Refresh() end)
   self.strip = C.Strip(f, 4)
   self.maps = C.Breakdown(f, C.BLUE)
   self.last = C.List(f)

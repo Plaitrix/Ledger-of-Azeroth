@@ -48,6 +48,7 @@ end
 
 function R.Delete(r)
   local list = all()
+  if ns.Undo then ns.Undo.Keep("Deleted a route", { list }, { "ROUTES" }) end
   for i, x in ipairs(list) do if x == r then table.remove(list, i) break end end
   ns:Fire("ROUTES")
 end

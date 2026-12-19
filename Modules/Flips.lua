@@ -78,6 +78,7 @@ end
 
 -- Drop the open buys of an item (you used it, or it was never a flip).
 function F.Forget(name)
+  if ns.Undo then ns.Undo.Keep("Forgot a flip", { store().lots }, { "FLIPS" }) end
   store().lots[name] = nil
   ns:Fire("FLIPS")
 end

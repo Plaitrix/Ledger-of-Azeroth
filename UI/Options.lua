@@ -253,6 +253,13 @@ local function buildPages(parent)
           "The window fades while your character moves, and comes back when you stop or point at it." },
         { "How see-through", W.Slider(p.c, 10, 90, 5, function() return math.floor((S().fadeAlpha or 0.35) * 100 + 0.5) end,
           function(v) S().fadeAlpha = v / 100 end, function(v) return v .. "%" end) })
+  p:Row({ "Short numbers", W.Toggle(p.c, function() return S().shortNumbers == true end,
+          function(v) S().shortNumbers = v ns.SafeRefresh() end),
+          "Gold as 12.4k or 1.2m instead of 12,431g 22s 5c, everywhere in Ledger. Under 10,000 gold it shows whole gold only." },
+        { "Snap windows into place", W.Toggle(p.c, function() return S().snapWindows ~= false end, function(v) S().snapWindows = v end),
+          "Let go of a Ledger window near the screen edge or another Ledger window and it lines up with it." })
+  p:Row({ "Summary of yesterday at login", W.Toggle(p.c, function() return S().loginSummary ~= false end, function(v) S().loginSummary = v end),
+          "One chat line at your first login of the day: what you made yesterday, on this character and all of them, and your best farm. /loa yesterday shows it any time." })
   p:Text("Right-click a tab in the sidebar to pin it to the top. Pinned tabs 1 to 5 can have key bindings (Game Menu > Options > Keybindings > AddOns), and so can Search everything.")
   p:Section("Tabs in the sidebar")
   local names = ns.MainWindow.TabNames()
@@ -307,6 +314,21 @@ local function buildPages(parent)
           "How many you looted and sold, your average auction sale and when you last sold one, and how much of what you posted sold." },
         { "Price trend", W.Toggle(p.c, function() return S().tipTrend ~= false end, function(v) S().tipTrend = v end),
           "Today's price against the last 30 days of daily snapshots (TSM's 60-day price until there are 5 days). 20% or more above is marked as a good time to sell." })
+  p:Text("The history lines also show the last price you sold it for and how many you have on all your characters.")
+  p:Section("Ignored items")
+  p:Row({ "Ignored in loot value", W.Button(p.c, 150, "Show the list", function()
+            local n = 0
+            for id in pairs(S().ignoreItems or {}) do
+              n = n + 1
+              ns.Print("  " .. (select(2, ns.GetItemInfo(id)) or ns.db.itemNamesById[id] or ("item " .. id)))
+            end
+            ns.Print(n == 0 and "No items are ignored. Right-click an item in the ledger window to ignore it." or (n .. " ignored items."))
+          end),
+          "Items worth nothing in your loot value, sessions and farms (quest junk, your own crafted mats). Right-click an item in the ledger window and pick Ignore in loot value." },
+        { "", W.Button(p.c, 150, "Clear the list", function()
+            if ns.Undo then ns.Undo.Keep("Cleared the ignore list", { S().ignoreItems }) end
+            wipe(S().ignoreItems) ns:Fire("IGNORE") ns.SafeRefresh() ns.Print("No items are ignored now.")
+          end) })
   p:Section("Vendor deals")
   p:Row({ "Highlight vendor deals", W.Toggle(p.c, function() return S().vendorDeals ~= false end, function(v) S().vendorDeals = v end),
           "Merchant items that sell for more on the auction house, after the cut and the deposit, get a green glow and a line on their tooltip. Limited-stock recipes are the classic case." },
@@ -385,6 +407,12 @@ local function buildPages(parent)
           "Big drops, gold goals, watched items reaching their target, and farm session targets." },
         { "Chat line for each lap", W.Toggle(p.c, function() return S().lapAlert ~= false end, function(v) S().lapAlert = v end),
           "When you finish a lap of a route during a farm session, the lap time is printed in chat." })
+  p:Row({ "Quiet in dungeons and raids", W.Toggle(p.c, function() return S().quietInstances == true end, function(v) S().quietInstances = v end),
+          "No alert pop-ups, sounds or spoken alerts inside dungeons and raids. They still go to the alert history (the Alerts button)." },
+        { "Quiet for a while", W.Dropdown(p.c, 160, { { 0, "Alerts on" }, { 30, "30 minutes" }, { 60, "1 hour" }, { 120, "2 hours" } },
+            function() return ((S().quietUntil or 0) > ns.Time()) and 30 or 0 end,
+            function(v) ns.Sound.QuietFor(v) ns.Print(ns.Sound.QuietText()) end),
+          "Mutes alert pop-ups, sounds and speech for a while. Also /loa quiet 30, /loa quiet off, or the minimap button's right-click menu." })
   -- Ledger's own sounds, one per kind of alert (the theme can pick them too).
   do
     local SD = ns.Sound
@@ -658,6 +686,10 @@ local function buildPages(parent)
     { "/loa card [today|week|month|session]", "Share card for screenshots" },
     { "/loa theme [name]", "Appearance options, or switch to a theme (e.g. neon)" },
     { "/loa welcome", "Start the guided tour again" },
+    { "/loa undo", "Undo the last delete (also a button for 10 seconds)" },
+    { "/loa quiet [minutes | off | dungeons]", "Mute alert pop-ups, sounds and speech for a while" },
+    { "/loa ignore [item]", "List ignored items, or ignore an item in loot value" },
+    { "/loa yesterday", "What you made yesterday, and your best farm" },
     { "/loa help", "List every command in chat" },
   })
   p:Section("Commands: sessions and farming")

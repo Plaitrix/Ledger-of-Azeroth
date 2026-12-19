@@ -58,6 +58,8 @@ function P.Load(name)
 end
 
 function P.Delete(name)
+  ns.db.profileFor = ns.db.profileFor or {}
+  if ns.Undo then ns.Undo.Keep("Deleted a profile", { store(), ns.db.profileFor }) end
   store()[name] = nil
   for key, n in pairs(ns.db.profileFor or {}) do if n == name then ns.db.profileFor[key] = nil end end
 end
