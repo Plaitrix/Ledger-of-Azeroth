@@ -88,6 +88,7 @@ UI\RoutePanel.lua
 UI\Welcome.lua
 Core\Debug.lua
 Core\SelfTest.lua
+Core\DataDump.lua
 UI\TestLab.lua
 UI\AutoTest.lua
 Modules\Simulator.lua

@@ -96,6 +96,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.Search.Open(arg ~= "" and arg or nil)
   elseif cmd == "selftest" then
     ns.SelfTest.Show()
+  elseif cmd == "datadump" or cmd == "dump" then
+    ns.DataDump.Show(arg)
   elseif cmd == "simulate" or cmd == "sim" then
     ns.Sim.Show(arg ~= "" and arg or nil)
   elseif cmd == "autotest" or cmd == "layoutcheck" then

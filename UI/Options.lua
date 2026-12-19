@@ -537,6 +537,9 @@ local function buildPages(parent)
   p:Row({ "Export as CSV", W.Dropdown(p.c, 230, ns.Export.KINDS, function() return exportKind end, function(v) exportKind = v end),
           "Pick what to export, then press the button. A window opens with the text selected: copy it with Ctrl+C and paste it into a spreadsheet or a .csv file. Money is in gold with decimals." },
         { "", W.Button(p.c, 160, "Open export", function() ns.Export.Show(exportKind) end, true) })
+  p:Row({ "Data dump for the developer", W.Button(p.c, 160, "Open data dump", function() ns.DataDump.Show() end, true),
+          "Everything Ledger has learned (runs, kills, boss loot, item sources, quests, nodes, sales, leveling) as text to send for better guides and bug fixes. Other players' names are left out. Same as /loa datadump; /loa datadump list shows the parts." },
+        { "", W.Button(p.c, 160, "List the parts", function() ns.DataDump.Show("list") end) })
   p:Section("Everything")
   p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
           "Starts Ledger of Azeroth from scratch and reloads the UI." })
@@ -685,6 +688,7 @@ local function buildPages(parent)
     { "/loa debug", "Copyable debug report for bug reports" },
     { "/loa selftest", "Check that the game gives Ledger all it needs" },
     { "/loa lab", "Test lab: fire alerts, popups, the share card and HUD layouts on demand" },
+    { "/loa datadump [part|list]", "Everything Ledger learned (runs, kills, drops, quests, nodes...) as text to send the developer" },
     { "/loa simulate", "Simulator: plays made-up loot, sales, gold, XP and more through Ledger and checks where it lands (your data is put back)" },
     { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
