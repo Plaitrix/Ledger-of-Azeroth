@@ -32,7 +32,6 @@ local APIS = {
   { "C_Timer.NewTicker", "everything that updates" },
   { "GetSavedInstanceInfo", "lockouts on the Characters tab" },
   { "ColorPickerFrame", "theme colors" },
-  { "MouseIsOver", "HUD idle fade" },
   { "IsInInstance", "HUD layouts by situation" },
   { "TSM_API", "TSM prices (optional)" },
   { "Auctionator.API.v1", "Auctionator prices (optional)" },

@@ -212,7 +212,7 @@ local function newSearch(scope, parent, box)
     pcall(frame.UnregisterEvent, frame, "GLOBAL_MOUSE_DOWN")
   end)
   frame:SetScript("OnEvent", function(self, event)
-    if event == "GLOBAL_MOUSE_DOWN" and not (MouseIsOver and (MouseIsOver(self) or MouseIsOver(box))) then
+    if event == "GLOBAL_MOUSE_DOWN" and not (ns.MouseOver(self) or ns.MouseOver(box)) then
       self:Hide()
       if not floating then box:ClearFocus() end
     end
@@ -220,7 +220,7 @@ local function newSearch(scope, parent, box)
   -- Clicking into the game world takes the focus away: close then too, so
   -- your keys move your character again.
   box:SetScript("OnEditFocusLost", function()
-    C_Timer.After(0.1, function() if frame:IsShown() and not (MouseIsOver and MouseIsOver(frame)) then frame:Hide() end end)
+    C_Timer.After(0.1, function() if frame:IsShown() and not ns.MouseOver(frame) then frame:Hide() end end)
   end)
   frame:Hide()
   return se

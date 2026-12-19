@@ -396,7 +396,7 @@ function H.Update()
   -- Fading: in combat, and when the mouse is not over it.
   local alpha = 1
   if H.inCombat and lay.combat == "fade" then alpha = 0.35 end
-  local over = MouseIsOver and hud:IsVisible() and MouseIsOver(hud)
+  local over = ns.MouseOver(hud)
   if not over and (lay.idle or 1) < 1 then alpha = math.min(alpha, lay.idle) end
   hud:SetAlpha(alpha)
 end

@@ -58,3 +58,12 @@ function ns.ParseGUID(guid)
   local unitType, _, _, _, _, npcID = strsplit("-", guid)
   return unitType, tonumber(npcID)
 end
+
+-- Is the mouse over a frame? MouseIsOver is missing in Forever, so fall back
+-- to the frame's own IsMouseOver.
+function ns.MouseOver(f)
+  if not (f and f.IsVisible and f:IsVisible()) then return false end
+  if MouseIsOver then return MouseIsOver(f) and true or false end
+  if f.IsMouseOver then return f:IsMouseOver() and true or false end
+  return false
+end

@@ -915,7 +915,7 @@ ns:Listen("READY", function()
   C_Timer.NewTicker(0.2, function()
     if not (win and win:IsShown()) then return end
     local s = ns.db.settings
-    local moving = s.fadeMoving and GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0 and not (MouseIsOver and MouseIsOver(win))
+    local moving = s.fadeMoving and GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0 and not ns.MouseOver(win)
     if moving then win:SetAlpha(s.fadeAlpha or 0.35) faded = true
     elseif faded then win:SetAlpha(1) faded = false end
   end)
