@@ -111,6 +111,8 @@
 - Text colors are right again after you switch themes (some names stayed in the old theme's color), and theme names in the gallery are readable on dark themes.
 - Recipes saved without a profession get their profession back.
 - Two sales of the same item at the same price, taken from the mail together, count as two sales again (one was taken for a repeat). `/loa doctor fix` adds back sales lost this way.
+- The open tab's name is readable on the ribbon in Ledger Book Night (it was dark ink on a dark ribbon), and the BETA badge on Guides follows the tab's colors.
+- Long paragraphs in the options no longer run into the next one after you pick a theme with larger letters.
 
 ## 1.4.0
 

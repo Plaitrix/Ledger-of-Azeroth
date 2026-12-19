@@ -116,7 +116,7 @@ local function check(win, where, out)
       -- Faint text: its color against the theme's window color.
       if bg and ns.Theme.Contrast and fs.GetTextColor then
         local r, g, b, a = fs:GetTextColor()
-        if r and (a or 1) > 0.5 and ns.Theme.Contrast({ r, g, b }, bg) < 3 then add("hard to read " .. snippet(fs)) end
+        if r and (a or 1) > 0.5 and ns.Theme.Contrast({ r, g, b }, (ns.Theme.BackOf and ns.Theme.BackOf(fs, bg)) or bg) < 3 then add("hard to read " .. snippet(fs)) end
       end
     end
   end

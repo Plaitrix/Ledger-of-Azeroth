@@ -153,7 +153,12 @@ function Page:Text(text)
   local inset = self.card and 14 or 2
   fs:SetWidth((holder:GetWidth() or 600) - 2 * inset)
   fs:SetText(text)
+  -- Measure at a slightly narrower width, so the text still fits when a
+  -- theme with a larger font is picked while the window is open.
+  local width = fs:GetWidth()
+  fs:SetWidth(width * 0.88)
   local h = (tonumber((fs:GetStringHeight())) or 14) + 8
+  fs:SetWidth(width)
   local parent, x, y = self:Spot(h, inset)
   fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(y + 2))
 end

@@ -1237,6 +1237,22 @@ function T.SetRaw(f, fill, border)
   T.Paint(s)
 end
 
+-- The color a font string really sits on: the nearest frame above it that
+-- says what it paints behind its text (backC, set by NavPaint), or that has a
+-- mostly solid skin fill. Used by the layout check instead of the window color.
+function T.BackOf(fs, default)
+  local p = fs.GetParent and fs:GetParent()
+  for _ = 1, 30 do
+    if not p then break end
+    local back = rawget(p, "backC")
+    if back then return back end
+    local s = skins[p]
+    if s and s.fillC and (s.fillC[4] or 1) >= 0.6 then return s.fillC end
+    p = p.GetParent and p:GetParent()
+  end
+  return default
+end
+
 ---------------------------------------------------------------------------
 -- Flat textures and lines
 ---------------------------------------------------------------------------
@@ -1739,7 +1755,17 @@ function T.NavPaint(b, on)
       local R = T.C("ribbon")
       b.rib:SetVertexColor(R[1], R[2], R[3], 1)
       b.rib:Show()
-      textC = T.C("onAccent") iconC = T.C("onAccent")
+      -- Ink on the ribbon: the theme's onAccent, unless a pale ink reads better
+      -- (dark ribbons in night themes).
+      local best = T.C("onAccent")
+      local bestC = T.Contrast(best, R)
+      if bestC < 4.5 then
+        for _, c in ipairs({ T.C("title"), { 0.96, 0.93, 0.86, 1 } }) do
+          local k = T.Contrast(c, R)
+          if k > bestC then best, bestC = c, k end
+        end
+      end
+      textC = best iconC = best
     end
   elseif style == "bar" then
     T.SetRaw(plate, { O[1], O[2], O[3], on and math.min(1, (O[4] or 0.08) * 0.75) or hov and (O[4] or 0.08) * 0.4 or 0 }, { 0, 0, 0, 0 })
@@ -1755,11 +1781,22 @@ function T.NavPaint(b, on)
       on and { A[1], A[2], A[3], 0.75 } or { 0, 0, 0, 0 })
     if on then textC = T.C("title") iconC = A end
   end
+  -- What the name is drawn on, for the layout check.
+  b.backC = nil
+  if on and style == "ribbon" then b.backC = T.C("ribbon")
+  elseif on and style == "slant" then b.backC = A
+  elseif on and style == "plate" then b.backC = T.C("card") end
   b.bar:SetShown(on and (style == "bar" or style == "plate") or false)
   if b.text then
     local set = rawget(b.text, "SetRawTextColor") or b.text.SetTextColor
     local c = textC or (on and T.C("title")) or (hov and T.C("text")) or T.C("label")
     set(b.text, c[1], c[2], c[3], 1)
+    -- A small badge after the name (BETA) follows the name's color, dimmed.
+    local badge = rawget(b, "badge")
+    if badge then
+      local bset = rawget(badge, "SetRawTextColor") or badge.SetTextColor
+      bset(badge, c[1], c[2], c[3], 0.7)
+    end
   end
   if b.icon then
     b.icon:SetDesaturated(not on or iconC ~= nil)

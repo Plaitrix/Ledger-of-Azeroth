@@ -288,7 +288,8 @@ return function(root)
       local width = (l and r) and (r - l) / s or w
       if width and self:CanWordWrap() and rawget(self, "_text") then
         local _, size = fontOf(self)
-        h = wrapLines(self, width) * size * 1.15
+        local n = wrapLines(self, width)
+        h = n * size * 1.15 + (n - 1) * (tonumber(rawget(self, "_spacing")) or 0)
       end
       if not (l and r) and rawget(self, "_w") == nil then w = self:GetUnboundedStringWidth() end
     end
@@ -325,16 +326,22 @@ return function(root)
     if r and self:CanWordWrap() then local bw = (r.r - r.l) / self:GetEffectiveScale() if w > bw then return bw end end
     return w
   end
+  -- The width text wraps at: its anchored width, else the width it was given
+  -- (as in the game, where SetWidth alone is enough to measure wrapped text).
+  local function wrapWidth(self)
+    local r = rect(self)
+    if r then return (r.r - r.l) / self:GetEffectiveScale() end
+    return rawget(self, "_w")
+  end
   function Frame:GetStringHeight()
     local _, size = fontOf(self)
-    local r = rect(self)
-    local lines = 1
-    if r and self:CanWordWrap() then lines = wrapLines(self, (r.r - r.l) / self:GetEffectiveScale()) end
-    return lines * size * 1.15
+    local lines, ww = 1, wrapWidth(self)
+    if ww and self:CanWordWrap() then lines = wrapLines(self, ww) end
+    return lines * size * 1.15 + (lines - 1) * (tonumber(rawget(self, "_spacing")) or 0)
   end
   function Frame:GetNumLines()
-    local r = rect(self)
-    if r and self:CanWordWrap() then return wrapLines(self, (r.r - r.l) / self:GetEffectiveScale()) end
+    local ww = wrapWidth(self)
+    if ww and self:CanWordWrap() then return wrapLines(self, ww) end
     return 1
   end
   function Frame:IsTruncated()

@@ -6,7 +6,7 @@
 ## Author: Juns
 ## Version: 1.5.0
 ## X-Release-Type: beta
-## X-Build: 4
+## X-Build: 5
 ## X-Curse-Project-ID: 1866042
 ## SavedVariables: LedgerOfAzerothDB, LedgerOfAzerothReports
 ## OptionalDeps: TradeSkillMaster, Auctionator

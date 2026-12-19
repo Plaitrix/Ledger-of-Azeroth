@@ -389,6 +389,7 @@ local function build()
       local beta = W.Text(b, 9, 0.6, 0.6, 0.65)
       beta:SetPoint("LEFT", b.text, "RIGHT", 6, 0)
       beta:SetText("BETA")
+      b.badge = beta
     end
     b.icon = ic
     T.NavButton(b)
