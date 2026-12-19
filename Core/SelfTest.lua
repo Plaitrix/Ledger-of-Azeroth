@@ -98,9 +98,11 @@ end
 -- Read-only checks of game functions later features would use. Nothing is
 -- changed in the game: a waypoint is not set, nothing is learned.
 local PREFIX = "LedgerST"
-ST.selfMsg = nil -- nil = not sent, false = sent, true = arrived
-ns:On("CHAT_MSG_ADDON", function(_, prefix, msg)
-  if prefix == PREFIX and msg == "ping" then ST.selfMsg = true end
+ST.selfMsg = nil -- nil = not sent, else { sent = {how = result}, got = {how = true} }
+ns:On("CHAT_MSG_ADDON", function(_, prefix, msg, channel)
+  if prefix == PREFIX and type(ST.selfMsg) == "table" and type(msg) == "string" then
+    ST.selfMsg.got[msg] = channel or true
+  end
 end)
 
 -- Channel chat (trade chat radar later): is the text readable to addons?
@@ -139,21 +141,36 @@ function ST.Probes()
     out[#out + 1] = "quests on map " .. count(C_QuestLog and C_QuestLog.GetQuestsOnMap, map) ..
       ", quest lines " .. count(C_QuestLine and C_QuestLine.GetAvailableQuestLines, map) .. " (run again if 0: the game loads them)"
   end
-  -- 3. Addon message to yourself.
+  -- 3. Addon messages to yourself, several ways. Each message names its way,
+  -- and the result code of each send is kept (0 = success).
   if ST.selfMsg == nil then
     local C = C_ChatInfo
     if C and C.RegisterAddonMessagePrefix and C.SendAddonMessage then
-      pcall(C.RegisterAddonMessagePrefix, PREFIX)
+      local okReg, reg = pcall(C.RegisterAddonMessagePrefix, PREFIX)
+      local st = { sent = {}, got = {}, reg = okReg and tostring(reg) or "error" }
+      ST.selfMsg = st
       local name, realm = UnitFullName and UnitFullName("player")
-      local to = name and (realm and realm ~= "" and (name .. "-" .. realm) or name) or UnitName("player")
-      local ok = pcall(C.SendAddonMessage, PREFIX, "ping", "WHISPER", to)
-      ST.selfMsg = false
-      out[#out + 1] = "addon message to yourself: " .. (ok and "sent, run /loa selftest again to see if it arrived" or "send failed")
+      local short = UnitName("player")
+      local full = name and realm and realm ~= "" and (name .. "-" .. realm) or nil
+      local function try(how, chan, target)
+        local ok, res = pcall(C.SendAddonMessage, PREFIX, how, chan, target)
+        st.sent[how] = ok and tostring(res) or "error"
+      end
+      try("w-short", "WHISPER", short)
+      if full and full ~= short then try("w-full", "WHISPER", full) end
+      if IsInGuild and IsInGuild() then try("guild", "GUILD") end
+      if IsInGroup and IsInGroup() then try("party", "PARTY") end
+      out[#out + 1] = "addon message to yourself: sent (prefix registered " .. st.reg .. "), run /loa selftest again to see what arrived"
     else
       out[#out + 1] = "addon message to yourself: C_ChatInfo.SendAddonMessage missing"
     end
   else
-    out[#out + 1] = "addon message to yourself: " .. (ST.selfMsg and "arrived" or "not arrived yet")
+    local st, parts = ST.selfMsg, {}
+    for how, res in pairs(st.sent) do
+      parts[#parts + 1] = how .. " sent " .. res .. (st.got[how] and " ARRIVED" or " not arrived")
+    end
+    table.sort(parts)
+    out[#out + 1] = "addon messages (" .. (UnitName("player") or "?") .. "): " .. table.concat(parts, ", ")
   end
   -- 4. Talents.
   out[#out + 1] = "talents: GetNumTalentTabs " .. try(GetNumTalentTabs) .. ", LearnTalent " .. (type(LearnTalent) == "function" and "yes" or "no") ..

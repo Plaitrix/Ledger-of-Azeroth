@@ -35,6 +35,9 @@ T.FONTS = {
   { "marcellus", "Marcellus", FONTS .. "Marcellus-Regular.ttf" },
   { "garamond", "EB Garamond", FONTS .. "EBGaramond-Medium.ttf" },
 }
+-- Fonts with fine strokes that fade at small sizes.
+local THIN = { fell = true, marcellus = true, garamond = true, germania = true, gameMorpheus = true, gameSkurri = true }
+T.THIN = THIN
 local FONT_PATH = {}
 for _, f in ipairs(T.FONTS) do FONT_PATH[f[1]] = f[3] end
 
@@ -1276,10 +1279,23 @@ local function applyFont(fs, e)
   local key = th.font[role] or th.font.body
   local scale = (th.font.scale or 1) * (themeSettings().fontScale or 1)
   local flags = e.flags or th.font.outline or ""
+  -- Thin fonts (fine serifs) get a pixel more below 16, so their strokes
+  -- don't fade out at small sizes.
+  local thin = THIN[key]
   local px = math.max(6, math.floor(e.size * scale + 0.5))
+  if thin and px < 16 then px = px + 1 end
   local ok = pcall(fs.SetFont, fs, fontPath(key), px, flags)
   -- A font that does not load leaves the string without one: fall back.
   if not ok or (fs.GetFont and not fs:GetFont()) then fs:SetFont(STANDARD_TEXT_FONT, px, flags) end
+  -- A dark drop shadow lifts text off dark pages. Paper pages get none.
+  if fs.SetShadowOffset and flags == "" then
+    if th.light then
+      fs:SetShadowOffset(0, 0)
+    else
+      fs:SetShadowOffset(1, -1)
+      fs:SetShadowColor(0, 0, 0, thin and 1 or 0.75)
+    end
+  end
 end
 
 function T.Font(fs, size, flags, role)

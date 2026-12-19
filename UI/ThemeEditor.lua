@@ -49,8 +49,10 @@ local function drawTile(tile, th)
   win.head:SetVertexColor(ti[1], ti[2], ti[3], 0.95)
   -- Name in the template's display font.
   local key = th.font.display
-  tile.name:SetFont(T.FontPath(key), 14, "")
-  if not tile.name:GetFont() then tile.name:SetFont(STANDARD_TEXT_FONT, 14, "") end
+  local px = T.THIN[key] and 17 or 15
+  tile.name:SetFont(T.FontPath(key), px, "")
+  if not tile.name:GetFont() then tile.name:SetFont(STANDARD_TEXT_FONT, px, "") end
+  tile.name:SetTextColor(1, 1, 1)
   tile.name:SetText(th.font.upper and th.name:upper() or th.name)
   tile.desc:SetText(th.desc or "")
 end
@@ -108,7 +110,7 @@ local function newTile(parent, tp)
   tile.name:SetJustifyH("LEFT")
   T.TextColors(tile.name)
   tile.name:SetTextColor(1, 1, 1)
-  tile.desc = W.Text(tile, 11, 0.6, 0.6, 0.64)
+  tile.desc = W.Text(tile, 11, 0.7, 0.7, 0.72)
   tile.desc:SetPoint("TOPLEFT", tile.name, "BOTTOMLEFT", 0, -4)
   tile.desc:SetPoint("RIGHT", tile, "RIGHT", -10, 0)
   tile.desc:SetWordWrap(true)
@@ -132,8 +134,13 @@ end
 
 function TE.PaintTiles()
   local id = T.Get().id
+  local light = T.IsLight()
   for _, tile in ipairs(tiles) do
     tile.on = tile.id == id
+    -- Names sit on the current theme's page: a shadow on dark pages keeps
+    -- thin display fonts readable.
+    tile.name:SetShadowOffset(light and 0 or 1, light and 0 or -1)
+    tile.name:SetShadowColor(0, 0, 0, 1)
     if tile.on then
       tile:SetBackdropColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.07)
       tile:SetBackdropBorderColor(W.ACCENT[1], W.ACCENT[2], W.ACCENT[3], 0.8)
