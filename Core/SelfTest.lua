@@ -104,6 +104,14 @@ ns:On("CHAT_MSG_ADDON", function(_, prefix, msg)
   if prefix == PREFIX and msg == "ping" then ST.selfMsg = true end
 end)
 
+-- Channel chat (trade chat radar later): is the text readable to addons?
+ST.channel = nil -- nil = no message seen yet, else "readable" or "secret"
+ns:On("CHAT_MSG_CHANNEL", function(_, text)
+  if ST.channel then return end
+  local secret = type(issecretvalue) == "function" and issecretvalue(text)
+  ST.channel = (secret or type(text) ~= "string") and "secret" or "readable"
+end)
+
 local function try(fn, ...)
   if type(fn) ~= "function" then return "missing" end
   local ok, a, b = pcall(fn, ...)
@@ -160,6 +168,10 @@ function ST.Probes()
   -- 7. Auctionator.
   out[#out + 1] = "Auctionator: MultiSearch " .. (has("Auctionator.API.v1.MultiSearch") and "yes" or "no") ..
     ", CreateShoppingList " .. (has("Auctionator.API.v1.CreateShoppingList") and "yes" or "no")
+  -- 8. Channel chat and vignettes (rares).
+  out[#out + 1] = "channel chat text: " .. (ST.channel or "no channel message seen yet (join a channel, run again)") ..
+    ", issecretvalue " .. (type(issecretvalue) == "function" and "exists" or "missing")
+  out[#out + 1] = "vignettes near you: " .. count(C_VignetteInfo and C_VignetteInfo.GetVignettes)
   out[#out + 1] = "Screenshot " .. (type(Screenshot) == "function" and "yes" or "no") ..
     ", PlaySoundFile " .. (type(PlaySoundFile) == "function" and "yes" or "no") ..
     ", texture rotation " .. ((CreateFrame("Frame"):CreateTexture()).SetRotation and "yes" or "no")

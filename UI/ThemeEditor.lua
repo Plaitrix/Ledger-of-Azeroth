@@ -299,7 +299,7 @@ function TE.Fill(p)
           function(v) setShapes("radius", v) end) })
   p:Row({ "Border thickness", W.Slider(p.c, 0, 3, 1, function() return shapeValue("border") or 1 end,
           function(v) setShapes("border", v) end) },
-        { "Selected tab", W.Dropdown(p.c, 160, { { "bar", "Bar" }, { "fill", "Soft fill" }, { "slant", "Slanted tile" }, { "plate", "Framed plate" }, { "ribbon", "Ribbon bookmark" } },
+        { "Selected tab", W.Dropdown(p.c, 160, { { "bar", "Bar" }, { "fill", "Soft fill" }, { "slant", "Slanted tile" }, { "plate", "Framed plate" }, { "ribbon", "Ribbon bookmark" }, { "tab", "Folder tab" }, { "underline", "Underline" }, { "dot", "Gem marker" }, { "bracket", "Brackets" } },
           function() return T.Get().nav end, function(v) T.SetValue({ "nav" }, v) end),
           "How the selected tab in the sidebar looks." })
 

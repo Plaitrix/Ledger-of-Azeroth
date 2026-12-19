@@ -74,8 +74,10 @@ T.TEXTURES = {
 -- Corner shapes: square plus these (each has a fill and three stroke widths).
 T.CORNERS = {
   { "square", "Square" }, { "round", "Rounded" }, { "cut", "Cut" }, { "scoop", "Scooped" },
-  { "notch", "Notched" }, { "step", "Pixel steps" }, { "ornate", "Ornate" },
+  { "notch", "Notched" }, { "step", "Pixel steps" }, { "ornate", "Ornate" }, { "hex", "Hex" }, { "bevel", "Machined" },
 }
+-- Border styles: a plain line, a double line, or brackets at the corners only.
+T.BORDERS = { { "", "Line" }, { "double", "Double line" }, { "brackets", "Corner brackets" } }
 local CORNER_OK = {}
 for _, c in ipairs(T.CORNERS) do CORNER_OK[c[1]] = true end
 local function texPath(name)
@@ -507,6 +509,194 @@ T.TEMPLATES = {
       hud = { tex = "bg_marble", alpha = 0.1, color = rgba(0.75, 0.8, 0.95), size = 256 },
     },
   } },
+  { id = "booknight", t = {
+    name = "Ledger Book Night", desc = "The ledger by candle light: dark pages, pale ink, gold ribbons and wax seals.",
+    font = { display = "fell", heading = "garamond", body = "garamond", scale = 1.08, upper = false },
+    nav = "ribbon",
+    color = {
+      accent = rgba(0.86, 0.66, 0.32), onAccent = rgba(0.12, 0.07, 0.03),
+      window = rgba(0.13, 0.1, 0.075, 0.99), windowBorder = rgba(0.45, 0.3, 0.15, 1),
+      sidebar = rgba(0.09, 0.07, 0.05, 1), line = rgba(0.95, 0.8, 0.55, 0.14), overlay = rgba(1, 0.88, 0.65, 1),
+      card = rgba(1, 0.85, 0.6, 0.04), cardBorder = rgba(0.75, 0.55, 0.3, 0.35),
+      box = rgba(0.1, 0.075, 0.055, 0.98), boxBorder = rgba(0.75, 0.55, 0.3, 0.6),
+      inset = rgba(0, 0, 0, 0.25), insetBorder = rgba(0.75, 0.55, 0.3, 0.3),
+      hud = rgba(0.13, 0.1, 0.075, 0.96), hudBorder = rgba(0.45, 0.3, 0.15, 1),
+      title = rgba(0.98, 0.92, 0.8), text = rgba(0.92, 0.85, 0.72), sub = rgba(0.72, 0.62, 0.48),
+      label = rgba(0.78, 0.65, 0.46), dim = rgba(0.52, 0.45, 0.35), logo = rgba(0.92, 0.7, 0.34),
+      gold = rgba(0.95, 0.76, 0.3), icon = rgba(0.85, 0.68, 0.42),
+      ribbon = rgba(0.62, 0.14, 0.1), seal = rgba(0.68, 0.12, 0.09), pin = rgba(0.95, 0.85, 0.65), route = rgba(0.86, 0.66, 0.32),
+    },
+    shape = shapes("round", 5, 3, { card = { corner = "scoop", radius = 7, border = 1 }, box = { corner = "round", radius = 3, border = 1 },
+      inset = { corner = "scoop", radius = 5, border = 1 }, button = { corner = "notch", radius = 4, border = 1 },
+      nav = { corner = "square", radius = 0, border = 0 }, hud = { corner = "scoop", radius = 8, border = 2 } }),
+    art = {
+      window = { tex = "bg_parchment", alpha = 0.16, color = rgba(1, 0.85, 0.6), size = 512, burn = 0.7, burnColor = rgba(0, 0, 0) },
+      sidebar = { tex = "bg_leather", alpha = 0.35, color = rgba(0.5, 0.35, 0.22), size = 256 },
+      hud = { tex = "bg_parchment", alpha = 0.14, color = rgba(1, 0.85, 0.6), size = 512, burn = 0.5, burnColor = rgba(0, 0, 0) },
+    },
+    glow = { window = { size = 16, alpha = 0.08, color = rgba(1, 0.65, 0.25) } },
+    sounds = { drop = "coin", goal = "seal", target = "quill", wish = "chime", alert = "page" },
+  } },
+  { id = "runestone", t = {
+    name = "Runestone", desc = "Carved stone slabs with glowing runes: corner brackets instead of borders, bracketed tabs.",
+    font = { display = "fell", heading = "fell", body = "game", scale = 1.04, upper = true },
+    nav = "bracket",
+    color = {
+      accent = rgba(0.45, 0.78, 1), onAccent = rgba(0.03, 0.06, 0.1),
+      window = rgba(0.11, 0.115, 0.125, 0.98), windowBorder = rgba(0.45, 0.78, 1, 0.9),
+      sidebar = rgba(0.075, 0.08, 0.09, 0.96), line = rgba(0.7, 0.8, 0.9, 0.1), overlay = rgba(0.75, 0.9, 1, 1),
+      card = rgba(0.2, 0.21, 0.23, 0.55), cardBorder = rgba(0.45, 0.78, 1, 0.55),
+      box = rgba(0.09, 0.095, 0.105, 0.97), boxBorder = rgba(0.45, 0.78, 1, 0.6),
+      inset = rgba(0.03, 0.035, 0.04, 0.5), insetBorder = rgba(0.45, 0.78, 1, 0.35),
+      hud = rgba(0.11, 0.115, 0.125, 0.95), hudBorder = rgba(0.45, 0.78, 1, 0.9),
+      title = rgba(0.93, 0.95, 0.97), text = rgba(0.86, 0.88, 0.9), sub = rgba(0.6, 0.64, 0.68),
+      label = rgba(0.6, 0.72, 0.82), dim = rgba(0.44, 0.47, 0.5), logo = rgba(0.55, 0.85, 1),
+      icon = rgba(0.6, 0.82, 1), ribbon = rgba(0.45, 0.78, 1), route = rgba(0.45, 0.78, 1), pin = rgba(0.6, 0.85, 1),
+    },
+    shape = {
+      window = { corner = "cut", radius = 12, border = 2, style = "brackets" },
+      card = { corner = "cut", radius = 8, border = 2, style = "brackets" },
+      box = { corner = "cut", radius = 4, border = 1 }, inset = { corner = "cut", radius = 4, border = 1, style = "brackets" },
+      button = { corner = "cut", radius = 5, border = 1, style = "brackets" }, nav = { corner = "square", radius = 0, border = 0 },
+      hud = { corner = "cut", radius = 8, border = 2, style = "brackets" },
+    },
+    art = {
+      window = { tex = "bg_stone", alpha = 0.3, color = rgba(0.55, 0.58, 0.62), size = 256, vignette = 0.6 },
+      sidebar = { tex = "bg_stone", alpha = 0.35, color = rgba(0.45, 0.48, 0.52), size = 256 },
+      card = { tex = "bg_stone", alpha = 0.12, color = rgba(0.7, 0.75, 0.8), size = 256 },
+      hud = { tex = "bg_stone", alpha = 0.28, color = rgba(0.55, 0.58, 0.62), size = 256 },
+    },
+    glow = { card = { size = 6, alpha = 0.12 }, window = { size = 12, alpha = 0.15 } },
+    map = { glow = 0.4 },
+  } },
+  { id = "grove", t = {
+    name = "Grove", desc = "Living wood and moss: leaf-shaped panels rounded on two corners, a gem marks the open tab.",
+    font = { display = "marcellus", heading = "marcellus", body = "game", upper = false },
+    nav = "dot",
+    color = {
+      accent = rgba(0.62, 0.86, 0.38), onAccent = rgba(0.05, 0.1, 0.03),
+      window = rgba(0.075, 0.1, 0.065, 0.98), windowBorder = rgba(0.45, 0.6, 0.3, 0.85),
+      sidebar = rgba(0.05, 0.07, 0.045, 0.95), line = rgba(0.75, 0.95, 0.55, 0.1), overlay = rgba(0.8, 1, 0.65, 1),
+      card = rgba(0.16, 0.22, 0.12, 0.5), cardBorder = rgba(0.45, 0.6, 0.3, 0.5),
+      box = rgba(0.06, 0.085, 0.05, 0.97), boxBorder = rgba(0.45, 0.6, 0.3, 0.65),
+      inset = rgba(0.02, 0.035, 0.015, 0.45), insetBorder = rgba(0.45, 0.6, 0.3, 0.3),
+      hud = rgba(0.075, 0.1, 0.065, 0.95), hudBorder = rgba(0.45, 0.6, 0.3, 0.85),
+      title = rgba(0.95, 0.98, 0.88), text = rgba(0.88, 0.92, 0.82), sub = rgba(0.62, 0.68, 0.55),
+      label = rgba(0.7, 0.8, 0.55), dim = rgba(0.45, 0.5, 0.4), logo = rgba(0.72, 0.92, 0.45),
+      icon = rgba(0.65, 0.85, 0.45), ribbon = rgba(0.62, 0.86, 0.38), route = rgba(0.75, 0.95, 0.45), pin = rgba(0.8, 1, 0.6),
+    },
+    shape = {
+      window = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 22, border = 2 },
+      card = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 14, border = 1 },
+      box = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 8, border = 1 },
+      inset = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 8, border = 1 },
+      button = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 9, border = 1 },
+      nav = { corner = "square", radius = 0, border = 0 },
+      hud = { corner = "round", corners = { "round", "square", "square", "round" }, radius = 14, border = 2 },
+    },
+    art = {
+      window = { tex = "bg_wood", alpha = 0.18, color = rgba(0.45, 0.6, 0.3), size = 256, vignette = 0.55 },
+      sidebar = { tex = "bg_leather", alpha = 0.3, color = rgba(0.35, 0.45, 0.25), size = 256 },
+      card = { tex = "bg_grain", alpha = 0.06, color = rgba(0.8, 1, 0.6), size = 128 },
+      hud = { tex = "bg_wood", alpha = 0.16, color = rgba(0.45, 0.6, 0.3), size = 256 },
+    },
+    glow = { window = { size = 14, alpha = 0.1, color = rgba(0.5, 0.9, 0.3) } },
+    map = { glow = 0.3 },
+  } },
+  { id = "bazaar", t = {
+    name = "Bazaar", desc = "A loud market stall: striped awnings, ticket-notched panels with double borders, folder tabs.",
+    font = { display = "exo", heading = "exo", body = "game", upper = true },
+    nav = "tab",
+    color = {
+      accent = rgba(1, 0.78, 0.2), onAccent = rgba(0.15, 0.05, 0.02),
+      window = rgba(0.2, 0.06, 0.05, 0.98), windowBorder = rgba(1, 0.78, 0.2, 0.9),
+      sidebar = rgba(0.13, 0.035, 0.03, 0.97), line = rgba(1, 0.85, 0.5, 0.14), overlay = rgba(1, 0.9, 0.6, 1),
+      card = rgba(0.32, 0.1, 0.07, 0.6), cardBorder = rgba(1, 0.78, 0.2, 0.55),
+      box = rgba(0.16, 0.05, 0.04, 0.97), boxBorder = rgba(1, 0.78, 0.2, 0.7),
+      inset = rgba(0.08, 0.02, 0.015, 0.5), insetBorder = rgba(1, 0.78, 0.2, 0.35),
+      hud = rgba(0.2, 0.06, 0.05, 0.95), hudBorder = rgba(1, 0.78, 0.2, 0.9),
+      title = rgba(1, 0.96, 0.85), text = rgba(0.97, 0.9, 0.8), sub = rgba(0.82, 0.68, 0.58),
+      label = rgba(1, 0.78, 0.45), dim = rgba(0.6, 0.45, 0.4), logo = rgba(1, 0.8, 0.25),
+      icon = rgba(1, 0.8, 0.4), ribbon = rgba(1, 0.78, 0.2), route = rgba(1, 0.8, 0.25),
+    },
+    shape = {
+      window = { corner = "notch", radius = 12, border = 2, style = "double" },
+      card = { corner = "notch", radius = 8, border = 1, style = "double" },
+      box = { corner = "notch", radius = 5, border = 1 }, inset = { corner = "notch", radius = 5, border = 1 },
+      button = { corner = "notch", radius = 5, border = 1, style = "double" }, nav = { corner = "square", radius = 0, border = 0 },
+      hud = { corner = "notch", radius = 8, border = 2, style = "double" },
+    },
+    art = {
+      sidebar = { tex = "bg_stripes", alpha = 0.06, color = rgba(1, 0.8, 0.4), size = 128 },
+      window = { tex = "bg_linen", alpha = 0.08, color = rgba(1, 0.7, 0.5), size = 128, vignette = 0.5 },
+      card = { tex = "bg_stripes", alpha = 0.025, color = rgba(1, 0.85, 0.5), size = 64 },
+      hud = { tex = "bg_stripes", alpha = 0.05, color = rgba(1, 0.8, 0.4), size = 128 },
+    },
+    sounds = { drop = "coin", target = "coin" },
+  } },
+  { id = "titan", t = {
+    name = "Titan Forge", desc = "Machined steel from a titan vault: hex plates, stepped bevels, underlined tabs and a cold cyan glow.",
+    font = { display = "rajdhani", heading = "rajdhani", body = "inter", scale = 1.04, upper = true },
+    nav = "underline",
+    color = {
+      accent = rgba(0.3, 0.95, 1), onAccent = rgba(0.02, 0.08, 0.1),
+      window = rgba(0.085, 0.095, 0.11, 0.98), windowBorder = rgba(0.55, 0.62, 0.7, 0.9),
+      sidebar = rgba(0.06, 0.065, 0.075, 0.96), line = rgba(0.75, 0.85, 0.95, 0.1), overlay = rgba(0.8, 0.95, 1, 1),
+      card = rgba(0.16, 0.18, 0.21, 0.6), cardBorder = rgba(0.55, 0.62, 0.7, 0.55),
+      box = rgba(0.07, 0.08, 0.095, 0.97), boxBorder = rgba(0.55, 0.62, 0.7, 0.7),
+      inset = rgba(0.02, 0.025, 0.03, 0.5), insetBorder = rgba(0.3, 0.95, 1, 0.3),
+      hud = rgba(0.085, 0.095, 0.11, 0.95), hudBorder = rgba(0.3, 0.95, 1, 0.7),
+      title = rgba(0.95, 0.98, 1), text = rgba(0.86, 0.9, 0.94), sub = rgba(0.58, 0.64, 0.7),
+      label = rgba(0.55, 0.85, 0.92), dim = rgba(0.42, 0.47, 0.52), logo = rgba(0.4, 0.95, 1),
+      icon = rgba(0.5, 0.9, 0.98), ribbon = rgba(0.3, 0.95, 1), route = rgba(0.3, 0.95, 1), pin = rgba(0.5, 0.95, 1),
+    },
+    shape = {
+      window = { corner = "bevel", radius = 16, border = 2 },
+      card = { corner = "hex", radius = 10, border = 1 },
+      box = { corner = "bevel", radius = 8, border = 1 }, inset = { corner = "hex", radius = 6, border = 1 },
+      button = { corner = "hex", radius = 7, border = 1 }, nav = { corner = "square", radius = 0, border = 0 },
+      hud = { corner = "hex", radius = 10, border = 2 },
+    },
+    art = {
+      window = { tex = "bg_hex", alpha = 0.06, color = rgba(0.5, 0.9, 1), size = 128, vignette = 0.5, shine = 0.04 },
+      sidebar = { tex = "bg_iron", alpha = 0.25, color = rgba(0.6, 0.68, 0.78), size = 256 },
+      card = { tex = "bg_iron", alpha = 0.08, color = rgba(0.75, 0.85, 0.95), size = 256 },
+      hud = { tex = "bg_hex", alpha = 0.06, color = rgba(0.5, 0.9, 1), size = 128 },
+    },
+    glow = { window = { size = 10, alpha = 0.16 }, hud = { size = 8, alpha = 0.2 } },
+    map = { glow = 0.5, ring = 1 },
+  } },
+  { id = "lacquer", t = {
+    name = "Lacquer", desc = "Red lacquer and jade: panels rounded only at the top like folded screens, wide tabs on the page.",
+    font = { display = "garamond", heading = "garamond", body = "game", scale = 1.06, upper = true },
+    nav = "fill",
+    color = {
+      accent = rgba(0.35, 0.82, 0.62), onAccent = rgba(0.03, 0.1, 0.07),
+      window = rgba(0.27, 0.05, 0.05, 0.98), windowBorder = rgba(0.82, 0.62, 0.28, 0.9),
+      sidebar = rgba(0.09, 0.03, 0.03, 0.97), line = rgba(1, 0.85, 0.6, 0.13), overlay = rgba(1, 0.9, 0.75, 1),
+      card = rgba(0.12, 0.02, 0.02, 0.45), cardBorder = rgba(0.82, 0.62, 0.28, 0.5),
+      box = rgba(0.18, 0.035, 0.035, 0.97), boxBorder = rgba(0.82, 0.62, 0.28, 0.65),
+      inset = rgba(0.06, 0.01, 0.01, 0.45), insetBorder = rgba(0.82, 0.62, 0.28, 0.3),
+      hud = rgba(0.27, 0.05, 0.05, 0.95), hudBorder = rgba(0.82, 0.62, 0.28, 0.9),
+      title = rgba(1, 0.95, 0.86), text = rgba(0.96, 0.9, 0.82), sub = rgba(0.82, 0.68, 0.6),
+      label = rgba(0.9, 0.74, 0.5), dim = rgba(0.62, 0.45, 0.42), logo = rgba(0.95, 0.75, 0.35),
+      gold = rgba(0.98, 0.8, 0.35), icon = rgba(0.45, 0.85, 0.65), ribbon = rgba(0.35, 0.82, 0.62), route = rgba(0.35, 0.82, 0.62),
+    },
+    shape = {
+      window = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 20, border = 2 },
+      card = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 12, border = 1, style = "double" },
+      box = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 6, border = 1 },
+      inset = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 6, border = 1 },
+      button = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 8, border = 1 },
+      nav = { corner = "round", radius = 10, border = 0 },
+      hud = { corner = "round", corners = { "round", "round", "square", "square" }, radius = 12, border = 2 },
+    },
+    art = {
+      window = { tex = "bg_linen", alpha = 0.07, color = rgba(1, 0.7, 0.6), size = 128, vignette = 0.55, shine = 0.06 },
+      sidebar = { tex = "bg_paper", alpha = 0.12, color = rgba(1, 0.75, 0.6), size = 256 },
+      hud = { tex = "bg_linen", alpha = 0.06, color = rgba(1, 0.7, 0.6), size = 128 },
+    },
+  } },
   { id = "contrast", t = {
     name = "High contrast", desc = "Pure black, white text and bold yellow. Easy to read.",
     font = { display = "interBold", heading = "interBold", body = "interBold", scale = 1.08, upper = false },
@@ -610,6 +800,10 @@ local function newSkin(f)
   -- Border: 4 corner strokes, 4 lines.
   for i = 1, 4 do s.stroke[i] = tex(f, "BORDER", -8) end
   for i = 1, 4 do s.line[i] = tex(f, "BORDER", -8) end
+  -- Second line (double borders) and bracket arms.
+  s.inner, s.arm = {}, {}
+  for i = 1, 4 do s.inner[i] = tex(f, "BORDER", -7) end
+  for i = 1, 8 do s.arm[i] = tex(f, "BORDER", -8) end
   -- Outer glow: 4 corners, 4 edges.
   for i = 1, 8 do s.glow[i] = tex(f, "BACKGROUND", -8) end
   s.fillC, s.borderC = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
@@ -627,10 +821,16 @@ local function layout(s, shape)
   local f = s.f
   local corner = shape.corner or "square"
   if corner ~= "slant" and not CORNER_OK[corner] then corner = "square" end
-  local r = (corner == "square") and 0 or (shape.radius or 0)
+  -- Mixed corners: shape.corners = { top left, top right, bottom left, bottom right }.
+  local mixed = type(shape.corners) == "table" and corner ~= "slant" and shape.corners or nil
+  local r = (corner == "square" and not mixed) and 0 or (shape.radius or 0)
   local b = shape.border or 1
   s.corner, s.r, s.b = corner, r, b
   local F, S, L = s.fill, s.stroke, s.line
+  if s.inner then
+    for _, t in ipairs(s.inner) do t:ClearAllPoints() t:Hide() end
+    for _, t in ipairs(s.arm) do t:ClearAllPoints() t:Hide() end
+  end
   for _, t in ipairs(F) do t:ClearAllPoints() t:Show() end
   for _, t in ipairs(S) do t:ClearAllPoints() t:Hide() end
   for _, t in ipairs(L) do t:ClearAllPoints() t:Show() end
@@ -666,12 +866,16 @@ local function layout(s, shape)
   end
   s.shape = shape
 
-  local fillTex = (corner ~= "square") and (ART .. corner .. "_fill") or FLAT
+  local function cornerOf(i)
+    local c = mixed and mixed[i] or corner
+    return CORNER_OK[c] and c or "square"
+  end
   -- Corners.
   for i = 1, 4 do
     local t = F[i]
     if r > 0 then
-      t:SetTexture(fillTex)
+      local ci = cornerOf(i)
+      t:SetTexture(ci ~= "square" and (ART .. ci .. "_fill") or FLAT)
       local c = CORNER_TC[i]
       t:SetTexCoord(c[1], c[2], c[3], c[4])
       t:SetSize(r, r)
@@ -694,10 +898,9 @@ local function layout(s, shape)
   -- Border.
   if b > 0 then
     if r > 0 then
-      local st = strokeTex(corner, b, r)
       for i = 1, 4 do
         local t = S[i]
-        t:SetTexture(st)
+        t:SetTexture(strokeTex(cornerOf(i), b, r))
         local c = CORNER_TC[i]
         t:SetTexCoord(c[1], c[2], c[3], c[4])
         t:SetSize(r, r)
@@ -709,6 +912,29 @@ local function layout(s, shape)
     L[2]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r, 0) L[2]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, 0) L[2]:SetHeight(b)
     L[3]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -r) L[3]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, r) L[3]:SetWidth(b)
     L[4]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -r) L[4]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, r) L[4]:SetWidth(b)
+    local style = shape.style
+    if style == "double" then
+      -- A thin second line inside the first.
+      local d = b + 2
+      local I = s.inner
+      I[1]:SetPoint("TOPLEFT", f, "TOPLEFT", r + d, -d) I[1]:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r - d, -d) I[1]:SetHeight(1)
+      I[2]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r + d, d) I[2]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r - d, d) I[2]:SetHeight(1)
+      I[3]:SetPoint("TOPLEFT", f, "TOPLEFT", d, -r - d) I[3]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", d, r + d) I[3]:SetWidth(1)
+      I[4]:SetPoint("TOPRIGHT", f, "TOPRIGHT", -d, -r - d) I[4]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -d, r + d) I[4]:SetWidth(1)
+      for _, t in ipairs(I) do t:Show() end
+    elseif style == "brackets" then
+      -- Only the corners and a short arm along each edge.
+      for _, t in ipairs(L) do t:Hide() end
+      local a = math.max(10, math.floor(r * 1.2 + 8))
+      local A = s.arm
+      local pts = { { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }
+      for i, p in ipairs(pts) do
+        local h, v = A[i * 2 - 1], A[i * 2]
+        h:SetPoint(p[1], f, p[1], p[2] * r, 0) h:SetSize(a, b)
+        v:SetPoint(p[1], f, p[1], 0, p[3] * r) v:SetSize(b, a)
+        h:Show() v:Show()
+      end
+    end
   else
     for _, t in ipairs(L) do t:Hide() end
   end
@@ -720,6 +946,10 @@ function T.Paint(s)
   for _, t in ipairs(s.fill) do t:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
   for _, t in ipairs(s.stroke) do t:SetVertexColor(d[1], d[2], d[3], d[4] or 1) end
   for _, t in ipairs(s.line) do t:SetVertexColor(d[1], d[2], d[3], d[4] or 1) end
+  if s.inner then
+    for _, t in ipairs(s.inner) do t:SetVertexColor(d[1], d[2], d[3], (d[4] or 1) * 0.55) end
+    for _, t in ipairs(s.arm) do t:SetVertexColor(d[1], d[2], d[3], d[4] or 1) end
+  end
 end
 
 local function art(s, a)
@@ -875,9 +1105,9 @@ local function applySkin(s)
   local th = cur
   local role = s.role
   local shape = th.shape[ROLE_SHAPE[role] or "box"] or BASE.shape.box
-  if role == "sidebar" then shape = { corner = shape.corner, radius = shape.radius, border = 0 } end
+  if role == "sidebar" then shape = { corner = shape.corner, corners = shape.corners, radius = shape.radius, border = 0 } end
   if s.shapeOver then shape = s.shapeOver end
-  if s.noBorder then shape = { corner = shape.corner, radius = shape.radius, border = 0 } end
+  if s.noBorder then shape = { corner = shape.corner, corners = shape.corners, radius = shape.radius, border = 0 } end
   layout(s, shape)
   local rc = ROLE_COLORS[role] or ROLE_COLORS.box
   local fc = s.reqF and fillFor(s, unpack(s.reqF)) or T.C(rc[1])
@@ -1297,17 +1527,61 @@ function T.NavPaint(b, on)
   local plate = b.plate
   plate:ClearAllPoints()
   local A, O = T.C("accent"), T.C("line")
-  local inset = (style == "bar" or style == "ribbon") and 0 or 8
+  local inset = (style == "bar" or style == "ribbon" or style == "underline" or style == "dot") and 0 or 8
   plate:SetPoint("TOPLEFT", inset, -1)
-  plate:SetPoint("BOTTOMRIGHT", -inset, 1)
+  plate:SetPoint("BOTTOMRIGHT", (style == "tab") and 1 or -inset, 1)
   local shape = (style == "bar" or style == "ribbon") and { corner = "square", radius = 0, border = 0 } or nil
   if style == "fill" then shape = { corner = cur.shape.nav.corner == "square" and "square" or "round", radius = cur.shape.nav.radius or 6, border = 0 } end
   if style == "slant" then shape = { corner = "slant", radius = 0, border = 0 } end
+  if style == "underline" or style == "dot" then shape = { corner = "square", radius = 0, border = 0 } end
+  -- A folder tab: rounded on the left, open to the page on the right.
+  if style == "tab" then shape = { corner = "round", corners = { "round", "square", "round", "square" }, radius = 8, border = 0 } end
+  if style == "bracket" then shape = { corner = "square", radius = 0, border = 1, style = "brackets" } end
   T.Skin(plate, "nav", { shape = shape })
   local textC, iconC = nil, nil
   local hov = b.hover and not on
   if rawget(b, "rib") then b.rib:Hide() end
-  if style == "ribbon" then
+  if rawget(b, "uline") then b.uline:Hide() end
+  if rawget(b, "dot") then b.dot:Hide() end
+  if style == "underline" then
+    -- An accent line under the name of the selected tab.
+    if not rawget(b, "uline") then
+      b.uline = b:CreateTexture(nil, "OVERLAY")
+      b.uline:SetTexture(FLAT)
+      b.uline:SetHeight(2)
+    end
+    T.SetRaw(plate, { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.6 or 0 }, { 0, 0, 0, 0 })
+    if on and b.text then
+      b.uline:ClearAllPoints()
+      b.uline:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -2)
+      b.uline:SetWidth(math.max(12, tonumber((b.text:GetStringWidth())) or 40))
+      b.uline:SetVertexColor(A[1], A[2], A[3], 1)
+      b.uline:Show()
+      textC = T.C("title") iconC = A
+    end
+  elseif style == "dot" then
+    -- A small accent gem at the left of the selected tab.
+    if not rawget(b, "dot") then
+      b.dot = b:CreateTexture(nil, "OVERLAY")
+      b.dot:SetTexture(ART .. "pin_diamond")
+      b.dot:SetSize(8, 8)
+      b.dot:SetPoint("LEFT", b, "LEFT", 6, 0)
+    end
+    T.SetRaw(plate, { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.6 or 0 }, { 0, 0, 0, 0 })
+    if on or hov then
+      b.dot:SetVertexColor(A[1], A[2], A[3], on and 1 or 0.4)
+      b.dot:Show()
+    end
+    if on then textC = A iconC = A end
+  elseif style == "tab" then
+    -- The selected tab takes the page's color, so it reads as part of it.
+    local wc = T.C("window")
+    T.SetRaw(plate, on and { wc[1], wc[2], wc[3], 1 } or { O[1], O[2], O[3], hov and (O[4] or 0.08) * 0.7 or 0 }, { 0, 0, 0, 0 })
+    if on then textC = T.C("title") iconC = A end
+  elseif style == "bracket" then
+    T.SetRaw(plate, { O[1], O[2], O[3], (on and 0.6 or hov and 0.4 or 0) * (O[4] or 0.08) }, on and { A[1], A[2], A[3], 1 } or hov and { A[1], A[2], A[3], 0.4 } or { 0, 0, 0, 0 })
+    if on then textC = T.C("title") iconC = A end
+  elseif style == "ribbon" then
     -- A ribbon bookmark across the selected row, its tail cut like a swallowtail.
     if not rawget(b, "rib") then
       b.rib = plate:CreateTexture(nil, "ARTWORK")
