@@ -196,6 +196,7 @@ local function render()
   end
   if win.charPick and win.charPick.Refresh then win.charPick.Refresh() end
   renderCards()
+  if MW.PaintBell then MW.PaintBell() end
   local view = MW.views[activeTab]
   if view then renderView(view) end
 end
@@ -339,6 +340,17 @@ local function build()
   end)
   win.charPick:SetHeight(30)
   win.charPick:SetPoint("RIGHT", gear, "LEFT", -6, 0)
+
+  -- Notices: the best moves now and the alerts you missed.
+  win.bell = W.Button(win, 84, "Alerts", function() MW.ToggleNotices() end)
+  win.bell:SetPoint("RIGHT", win.charPick, "LEFT", -6, 0)
+  win.bell:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Alerts and best moves", 1, 0.82, 0)
+    GameTooltip:AddLine("What to do next, and the last " .. ns.Advisor.MAX_ALERTS .. " popups Ledger showed.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  win.bell:SetScript("OnLeave", GameTooltip_Hide)
   win.charPick:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Character", 1, 0.82, 0)
@@ -360,6 +372,25 @@ local function build()
     c.value = W.Text(c, 15, 1, 1, 1)
     c.value:SetPoint("BOTTOMLEFT", 10, 8)
     c.value:SetPoint("RIGHT", -6, 0)
+    -- How the number is counted, and pinning it to the HUD.
+    local src = ({ "gph", "today", "week", "month", "lifetime" })[i]
+    c:EnableMouse(true)
+    c:SetScript("OnEnter", function(self)
+      local def = ns.HUD and ns.HUD.BY_ID[src]
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:AddLine(label, 1, 0.82, 0)
+      if def then GameTooltip:AddLine(def.tip, 1, 1, 1, true) end
+      GameTooltip:AddLine(ns.HUD and ns.HUD.Has(src) and "Right-click: take it off the HUD" or "Right-click: pin it to the HUD", 0.6, 0.8, 1)
+      GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", GameTooltip_Hide)
+    c:SetScript("OnMouseUp", function(self, button)
+      if button == "RightButton" and ns.HUD then
+        local on = ns.HUD.TogglePin(src)
+        ns.Print(label .. (on and " is on the HUD now." or " is off the HUD."))
+        GameTooltip:Hide()
+      end
+    end)
     cards[i] = c
   end
 
@@ -751,6 +782,103 @@ local function build()
   win:Hide()
   selectTab(activeTab)
 end
+
+---------------------------------------------------------------------------
+-- Notices panel (under the Alerts button)
+---------------------------------------------------------------------------
+local notices
+local NROWS = 16
+local function ago(t)
+  local d = time() - t
+  if d < 60 then return "now" end
+  if d < 3600 then return math.floor(d / 60) .. "m" end
+  if d < 86400 then return math.floor(d / 3600) .. "h" end
+  return math.floor(d / 86400) .. "d"
+end
+local function fillNotices()
+  local W, Adv = UI.W, ns.Advisor
+  local y = -12
+  local rows = notices.rows
+  local n = 0
+  local function row(icon, a, b, onClick)
+    n = n + 1
+    local r = rows[n]
+    if not r then
+      r = CreateFrame("Button", nil, notices)
+      r:SetSize(360, 34)
+      r.icon = r:CreateTexture(nil, "ARTWORK") r.icon:SetSize(22, 22) r.icon:SetPoint("LEFT", 8, 0)
+      r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.a = W.Text(r, 12, 0.92, 0.92, 0.93) r.a:SetPoint("TOPLEFT", 38, -3) r.a:SetPoint("RIGHT", -40, 0)
+      r.b = W.Text(r, 11, 0.6, 0.6, 0.64) r.b:SetPoint("TOPLEFT", 38, -18) r.b:SetPoint("RIGHT", -8, 0)
+      r.t = W.Text(r, 10, 0.46, 0.46, 0.5, "RIGHT") r.t:SetPoint("TOPRIGHT", -8, -4)
+      local hl = W.Flat(r, "BACKGROUND", 1, 1, 1, 0.04) hl:SetAllPoints() hl:Hide()
+      r:SetScript("OnEnter", function() hl:Show() end)
+      r:SetScript("OnLeave", function() hl:Hide() end)
+      rows[n] = r
+    end
+    r.icon:SetTexture(icon or "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon")
+    r.a:SetText(a or "")
+    r.b:SetText(b or "")
+    r.t:SetText("")
+    r:SetScript("OnClick", onClick)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", 8, y)
+    r:Show()
+    y = y - 36
+    return r
+  end
+  local function head(text)
+    local h = notices.heads[text]
+    if not h then h = W.Text(notices, 10, 0.62, 0.62, 0.66) notices.heads[text] = h h:SetText(text:upper()) end
+    h:ClearAllPoints() h:SetPoint("TOPLEFT", 16, y) h:Show()
+    y = y - 18
+  end
+  head("Best moves now")
+  local moves = Adv.Moves(true)
+  if #moves == 0 then row(nil, "Nothing needs you right now", "Bags, cooldowns, mail, sales and goals all look fine.")
+  else for i = 1, math.min(3, #moves) do
+    local m = moves[i]
+    row(m.icon, m.text, "Click to go there", function() Adv.Go(m) notices:Hide() end)
+  end end
+  y = y - 6
+  head("Alerts")
+  local list = Adv.Alerts()
+  if #list == 0 then row(nil, "No alerts yet", "Popups such as big drops, goals and new standings show up here.") end
+  for i = 1, math.min(#list, NROWS - n) do
+    local a = list[i]
+    local r = row(a.icon, a.title, a.text)
+    r.t:SetText(ago(a.t))
+  end
+  for i = n + 1, #rows do rows[i]:Hide() end
+  notices:SetHeight(-y + 10)
+  Adv.MarkRead()
+end
+function MW.ToggleNotices()
+  if not win then return end
+  if not notices then
+    notices = CreateFrame("Frame", nil, win, "BackdropTemplate")
+    notices:SetWidth(376)
+    notices:SetFrameStrata("DIALOG")
+    UI.Panel(notices)
+    notices:SetPoint("TOPRIGHT", win.bell, "BOTTOMRIGHT", 0, -4)
+    notices.rows, notices.heads = {}, {}
+    notices:Hide()
+    notices:SetScript("OnShow", fillNotices)
+    local clear = UI.W.Button(notices, 60, "Clear", function() ns.Advisor.Clear() fillNotices() end)
+    clear:SetHeight(20)
+    clear:SetPoint("TOPRIGHT", -8, -8)
+  end
+  notices:SetShown(not notices:IsShown())
+end
+local function paintBell()
+  if not (win and win.bell) then return end
+  local n = ns.Advisor.Unread()
+  win.bell.text:SetText(n > 0 and ("Alerts  " .. n) or "Alerts")
+  local A = UI.W.ACCENT
+  if n > 0 then win.bell:SetBackdropBorderColor(A[1], A[2], A[3], 0.8) else win.bell:SetBackdropBorderColor(1, 1, 1, 0.14) end
+end
+MW.PaintBell = paintBell
+ns:Listen("ALERTS", paintBell)
 
 function MW.Toggle()
   if not win then build() end

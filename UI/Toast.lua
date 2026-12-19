@@ -55,6 +55,7 @@ local function get()
 end
 
 function ns.Toast(icon, title, text)
+  if ns.Advisor then ns.Advisor.Record(icon, title, text) end
   if not anchor then
     anchor = CreateFrame("Frame", nil, UIParent)
     anchor:SetSize(1, 1)

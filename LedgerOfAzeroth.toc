@@ -52,6 +52,7 @@ Modules\Leveling.lua
 Modules\WishList.lua
 Modules\Bis.lua
 Modules\GuideSteps.lua
+Modules\Advisor.lua
 UI\Skin.lua
 UI\Theme.lua
 UI\Widgets.lua

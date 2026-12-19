@@ -215,8 +215,12 @@ local function buildPages(parent)
           "Gold per hour, session time and today's profit, always on screen." },
         { "Minimap button", W.Toggle(p.c, function() return S().minimapButton end,
           function(v) S().minimapButton = v ns.MinimapButton.Update() end) })
-  p:Row({ "XP on the HUD bar", W.Toggle(p.c, function() return S().hudXP ~= false end, function(v) S().hudXP = v end),
-          "XP per hour and time to the next level. Hidden at max level." })
+  p:Row({ "What the HUD shows", W.Button(p.c, 150, "Choose widgets", function() ns.HUD.OpenEditor() end),
+          "Pick the widgets (gold per hour, today, farm, XP, rep, goal, bags, best move now and more), their order, the look, size, lock, click-through and what happens in combat. Also: Ctrl-click the HUD, or right-click a number at the top of the ledger window to pin it." },
+        { "Change the HUD by what you do", W.Toggle(p.c, function() return S().hudAuto ~= false end, function(v) S().hudAuto = v ns.HUD.Update() end),
+          "Use a different layout while farming, in dungeons, while questing or in PvP, when you have made one for it." })
+  p:Row({ "Progress bars on the HUD", W.Toggle(p.c, function() return S().hudBars ~= false end, function(v) S().hudBars = v ns.HUD.Update() end),
+          "A thin bar under XP, reputation, goals, guide steps and farm targets." })
   p:Section("Session")
   p:Row({ "Start a new session", W.Button(p.c, 150, "New session", function() ns.Session.Reset() ns.Print("New session started.") end),
           "Clears loot, gold per hour and XP for the session. Your daily, weekly and monthly totals are kept." },
@@ -540,6 +544,7 @@ local function buildPages(parent)
     { "/loa routes", "Open the map with the Nodes & routes panel" },
     { "/loa pins ...", "Map pin settings (see /loa help)" },
     { "/loa hud", "Show or hide the HUD bar" },
+    { "/loa hud edit", "Choose what the HUD shows (or Ctrl-click it)" },
     { "/loa track <item> [how many]", "Watch an item on the HUD bar" },
     { "/loa untrack <item> | all", "Stop watching an item, or all of them" },
   })

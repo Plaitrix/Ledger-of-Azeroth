@@ -13,6 +13,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
   elseif cmd == "minimap" then
     s.minimapButton = not s.minimapButton
     ns.MinimapButton.Update()
+  elseif cmd == "hud" and (arg == "edit" or arg == "widgets") then
+    ns.HUD.OpenEditor()
   elseif cmd == "hud" then
     ns.SetHUDShown(not s.hud)
   elseif cmd == "pins" then
@@ -201,6 +203,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa debug  - copyable debug report for bug reports")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
+    print("  /loa hud edit  - choose what the HUD shows (or Ctrl-click the HUD)")
     print("  /loa theme [name]  - appearance options, or switch theme (ledger, oldschool, slate, frost, neon, horde, alliance, void, contrast)")
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
