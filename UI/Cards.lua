@@ -328,6 +328,20 @@ function C.Tag(parent)
   function f.Set(_, text, color)
     local c = color or C.GREY
     f.text:SetText(text)
+    -- A tag color can sit too close to a theme's card (red on blue): blend it
+    -- toward the theme's text color until it reads.
+    local T = ns.Theme
+    if T and T.Contrast and T.BackOf and T.C then
+      local back = T.BackOf(f.text)
+      local ink = T.C("text")
+      local mix = c
+      for i = 1, 6 do
+        if not back or T.Contrast(mix, back) >= 4.5 then break end
+        local k = i / 6
+        mix = { c[1] + (ink[1] - c[1]) * k, c[2] + (ink[2] - c[2]) * k, c[3] + (ink[3] - c[3]) * k }
+      end
+      c = mix
+    end
     f.text:SetTextColor(c[1], c[2], c[3])
     f:SetBackdropColor(c[1], c[2], c[3], 0.07)
     f:SetBackdropBorderColor(c[1], c[2], c[3], 0.28)

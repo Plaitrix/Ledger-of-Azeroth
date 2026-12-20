@@ -35,6 +35,22 @@ T.FONTS = {
   { "marcellus", "Marcellus", FONTS .. "Marcellus-Regular.ttf" },
   { "garamond", "EB Garamond", FONTS .. "EBGaramond-Medium.ttf" },
 }
+-- The game loads a font file the first time something asks for it, and that
+-- first SetFont can come back empty. Ask for every shipped font once at load,
+-- on hidden strings that stay alive, so a theme switch finds them ready.
+do
+  local holder = CreateFrame("Frame")
+  holder:Hide()
+  T.preload = {}
+  for _, f in ipairs(T.FONTS) do
+    if f[3] then
+      local fs = holder:CreateFontString(nil, "OVERLAY")
+      pcall(fs.SetFont, fs, f[3], 12, "")
+      fs:SetText("0aA")
+      T.preload[f[1]] = fs
+    end
+  end
+end
 -- Fonts with fine strokes that fade at small sizes.
 local THIN = { fell = true, marcellus = true, garamond = true, germania = true, gameMorpheus = true, gameSkurri = true }
 T.THIN = THIN
@@ -1786,7 +1802,9 @@ function T.NavPaint(b, on)
   if on and style == "ribbon" then b.backC = T.C("ribbon")
   elseif on and style == "slant" then b.backC = A
   elseif on and style == "plate" then b.backC = T.C("card") end
-  b.bar:SetShown(on and (style == "bar" or style == "plate") or false)
+  -- The folder tab also gets the bar: where the sidebar and the page are close
+  -- in color, the tab alone hardly shows which one is open.
+  b.bar:SetShown(on and (style == "bar" or style == "plate" or style == "tab") or false)
   if b.text then
     local set = rawget(b.text, "SetRawTextColor") or b.text.SetTextColor
     local c = textC or (on and T.C("title")) or (hov and T.C("text")) or T.C("label")
