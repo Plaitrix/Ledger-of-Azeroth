@@ -83,6 +83,7 @@ UI\CombatView.lua
 UI\SellingViews.lua
 UI\AdventureViews.lua
 UI\WishView.lua
+UI\FieldNotesView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\Arrow.lua

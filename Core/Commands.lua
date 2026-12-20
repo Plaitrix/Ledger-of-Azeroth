@@ -274,8 +274,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.MainWindow.Show(cmd:sub(1, 1):upper() .. cmd:sub(2))
   elseif (cmd == "wish" or cmd == "wishlist") and arg ~= "" and ns.WishList then
     ns.WishList.AddText(arg)
-  elseif ns.MainWindow and (cmd == "rep" or cmd == "alts" or cmd == "chars" or cmd == "wish" or cmd == "wishlist" or cmd == "xp") then
-    local map = { rep = "Reputation", alts = "Characters", chars = "Characters", wish = "Wish list", wishlist = "Wish list", xp = "Leveling" }
+  elseif ns.MainWindow and (cmd == "rep" or cmd == "alts" or cmd == "chars" or cmd == "wish" or cmd == "wishlist" or cmd == "xp" or cmd == "field" or cmd == "world") then
+    local map = { field = "Field notes", world = "Field notes", rep = "Reputation", alts = "Characters", chars = "Characters", wish = "Wish list", wishlist = "Wish list", xp = "Leveling" }
     ns.MainWindow.Show(map[cmd])
   else
     ns.Print("Commands:")

@@ -20,7 +20,7 @@ local TAB_GROUPS = {
   { "Money", { "Characters", "Goals", "Profit", "Stats", "Wealth" } },
   { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Session" } },
   { "Selling", { "Crafting", "Flips", "Items", "Sales" } },
-  { "Adventure", { "Activity", "Combat", "Leveling", "Reputation", "Runs", "Wish list" } },
+  { "Adventure", { "Activity", "Combat", "Field notes", "Leveling", "Reputation", "Runs", "Wish list" } },
 }
 local TAB_ORDER = {}
 for _, g in ipairs(TAB_GROUPS) do for _, t in ipairs(g[2]) do TAB_ORDER[#TAB_ORDER + 1] = t end end
@@ -44,6 +44,7 @@ local NAV = {
   Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
   Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
   Activity = { "Interface\\Icons\\INV_Misc_Book_09", "What you did today, this week and this month: auctions, skills, quests, travel and more." },
+  ["Field notes"] = { "Interface\\Icons\\INV_Misc_Note_01", "Rares, mob drops, flights, fishing, training costs, deaths and your map notes." },
   Combat = { "Interface\\Icons\\INV_Sword_27", "PvP matches, and PvP and PvE numbers from WoW's statistics." },
   Reputation = { "Interface\\Icons\\INV_Misc_Note_02", "Every faction, what you gained, rep per hour and time to the next standing." },
   Characters = { "Interface\\Icons\\INV_Misc_GroupNeedMore", "All your characters: level, gold, time played, professions and lockouts." },
@@ -310,15 +311,26 @@ function MW.LayoutSidebar()
   local ty = 112
   local placed = {}
   local hide = hidden()
+  -- Rows shrink a little when there are more tabs than the window is tall.
+  local nTabs, nLabels = 0, 0
+  for _, grp in ipairs(TAB_GROUPS) do
+    local any
+    for _, n in ipairs(grp[2]) do if not hide[n] then nTabs, any = nTabs + 1, true end end
+    if any then nLabels = nLabels + 1 end
+  end
+  local pinned = #pins() > 0
+  local room = (win:GetHeight() or HEIGHT) - ty - 10 - (nLabels + (pinned and 1 or 0)) * 18 - (pinned and 4 or 0)
+  local rowH = math.max(19, math.min(24, math.floor(room / math.max(nTabs, 1))))
   local function place(name)
     local b = MW.tabByName[name]
     if not b or placed[name] then return end
     placed[name] = true
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -ty)
+    b:SetHeight(rowH)
     b:Show()
     if ns.Theme.PinMark then ns.Theme.PinMark(b, MW.IsPinnedTab(name)) end
-    ty = ty + 24
+    ty = ty + rowH
   end
   local p = {}
   for _, n in ipairs(pins()) do if MW.tabByName[n] and not hide[n] then p[#p + 1] = n end end
@@ -897,6 +909,7 @@ local function build()
   end)
   win:SetScript("OnSizeChanged", function()
     layoutCards()
+    MW.LayoutSidebar()
     if MW.views[activeTab] and win:IsShown() then render() else fitList(list.child:GetHeight() or 0) end
     MW.LayoutGoalBar()
     layoutToolbar()

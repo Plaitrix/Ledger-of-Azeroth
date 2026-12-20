@@ -389,6 +389,13 @@ assert(note and not note[3]:find("|"), "no codes in notes")
 local nn, d = MN.Nearest(1429, 0.31, 0.3)
 assert(nn == note and d < 0.02)
 assert(MN.Remove(1429, note) and #ns.db.mapNotes[1429] == 0)
+-- The Field notes tab draws with data in every list.
+MN.Add(1429, 0.2, 0.2, "A note")
+ns.db.flightBook.A.B.s, ns.db.flightBook.A.B.n = 95, 2
+ns.db.fishBook = { ["Elwynn Forest"] = { n = 12, pool = 3, open = 9, secs = 600, items = { [6291] = 9 } } }
+Up.SetAlert(2589, 5000, nil)
+ns.MainWindow.Show("Field notes")
+assert(ns.MainWindow.views["Field notes"].lists[1]:IsShown(), "field notes drawn")
 print("map notes ok")
 
 print("QOL OK")

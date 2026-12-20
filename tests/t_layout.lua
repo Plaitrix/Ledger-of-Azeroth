@@ -23,7 +23,16 @@ C_Container = { UseContainerItem = function() end, GetContainerItemInfo = functi
 local t0 = 1000
 function GetTime() return t0 end
 date = os.date time = os.time
-C_Timer = { After = function(_, f) f() end, NewTicker = function(_, f) TICK = TICK or {} table.insert(TICK, f) end }
+-- Timers run at once, but deep chains are queued (see t_tools.lua).
+local tDepth, tQueue = 0, {}
+local function runAfter(_, f)
+  if tDepth > 20 then tQueue[#tQueue + 1] = f return end
+  tDepth = tDepth + 1 f() tDepth = tDepth - 1
+  if tDepth == 0 then
+    while #tQueue > 0 do local g = table.remove(tQueue, 1) tDepth = 1 g() tDepth = 0 end
+  end
+end
+C_Timer = { After = runAfter, NewTicker = function(_, f) TICK = TICK or {} table.insert(TICK, f) end }
 local money = 10000
 function GetMoney() return money end
 function UnitXP() return 100 end function UnitXPMax() return 1000 end function UnitLevel() return 10 end
