@@ -496,6 +496,8 @@ local function buildPages(parent)
           "Items: what a vendor sells it for. Mobs: what they dropped for you, per looted kill. Map nodes: when they are probably back (a rough guess: layers make it unreliable)." },
         { "World book notes in chat", W.Toggle(p.c, function() return S().worldChat ~= false end, function(v) S().worldChat = v end),
           "Training costs at trainers and level ups, flight times when you take off, repair and junk totals." })
+  p:Row({ "Record where I walk", W.Toggle(p.c, function() return S().trailRecord ~= false end, function(v) S().trailRecord = v end),
+          "Keeps a light trail of where you walked (per zone and day, 21 days) and a timeline of rares, bosses, levels, deaths, groups and trades, for the archive map that is coming. Names of other players stay in your own saved file." })
   p:Section("Ledger")
   p:Text("Every gold change is sorted by source (loot, vendor, auction sales, AH deposits and purchases, mail, repairs, flights, quests, trades) and saved per character per day. Weeks start on Monday.")
   p:Finish()

@@ -4,7 +4,9 @@
 ## Category: Auction House & Vendors
 ## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 1.5.1
+## Version: 1.5.5
+## X-Release-Type: beta
+## X-Build: 1
 ## X-Curse-Project-ID: 1866042
 ## SavedVariables: LedgerOfAzerothDB, LedgerOfAzerothReports
 ## OptionalDeps: TradeSkillMaster, Auctionator
@@ -60,6 +62,7 @@ Modules\Advisor.lua
 Modules\Recorder.lua
 Modules\WorldBook.lua
 Modules\Upkeep.lua
+Modules\Archive.lua
 Modules\FarmLots.lua
 Modules\Backup.lua
 Modules\Comfort.lua

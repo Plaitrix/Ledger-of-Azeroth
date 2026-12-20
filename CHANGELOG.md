@@ -2,6 +2,38 @@
 
 ## 1.5.5 (in progress)
 
+**Ledger's own arrow** (`/loa arrow`)
+- A themed arrow on screen with yards and time to arrive. It points to a guide's next "go to" step and moves on by itself, follows a route stop by stop (map panel: click a route, Follow with the arrow), or points where you say: `/loa arrow 45 60 [name]`, `/loa arrow route <name>`, `/loa arrow clear`.
+- It is Ledger's own frame: drag it anywhere, right-click clears it. The game's map marker is only an option (`/loa arrow game`, Options > Map Pins > Arrow).
+
+**Field notes** (new tab in Adventure, `/loa field`)
+- **Vendor prices:** every vendor you open is remembered; item tooltips say what a vendor sells the item for and where.
+- **Trainer costs:** visit your trainer once and Ledger tells you what the next levels cost, at the trainer and on each level up.
+- **Mob drops:** what each mob dropped for you, per looted kill, on the mob's tooltip and in the tab.
+- **Rares:** a popup when a rare shows on your minimap, target or nameplates; where and when you saw it and how often you killed it. Click one in the tab for the arrow. Options: alert on or off, point the arrow at it.
+- **Flights:** cost and measured time of each flight; you are told the time when you take off.
+- **Fishing:** catches, pool catches and catches per hour by zone.
+- **Deaths:** where, when and at what level.
+- **Node respawns:** a node's map tooltip says when it is probably back. A rough guess: layers make it unreliable, so it only shows after enough sightings on the same layer.
+
+**Upkeep** (Options > Tracking > Upkeep)
+- **Repair at vendors** and **sell grey items**: both off by default, because many addons do this. When on, Ledger still leaves it to an addon made for it. Grey items sell 12 at most each visit, so all can be bought back; items on your keep list stay.
+- **Worn gear warning** at a percent you choose (20% by default, 0 turns it off).
+- **Collect all** button in the mailbox (`/loa collect`): money and items from every letter, cash on delivery skipped.
+- **Price alerts:** `/loa pricealert [item] <5g` or `>20g`; a popup when the auction price crosses it. Also in an item's right-click menu.
+- **Rested XP of alts** keeps growing while they are logged out.
+
+**Map and HUD**
+- **Map notes:** `/loa note <text>` puts a note where you stand, on the world map and minimap. Click it for the arrow.
+- **HUD widgets:** Reset timers (daily and weekly) and Durability.
+
+**Recording for later**
+- Where you walked (a light trail per zone and day, 21 days kept) and a timeline of rares, bosses, levels, deaths, flights, groups and trades. Nothing shows yet: this is for the archive map. Names of other players stay in your own saved file.
+
+**Fixes**
+- Errors inside Ledger's timers now show in `/loa debug` and the error popup, also with an error addon such as BugSack installed.
+- The sidebar fits more tabs: rows get a little lower when the window is short.
+
 **Under the hood**
 - **Farm lots:** every stack you loot is remembered with the farm session it came from. When an item sells, the oldest stacks go first, and the money is credited to their farm. 1.6.0 uses this for real gold per hour; loot from before 1.5.5 counts as unknown origin.
 - **Backup:** `/loa backup` gives all your Ledger data as one line of text; `/loa restore` reads it back, asks first, and `/loa undo` puts your old data back. Also in Options > Data.

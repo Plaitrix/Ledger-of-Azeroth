@@ -11,6 +11,20 @@ ns.News = News
 -- text } (icon from the card kit's line icons) or plain text; fixes are
 -- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
+  { "1.5.5", "Your own arrow, and a book about the world", {
+    { "map", "Ledger's arrow", "A themed arrow on screen that points to a guide's next \"go to\" step, with yards and time to get there. Follow a route stop by stop (map panel: click a route, Follow with the arrow), or type /loa arrow 45 60. Drag it anywhere, right-click clears it. It does not use the game's waypoint; that is an option." },
+    { "book", "Field notes", "A new tab in Adventure. Ledger now notes the world as you play: vendor prices (on item tooltips), what your trainer costs in the next levels, what mobs dropped for you (on their tooltips), how long flights take, fishing by zone and your deaths." },
+    { "skull", "Rares", "A popup when a rare shows on your minimap, target or nameplates. Where and when you saw each one is kept; click a rare in Field notes and the arrow points to where it was." },
+    { "note", "Map notes", "/loa note <text> puts your own note on the map where you stand. Click a note for the arrow, Shift-right-click deletes it." },
+    { "repair", "Upkeep", "A warning when your gear is worn, a Collect all button in the mailbox, and price alerts (/loa pricealert [item] <5g). Repairing and selling grey items by itself are there too, but off until you switch them on in Options > Tracking > Upkeep, and Ledger leaves them to an addon made for it." },
+    { "clock", "HUD", "Two new widgets: Reset timers (daily and weekly reset) and Durability." },
+    { "person", "Alts", "Rested XP on the Characters tab keeps growing while a character is logged out, as it does in the game." },
+    { "leaf", "Nodes", "A node's map tooltip can say when it is probably back. This is a rough guess (layers make it unreliable) and shows only after Ledger has seen that kind of node come back a few times." },
+    { "box", "Backup", "/loa backup gives all your Ledger data as one line of text, /loa restore reads it back. Also in Options > Data." },
+  }, {
+    "Errors inside Ledger's timers now show in /loa debug and the error popup, also when an error addon such as BugSack is installed.",
+    "The sidebar fits more tabs: rows get a little lower when the window is short.",
+  } },
   { "1.5.1", "Fixes", {}, {
     "No more Lua errors in dungeons on boss pulls: the game can hide whether you are AFK there, and Ledger now reads that safely (also for flights, players and a guide target's death).",
     "A session that paused by itself (in a city, on a flight or AFK) now resumes by itself after a /reload too. Before, it stayed paused until you resumed it by hand.",

@@ -398,4 +398,27 @@ ns.MainWindow.Show("Field notes")
 assert(ns.MainWindow.views["Field notes"].lists[1]:IsShown(), "field notes drawn")
 print("map notes ok")
 
+-- Archive: the trail packs to one number per point, and only when you moved.
+local Ar = ns.Archive
+local pm, pxx, pyy = Ar.Unpack(Ar.Pack(1439, 0.123, 1))
+assert(pm == 1439 and math.abs(pxx - 0.123) < 1e-9 and pyy == 1, "pack and unpack")
+local apos = { 0.5, 0.4 }
+C_Map.GetPlayerMapPosition = function() return { GetXY = function() return apos[1], apos[2] end } end
+ns.char.trail = nil
+assert(Ar.Sample() == true, "first point")
+assert(Ar.Sample() == false, "standing still adds nothing")
+apos[1] = 0.52
+assert(Ar.Sample() == true, "moved")
+local days = Ar.Days()
+assert(#days == 1 and days[1].maps[1].n == 2, "two points today")
+local pts = Ar.Points(days[1].day, 1429)
+assert(math.abs(pts[2][2] - 0.52) < 1e-9, "point reads back")
+ns.char.trail["2001-01-01"] = { [1] = { 5 } }
+Ar.Trim()
+assert(ns.char.trail["2001-01-01"] == nil, "old days dropped")
+local nTl = #(ns.char.timeline or {})
+ns:Fire("ARCHIVE", "rare", "Saw Test")
+assert(#ns.char.timeline == nTl + 1 and Ar.Timeline("rare", 1)[1][3] == "Saw Test", "timeline")
+print("archive ok")
+
 print("QOL OK")

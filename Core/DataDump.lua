@@ -31,6 +31,13 @@ DD.DB_PARTS = {
   { "pvp", "PvP matches" },
   { "goals", "Goals" },
   { "itemLog", "Looted counts per item" },
+  { "vendorBook", "Vendor prices and where to buy" },
+  { "trainerBook", "Trainer costs by level" },
+  { "mobBook", "Mob drops per looted kill" },
+  { "flightBook", "Flight costs and times" },
+  { "rareBook", "Rares seen and killed" },
+  { "fishBook", "Fishing by zone" },
+  { "respawn", "Node respawn samples" },
 }
 DD.CHAR_PARTS = {
   { "days", "Gold in and out per day" },
