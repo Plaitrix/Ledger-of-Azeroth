@@ -83,6 +83,7 @@ UI\AdventureViews.lua
 UI\WishView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
+UI\Arrow.lua
 UI\WhatsNew.lua
 UI\ThemeEditor.lua
 UI\Options.lua

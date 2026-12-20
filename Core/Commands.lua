@@ -99,6 +99,8 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     end
   elseif cmd == "mail" then
     ns.MailPanel.Toggle()
+  elseif cmd == "arrow" or cmd == "way" then
+    ns.Arrow.Command(arg)
   elseif cmd == "routes" or cmd == "route" or cmd == "nodes" then
     ns.RoutePanel.Open()
   elseif cmd == "welcome" then

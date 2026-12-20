@@ -312,6 +312,7 @@ local function openMenu(anchor, r)
     menu:EnableMouse(true)
   end
   local opts = {
+    { "Follow with the arrow", (ns.Arrow and R.Points(r) > 0) and function() ns.Arrow.FollowRoute(r) end },
     { "Draw / change points", function() setEditing(r) end },
     { r.show ~= false and "Hide" or "Show", function() r.show = r.show == false ns:Fire("ROUTES") end },
     { r.loop and "Loop: on (ends where it starts)" or "Loop: off", function() r.loop = not r.loop ns:Fire("ROUTES") end },

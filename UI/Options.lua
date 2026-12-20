@@ -369,6 +369,13 @@ local function buildPages(parent)
         { "Routes on the minimap", W.Toggle(p.c, function() return S().routesMinimap ~= false end,
           function(v) S().routesMinimap = v if ns.RoutePanel then ns.RoutePanel.DrawMinimap() end end),
           "Shows your routes as a dotted trail on the minimap." })
+  p:Section("Arrow")
+  p:Row({ "Arrow for guide steps", W.Toggle(p.c, function() return S().arrowGuides ~= false end,
+          function(v) S().arrowGuides = v ns.Arrow.SyncGuide() end),
+          "Ledger's own arrow points to a guide's next \"go to\" step, with yards and time to get there. Routes: click a route in the map panel and pick Follow with the arrow. /loa arrow 45 60 points to a spot by hand." },
+        { "Also set the game's marker", W.Toggle(p.c, function() return S().arrowGame end,
+          function(v) S().arrowGame = v and true or nil end),
+          "Also puts the game's own map marker on the same spot. Off: only Ledger's arrow." })
   p:Section("Look")
   p:Row({ "Pin size", W.Slider(p.c, 4, 20, 1, function() return S().pinSizeWorld end,
           function(v) S().pinSizeWorld, S().pinSizeMinimap = v, v afterPinChange() end) },
@@ -753,6 +760,7 @@ local function buildPages(parent)
     { "/loa testall", "Run everything: self-test, simulator, data doctor and the layout check in every theme, then one summary" },
     { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
     { "/loa shot", "A clean picture of the open Ledger window: only the window, on a plain backdrop" },
+    { "/loa arrow 45 60", "Ledger's arrow to a spot on this map (also: route <name>, clear, game)" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
     { "/loa autotest shots [all]", "A screenshot of every tab and options page (in every theme with all)" },
   })

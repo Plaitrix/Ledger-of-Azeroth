@@ -38,15 +38,17 @@ local function nextHud()
 end
 
 local function arrow()
-  local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-  local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
-  if not (pos and UiMapPoint and C_Map.SetUserWaypoint) then ns.Print("Test lab: no map position here.") return end
-  local x, y = pos:GetXY()
-  local ok = pcall(function()
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, math.min(0.98, x + 0.03), y))
-    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-  end)
-  ns.Print(ok and "Test lab: the game's arrow should point a little east of you. Press Clear arrow to remove it." or "Test lab: the game refused the waypoint.")
+  local x, y, map = ns.Arrow.Here()
+  if not (x and map) then ns.Print("Test lab: no map position here.") return end
+  ns.Arrow.Set(map, math.min(0.98, x + 0.02), y, "Test lab: just east of you")
+  ns.Print("Test lab: Ledger's arrow points a little east of you. Turn around: it should keep pointing there. Walk to it: it clears with a sound.")
+end
+
+local function gameArrow()
+  local G = ns.Game
+  local x, y, map = ns.Arrow.Here()
+  if not (x and map and G and G.SetWaypoint(map, math.min(0.98, x + 0.03), y)) then ns.Print("Test lab: the game refused the waypoint here.") return end
+  ns.Print("Test lab: the game's own marker should be just east of you. Press Clear arrow to remove it.")
 end
 
 -- id, name, what to look for, run button text, run function
@@ -66,8 +68,10 @@ Lab.TESTS = {
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
   { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
   { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },
-  { "arrow", "The game's arrow", "The game's own waypoint arrow points just east of you.", "Set", arrow },
-  { "arrowoff", "Clear the arrow", "The arrow and the map marker go away.", "Clear", function() if C_Map and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end end },
+  { "arrow", "Ledger's arrow", "A themed arrow points just east of you with yards and time to get there; it turns as you turn and clears when you arrive.", "Set", arrow },
+  { "arrowroute", "Arrow follows a route", "Open the map's Routes panel, click a route, pick Follow with the arrow: it points to the nearest stop, then the next.", "Open", function() if ns.RoutePanel then ns.RoutePanel.Open() end end },
+  { "arrowgame", "The game's map marker (optional)", "The game's own marker just east of you.", "Set", gameArrow },
+  { "arrowoff", "Clear the arrows", "Ledger's arrow and the game's marker go away.", "Clear", function() ns.Arrow.Clear() if ns.Game then ns.Game.ClearWaypoint() end end },
   { "map", "Map pins and routes in the theme", "Pins and route lines on the world map in your theme's colors, with arrows.", "Map", function() if ToggleWorldMap then ToggleWorldMap() end end },
   { "theme", "Theme editor", "Change a color, font, corner and art; save it; share and import it.", "Open", function() ns.Options.Open("appearance") end },
   { "search", "Options search", "Type \"sound\" in the options search, click a result: the row scrolls into view and flashes.", "Open", function() ns.Options.Open("general") end },

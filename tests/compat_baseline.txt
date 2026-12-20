@@ -27,4 +27,3 @@ UI/MainWindow.lua 2
 UI/Pins.lua 3
 UI/RoutePanel.lua 2
 UI/Search.lua 2
-UI/TestLab.lua 10

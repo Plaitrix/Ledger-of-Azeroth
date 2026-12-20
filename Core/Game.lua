@@ -119,6 +119,12 @@ function G.SetWaypoint(mapID, x, y)
   return ok
 end
 function G.ClearWaypoint() if CM and CM.ClearUserWaypoint then pcall(CM.ClearUserWaypoint) end end
+-- Which way you face, in radians counterclockwise from north; nil where the
+-- game does not say (instances, a secret value).
+function G.Facing()
+  local f = call(_G, "GetPlayerFacing")
+  return type(f) == "number" and f or nil
+end
 
 ---------------------------------------------------------------------------
 -- Speech (text to speech)
