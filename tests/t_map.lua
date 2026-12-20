@@ -84,6 +84,9 @@ assert(logged == 1 and counts.broken == 1, "a broken layer is skipped, a bad lin
 ML.Add({ id = "broken", name = "Broken", icon = "other", pins = function() return { { x = 2, y = 0.5 }, { x = 0.5, y = 0.5, title = "ok" } } end })
 pins, paths, counts = ML.Collect(1429, {})
 assert(counts.broken == 1, "pins off the map are dropped")
+ML.Add({ id = "broken", name = "Broken", icon = "other", pins = function() local t = {} for i = 1, 2000 do t[i] = { x = 0.5, y = 0.5 } end return t end })
+pins, paths, counts = ML.Collect(1429, {}, { broken = true, notes = true })
+assert(counts.broken == ML.MAX_LAYER_PINS and counts.notes == 1, "one full layer leaves room for the others")
 ns.LogError = oldLog
 ML.BY_ID.broken = nil
 for i, l in ipairs(ML.LAYERS) do if l.id == "broken" then table.remove(ML.LAYERS, i) break end end

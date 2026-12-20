@@ -59,7 +59,8 @@ end
 -- many things each layer gave ({ [layer id] = n }: its pins, or its lines
 -- when it has no pins). A layer that errors is
 -- skipped and the error is logged once a minute.
-ML.MAX_PINS = 1500
+ML.MAX_PINS = 1600      -- on one map, all layers together
+ML.MAX_LAYER_PINS = 800 -- from one layer, so a zone full of nodes leaves room for the rest
 function ML.Collect(map, ctx, only)
   local pins, paths, counts = {}, {}, {}
   if not map then return pins, paths, counts end
@@ -79,7 +80,7 @@ function ML.Collect(map, ctx, only)
         local ok, list = pcall(def.pins, map, ctx)
         if ok then
           for _, p in ipairs(list or {}) do
-            if #pins >= ML.MAX_PINS then break end
+            if #pins >= ML.MAX_PINS or np >= ML.MAX_LAYER_PINS then break end
             if type(p.x) == "number" and type(p.y) == "number" and p.x >= 0 and p.x <= 1 and p.y >= 0 and p.y <= 1 then
               p.layer = def.id
               pins[#pins + 1] = p
