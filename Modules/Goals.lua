@@ -167,4 +167,4 @@ end
 
 ns:Listen("WEALTH", G.Check)
 ns:Listen("MONEY", G.Check)
-ns:Listen("READY", function() C_Timer.After(5, G.Check) end)
+ns:Listen("READY", function() ns.After(5, G.Check) end)

@@ -413,8 +413,8 @@ local function arrived()
   ns:Fire("GUIDES")
 end
 G.CheckArrival = arrived
-ns:On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(1, arrived) end)
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, arrived) end)
+ns:On("ZONE_CHANGED_NEW_AREA", function() ns.After(1, arrived) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.After(2, arrived) end)
 
 -- Stops the farm session (which saves the result) and puts the node filter,
 -- routes and tracked items back the way they were.

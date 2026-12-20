@@ -101,7 +101,7 @@ local queued = false
 ns:On("GET_ITEM_INFO_RECEIVED", function()
   if not SL.loading or queued then return end
   queued = true
-  C_Timer.After(0.5, function()
+  ns.After(0.5, function()
     queued = false
     if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
   end)

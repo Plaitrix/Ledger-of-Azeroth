@@ -64,7 +64,7 @@ end
 
 -- First install: import right away and say so. Later logins: refresh quietly.
 ns:Listen("READY", function()
-  C_Timer.After(8, function()
+  ns.After(8, function()
     local first = not ns.char.wowStats
     local ok, n = St.Import()
     if ok and first then ns.Print("Imported " .. n .. " lifetime statistics from your character. See /loa stats.") end

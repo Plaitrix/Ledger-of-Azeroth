@@ -180,7 +180,7 @@ local pending
 local function scanBags()
   if pending or not ns.char then return end
   pending = true
-  C_Timer.After(2, function()
+  ns.After(2, function()
     pending = nil
     local t, bound = count(BAGS)
     if not t then return end
@@ -201,8 +201,8 @@ end
 ns:Listen("DB_READY", function() ns.db.itemNamesById = ns.db.itemNamesById or {} end)
 ns:Listen("READY", function() ns.db.itemNamesById = ns.db.itemNamesById or {} scanBags() end)
 ns:On("BAG_UPDATE_DELAYED", scanBags)
-ns:On("BANKFRAME_OPENED", function() C_Timer.After(0.6, scanBank) end)
-ns:On("PLAYERBANKSLOTS_CHANGED", function() C_Timer.After(0.6, scanBank) end)
+ns:On("BANKFRAME_OPENED", function() ns.After(0.6, scanBank) end)
+ns:On("PLAYERBANKSLOTS_CHANGED", function() ns.After(0.6, scanBank) end)
 
 ---------------------------------------------------------------------------
 -- Mail waiting on each character, and a warning before it expires
@@ -289,7 +289,7 @@ ns.OnItemTooltip(function(tt, id)
 end)
 
 ns:Listen("READY", function()
-  C_Timer.After(8, function()
+  ns.After(8, function()
     local s = ns.db.settings
     if s.mailWarn == false then return end
     local limit = (s.mailWarnDays or 3) * 86400

@@ -121,7 +121,7 @@ function S.CheckAuto()
   end
 end
 ns:On("PLAYER_FLAGS_CHANGED", function(_, unit) if unit == "player" then S.CheckAuto() end end)
-local function soon() C_Timer.After(1.5, S.CheckAuto) end
+local function soon() ns.After(1.5, S.CheckAuto) end
 for _, e in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
   ns:On(e, soon)
 end
@@ -192,7 +192,7 @@ ns:Listen("READY", function()
   S.lastXP, S.lastMaxXP, S.lastLevel = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
   if saved.crafting and ns.Crafting then ns.Crafting.session = saved.crafting end
   ns:Fire("SESSION_RESUMED")
-  C_Timer.After(2, S.CheckAuto)
+  ns.After(2, S.CheckAuto)
 end)
 
 -- While paused the session ignores everything (the daily/weekly/monthly

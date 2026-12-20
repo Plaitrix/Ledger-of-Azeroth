@@ -125,7 +125,7 @@ local last, queued = 0, false
 local function readSoon()
   if queued then return end
   queued = true
-  C_Timer.After(math.max(1, 10 - (GetTime() - last)), function()
+  ns.After(math.max(1, 10 - (GetTime() - last)), function()
     queued = false
     last = GetTime()
     Cd.Read()
@@ -133,7 +133,7 @@ local function readSoon()
 end
 ns:On("SPELL_UPDATE_COOLDOWN", readSoon)
 ns:On("BAG_UPDATE_COOLDOWN", readSoon)
-ns:On("TRADE_SKILL_LIST_UPDATE", function() C_Timer.After(1, readRecipes) end)
+ns:On("TRADE_SKILL_LIST_UPDATE", function() ns.After(1, readRecipes) end)
 ns:Listen("CRAFTED", readSoon)
 
 -- Every character's cooldowns: { key, name, ready (time), left (seconds) },
@@ -174,7 +174,7 @@ function Cd.LeftText(left)
 end
 
 ns:Listen("READY", function()
-  C_Timer.After(5, function()
+  ns.After(5, function()
     last = GetTime()
     Cd.Read()
     if ns.db.settings.cooldownChat == false then return end

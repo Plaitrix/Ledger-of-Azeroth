@@ -555,7 +555,7 @@ function A.Settle()
     end
   end
   for _, g in ipairs(late) do gone[#gone + 1] = g end
-  if #late > 0 then C_Timer.After(LATE + 0.1, A.Settle) end
+  if #late > 0 then ns.After(LATE + 0.1, A.Settle) end
 end
 
 local function notice(kind, text, aid, src)
@@ -566,7 +566,7 @@ local function notice(kind, text, aid, src)
   if sameNotice(kind, key, src) then remember(kind, src, text, aid, nil, "repeat") return end
   waiting[#waiting + 1] = { kind = kind, name = name or (r and r.name), id = id or (r and r.item), n = n, r = r, aid = aid,
     text = text, src = src, at = GetTime() }
-  C_Timer.After(WAIT + 0.1, A.Settle)
+  ns.After(WAIT + 0.1, A.Settle)
 end
 function A.SoldNotice(text, aid, src) notice("sold", text, aid, src or "?") end
 function A.ExpiredNotice(text, aid, src) notice("expired", text, aid, src or "?") end
@@ -584,7 +584,7 @@ end)
 local function leftList(r, kind)
   for i, g in ipairs(gone) do if g.r == r then table.remove(gone, i) break end end
   gone[#gone + 1] = { r = r, at = GetTime(), kind = kind }
-  C_Timer.After((kind and LATE or WAIT) + 0.1, A.Settle)
+  ns.After((kind and LATE or WAIT) + 0.1, A.Settle)
 end
 
 ns:On("AUCTION_HOUSE_AUCTIONS_EXPIRED", function(_, aid)
@@ -674,7 +674,7 @@ ns:On("CHAT_MSG_SYSTEM", function(_, msg)
   if type(msg) ~= "string" or ns.IsSecret(msg) then return end
   if msg == ERR_AUCTION_STARTED then
     if not sawCreated and #queue > 0 then
-      C_Timer.After(0.5, function() if not sawCreated then A.Created(nil) end end)
+      ns.After(0.5, function() if not sawCreated then A.Created(nil) end end)
     end
     return
   end

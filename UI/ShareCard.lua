@@ -201,9 +201,9 @@ function SC.Picture()
   card.bar:Hide()
   local hid = UIParent:IsShown()
   if hid then UIParent:Hide() end
-  C_Timer.After(0.1, function()
+  ns.After(0.1, function()
     pcall(Screenshot)
-    C_Timer.After(0.5, function()
+    ns.After(0.5, function()
       if hid and not UIParent:IsShown() then UIParent:Show() end
       card.bar:Show()
       ns.Print("Picture saved in your World of Warcraft Screenshots folder.")

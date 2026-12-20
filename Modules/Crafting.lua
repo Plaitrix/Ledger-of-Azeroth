@@ -160,7 +160,7 @@ local scanPending
 local function scanSoon()
   if scanPending then return end
   scanPending = true
-  C_Timer.After(0.5, function() scanPending = nil C.Scan() end)
+  ns.After(0.5, function() scanPending = nil C.Scan() end)
 end
 ns:On("TRADE_SKILL_SHOW", scanSoon)
 ns:On("TRADE_SKILL_LIST_UPDATE", scanSoon)
@@ -366,7 +366,7 @@ local function readProfessions()
   table.sort(list, function(x, y) return x.name < y.name end)
   ns.char.professions = list
 end
-ns:Listen("READY", function() C_Timer.After(3, readProfessions) end)
+ns:Listen("READY", function() ns.After(3, readProfessions) end)
 -- Recipes saved with an empty profession name (Forever, before 1.5.0):
 -- ask the game again for each one.
 function C.RepairProfessions()
@@ -379,7 +379,7 @@ function C.RepairProfessions()
   end
   return fixed
 end
-ns:Listen("READY", function() C_Timer.After(12, function() pcall(C.RepairProfessions) end) end)
+ns:Listen("READY", function() ns.After(12, function() pcall(C.RepairProfessions) end) end)
 ns:On("SKILL_LINES_CHANGED", function() if ns.char then readProfessions() end end)
 C.ReadProfessions = readProfessions
 

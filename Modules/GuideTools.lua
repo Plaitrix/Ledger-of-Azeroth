@@ -112,7 +112,7 @@ end)
 
 ns:On("ZONE_CHANGED_NEW_AREA", function()
   if not rec() then return end
-  C_Timer.After(1, function()
+  ns.After(1, function()
     local r = rec()
     if not r then return end
     local p = pos()

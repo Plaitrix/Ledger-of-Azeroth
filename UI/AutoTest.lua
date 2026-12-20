@@ -221,14 +221,14 @@ function AT.Run(allThemes, onDone)
       end
     end)
     if not ok then out[#out + 1] = label .. "could not open " .. tostring(s.tab or s.page or "share card") .. ": " .. tostring(err) end
-    C_Timer.After(STEP, function()
+    ns.After(STEP, function()
       local ok2, err2 = pcall(function()
         if s.tab then check(ns.MainWindow.Frame(), label .. "tab " .. s.tab, out)
         elseif s.page then check(ns.Options.Frame(), label .. "options " .. s.page, out)
         else check(LedgerOfAzerothShareCard, label .. "share card", out) if LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end end
       end)
       if not ok2 then out[#out + 1] = label .. "check failed: " .. tostring(err2) end
-      C_Timer.After(STEP, nextStep)
+      ns.After(STEP, nextStep)
     end)
   end
   nextStep()
@@ -302,9 +302,9 @@ function AT.Shot()
   local mw = ns.MainWindow.Frame and ns.MainWindow.Frame()
   if not (mw and mw:IsShown()) then ns.MainWindow.Show() end
   AT.Clean(true)
-  C_Timer.After(0.3, function()
+  ns.After(0.3, function()
     pcall(Screenshot)
-    C_Timer.After(0.5, function()
+    ns.After(0.5, function()
       AT.Clean(false)
       ns.Print("Picture saved in your World of Warcraft Screenshots folder.")
     end)
@@ -335,9 +335,9 @@ function AT.Tour()
     pcall(T.Apply, T.Build(tp.id))
     ns.MainWindow.Show(tab)
     AT.Adopt()
-    C_Timer.After(0.6, function()
+    ns.After(0.6, function()
       if Screenshot then pcall(Screenshot) end
-      C_Timer.After(0.9, step)
+      ns.After(0.9, step)
     end)
   end
   step()
@@ -389,9 +389,9 @@ function AT.Shots(allThemes)
       end
     end)
     AT.Adopt()
-    C_Timer.After(0.7, function()
+    ns.After(0.7, function()
       pcall(Screenshot)
-      C_Timer.After(0.9, function()
+      ns.After(0.9, function()
         if s.card and LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end
         step()
       end)

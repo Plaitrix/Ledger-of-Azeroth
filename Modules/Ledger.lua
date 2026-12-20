@@ -33,7 +33,7 @@ ns:On("MAIL_CLOSED", close("mail"))
 ns:On("AUCTION_HOUSE_SHOW", openNPC("auction"))
 ns:On("AUCTION_HOUSE_CLOSED", close("auction"))
 ns:On("TAXIMAP_OPENED", openNPC("taxi"))
-ns:On("TAXIMAP_CLOSED", function() C_Timer.After(1, function() ctx.taxi = nil end) end)
+ns:On("TAXIMAP_CLOSED", function() ns.After(1, function() ctx.taxi = nil end) end)
 ns:On("TRAINER_SHOW", openNPC("trainer"))
 ns:On("TRAINER_CLOSED", close("trainer"))
 
@@ -67,9 +67,9 @@ ns:On("TRADE_SHOW", function()
   ctx.trade = true
   ctx.tradeAlt = ns.IsMyChar(ns.Safe(UnitName("NPC")))
 end)
-ns:On("TRADE_CLOSED", function() C_Timer.After(2, function() ctx.trade = nil end) end)
+ns:On("TRADE_CLOSED", function() ns.After(2, function() ctx.trade = nil end) end)
 ns:On("QUEST_COMPLETE", open("quest"))
-ns:On("QUEST_FINISHED", function() C_Timer.After(1, function() ctx.quest = nil end) end)
+ns:On("QUEST_FINISHED", function() ns.After(1, function() ctx.quest = nil end) end)
 ns:On("LOOT_OPENED", open("loot"))
 ns:On("LOOT_READY", open("loot"))
 ns:On("LOOT_CLOSED", function() ctx.loot = nil lootGraceUntil = GetTime() + 1.5 end)
@@ -94,7 +94,7 @@ if SendMail then
 end
 
 if RepairAllItems then
-  ns.Hook("RepairAllItems", function() repairing = true C_Timer.After(1, function() repairing = false end) end)
+  ns.Hook("RepairAllItems", function() repairing = true ns.After(1, function() repairing = false end) end)
 end
 
 -- Auction house spending: posting costs a deposit, buying costs the price.

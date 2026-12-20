@@ -238,4 +238,4 @@ ns.OnItemTooltip(function(tt, id)
   end
 end)
 
-ns:Listen("READY", function() C_Timer.After(5, Wi.Check) end)
+ns:Listen("READY", function() ns.After(5, Wi.Check) end)

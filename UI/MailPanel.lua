@@ -268,7 +268,7 @@ local pending
 local function refreshSoon()
   if pending then return end
   pending = true
-  C_Timer.After(0.3, function() pending = nil MP.Refresh() end)
+  ns.After(0.3, function() pending = nil MP.Refresh() end)
 end
 
 local function hide() closeMenu() if panel then panel:Hide() end floating = false end

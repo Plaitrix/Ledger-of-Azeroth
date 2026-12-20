@@ -315,7 +315,7 @@ ns:Listen("NODE_GATHERED", function()
   if follow and ns.Segments.Farming() then local st = stats(follow.r) st.gathers = (st.gathers or 0) + 1 end
 end)
 ns:Listen("FARM_SESSION", function() follow, lastTotal = nil, nil end)
-ns:Listen("READY", function() C_Timer.NewTicker(1, function()
+ns:Listen("READY", function() ns.Ticker(1, function()
   local ok, err = pcall(R.Tick)
   if not ok then ns.LogError(err, "route stats") end
 end) end)

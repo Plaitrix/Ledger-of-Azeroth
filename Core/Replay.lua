@@ -66,7 +66,7 @@ function RP.Start(minutes)
   cur = { t0 = GetTime(), at = time(), ev = {}, money = GetMoney and ns.Safe(GetMoney()) or 0, zone = (ns.GetZoneName()) }
   ns.recording = onEvent
   local token = cur
-  C_Timer.After(minutes * 60, function() if cur == token then RP.Stop() end end)
+  ns.After(minutes * 60, function() if cur == token then RP.Stop() end end)
   ns.Print("Recording what the game tells Ledger for up to " .. minutes .. " minutes (/loa recordevents stop ends it). Do the thing that went wrong now.")
 end
 
@@ -150,7 +150,7 @@ function RP.Play(index, speed, onDone)
       local nextE = events[i + 1]
       if not nextE then finish() return end
       local wait = math.min((nextE.t - e.t) / speed, 2)
-      if wait > 0.01 then C_Timer.After(wait, step) return end
+      if wait > 0.01 then ns.After(wait, step) return end
     end
   end
   step()

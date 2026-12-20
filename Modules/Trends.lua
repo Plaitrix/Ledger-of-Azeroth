@@ -68,13 +68,13 @@ function T.Snapshot(now)
         for day in pairs(h) do if d - day > KEEP_DAYS then h[day] = nil end end
       end
     end
-    if now then batch() else C_Timer.After(0.1, batch) end
+    if now then batch() else ns.After(0.1, batch) end
   end
   batch()
 end
 
-ns:Listen("READY", function() C_Timer.After(20, function() T.Snapshot() end) end)
-ns:On("AUCTION_HOUSE_CLOSED", function() C_Timer.After(3, function() T.Snapshot() end) end)
+ns:Listen("READY", function() ns.After(20, function() T.Snapshot() end) end)
+ns:On("AUCTION_HOUSE_CLOSED", function() ns.After(3, function() T.Snapshot() end) end)
 
 local function tsmHistorical(link)
   if not (ns.Prices.HasTSM() and TSM_API.ToItemString) then return end

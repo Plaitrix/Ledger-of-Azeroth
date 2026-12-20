@@ -60,7 +60,7 @@ end)
 
 -- Time and gold at the current level (ticks with the time ledger).
 local lastT
-C_Timer.NewTicker(30, function()
+ns.Ticker(30, function()
   if not char() then return end
   local now = GetTime()
   if lastT and not ns.UnitYes(UnitIsAFK, "player") then

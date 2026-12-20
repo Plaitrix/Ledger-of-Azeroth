@@ -978,7 +978,7 @@ function Opt.Reveal(e)
   local A = UI.W.ACCENT
   row.flash:SetVertexColor(A[1], A[2], A[3], 0.25)
   row.flash:Show()
-  C_Timer.After(1.6, function() row.flash:Hide() end)
+  ns.After(1.6, function() row.flash:Hide() end)
 end
 
 -- Build the window (hidden) so its settings can be searched.

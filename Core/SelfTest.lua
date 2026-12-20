@@ -248,7 +248,7 @@ local told = false
 ns.OnError = function(err, where)
   if told or not ns.Toast or not ns.db then return end
   told = true
-  C_Timer.After(1, function()
+  ns.After(1, function()
     ns.Toast(nil, "Ledger hit an error", "Type /loa debug to copy the details for a bug report. Ledger keeps working.")
   end)
 end

@@ -136,15 +136,15 @@ function Co.StartFeed()
     end
   end
   tick()
-  if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(5, tick) end
+  if C_Timer and C_Timer.NewTicker then ns.Ticker(5, tick) end
   return feed
 end
 
 ns:Listen("READY", function()
-  C_Timer.After(8, function() pcall(Co.LoginSummary) end)
+  ns.After(8, function() pcall(Co.LoginSummary) end)
   Co.StartFeed()
   -- Bars that load their library late still get the feed.
-  C_Timer.After(10, Co.StartFeed)
+  ns.After(10, Co.StartFeed)
 end)
 
 ---------------------------------------------------------------------------

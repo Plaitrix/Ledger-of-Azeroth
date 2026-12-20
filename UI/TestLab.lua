@@ -59,10 +59,10 @@ Lab.TESTS = {
   { "wish", "Wish list item arrived", "A popup with the chime sound.", "Fire", function() alert("Wish list", "Test item is in your bags", "wish") end },
   { "alert", "Plain alert", "A popup with the page sound.", "Fire", function() alert("Ledger", "A test alert", "alert") end },
   { "speak", "Spoken words", "You hear \"Ledger test\". Uses the voice set in Options > Tracking.", "Speak", function() if ns.Sound then ns.Sound.Say("Ledger test") end end },
-  { "history", "Alert history", "The alert list opens and shows the alerts fired above.", "Open", function() if ns.MainWindow then ns.MainWindow.Show() C_Timer.After(0.1, ns.MainWindow.ToggleNotices) end end },
+  { "history", "Alert history", "The alert list opens and shows the alerts fired above.", "Open", function() if ns.MainWindow then ns.MainWindow.Show() ns.After(0.1, ns.MainWindow.ToggleNotices) end end },
   { "card", "Share card", "The card for this session, even buttons, readable in your theme.", "Show", function() if ns.ShareCard then ns.ShareCard.Show("session") end end },
   { "picture", "Share card picture", "The interface hides, a screenshot is taken, the interface comes back.", "Take", function()
-      if ns.ShareCard then ns.ShareCard.Show("session") C_Timer.After(0.3, ns.ShareCard.Picture) end end },
+      if ns.ShareCard then ns.ShareCard.Show("session") ns.After(0.3, ns.ShareCard.Picture) end end },
   { "news", "What's New popup", "The popup with the newest version's card.", "Show", function() if ns.News then ns.News.Show("1.4.0") end end },
   { "error", "Error popup", "A popup that says Ledger hit an error (once per session).", "Fire", function() if ns.OnError then ns.OnError("Test error from the test lab", "TestLab") end end },
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
@@ -175,7 +175,7 @@ local function build()
         local ok, err = pcall(t[5])
         if not ok then ns.Print("Test lab: " .. tostring(err)) end
         -- A picture of what it showed, for the developer.
-        if Screenshot and not NO_SHOT[t[1]] then C_Timer.After(0.9, function() pcall(Screenshot) end) end
+        if Screenshot and not NO_SHOT[t[1]] then ns.After(0.9, function() pcall(Screenshot) end) end
       end, true)
       run:SetPoint("RIGHT", r.pass, "LEFT", -8, 0)
     end

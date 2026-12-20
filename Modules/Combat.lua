@@ -133,7 +133,7 @@ local lastImport = 0
 local function refreshSoon()
   if GetTime() - lastImport < 60 then return end
   lastImport = GetTime()
-  C_Timer.After(2, function() if ns.Stats then ns.Stats.Import() end end)
+  ns.After(2, function() if ns.Stats then ns.Stats.Import() end end)
 end
 for _, e in ipairs({ "PLAYER_DEAD", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP", "ENCOUNTER_END", "PVP_MATCH_COMPLETE", "PLAYER_REGEN_ENABLED" }) do
   ns:On(e, refreshSoon)

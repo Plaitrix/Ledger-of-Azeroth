@@ -476,7 +476,7 @@ end
 ns:Listen("READY", function()
   H.Layouts()
   if ns.db.settings.hud then build() end
-  C_Timer.NewTicker(1, H.Update)
+  ns.Ticker(1, H.Update)
   H.Update()
 end)
 

@@ -205,7 +205,7 @@ function Dev.Events(arg)
   ns.Print("Event watcher: watching for " .. secs .. " seconds" .. (watch.filter and (" (only " .. watch.filter .. ")") or "") ..
     ". Do the thing now; /loa events stops it sooner.")
   local started = watch.start
-  C_Timer.After(secs, function() if watch.on and watch.start == started then Dev.EventsStop() end end)
+  ns.After(secs, function() if watch.on and watch.start == started then Dev.EventsStop() end end)
 end
 
 ---------------------------------------------------------------------------
@@ -353,7 +353,7 @@ function Dev.PickNow()
   stopPointing()
   -- The picture first, while the screen still looks as it did.
   if Screenshot then pcall(Screenshot) end
-  C_Timer.After(0.4, function() StaticPopup_Show("LEDGEROFAZEROTH_PROBLEM", nameOf(f):sub(-40), nil, lines) end)
+  ns.After(0.4, function() StaticPopup_Show("LEDGEROFAZEROTH_PROBLEM", nameOf(f):sub(-40), nil, lines) end)
   return lines
 end
 

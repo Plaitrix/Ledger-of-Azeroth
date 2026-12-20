@@ -96,6 +96,15 @@ function ns.Guard(fn, where)
     if not ok then ns.LogError(err, where or "hook") end
   end
 end
+-- Timers through these: an error in a timer or ticker callback is logged
+-- for /loa debug and the error popup too. (The game's error handler alone
+-- misses them when an error addon such as BugSack owns it.)
+function ns.After(sec, fn, where)
+  return C_Timer.After(sec, ns.Guard(fn, where or "timer"))
+end
+function ns.Ticker(sec, fn, iterations, where)
+  return C_Timer.NewTicker(sec, ns.Guard(fn, where or "ticker"), iterations)
+end
 function ns.Hook(a, b, c)
   if type(a) == "table" then hooksecurefunc(a, b, ns.Guard(c, b)) else hooksecurefunc(a, ns.Guard(b, a)) end
 end

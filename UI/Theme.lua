@@ -1766,8 +1766,8 @@ function T.Logo(win, iconSize, x, y)
     end
   end
   fit()
-  if C_Timer and C_Timer.After then C_Timer.After(0, fit) end
-  T.OnChange(function() if C_Timer and C_Timer.After then C_Timer.After(0, fit) else fit() end end)
+  if C_Timer and C_Timer.After then ns.After(0, fit) end
+  T.OnChange(function() if C_Timer and C_Timer.After then ns.After(0, fit) else fit() end end)
   return logo, l1, l2
 end
 

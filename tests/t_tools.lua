@@ -40,7 +40,17 @@ C_Container = { UseContainerItem = function() end, GetContainerItemInfo = functi
 local t0 = 1000
 function GetTime() return t0 end
 date = os.date time = os.time
-C_Timer = { After = function(_, f) f() end, NewTicker = function(_, f) TICK = TICK or {} table.insert(TICK, f) end }
+-- Timers run at once, but deep chains are queued (in the game they are
+-- async; here every guarded call adds a C stack level).
+local tDepth, tQueue = 0, {}
+local function runAfter(_, f)
+  if tDepth > 20 then tQueue[#tQueue + 1] = f return end
+  tDepth = tDepth + 1 f() tDepth = tDepth - 1
+  if tDepth == 0 then
+    while #tQueue > 0 do local g = table.remove(tQueue, 1) tDepth = 1 g() tDepth = 0 end
+  end
+end
+C_Timer = { After = runAfter, NewTicker = function(_, f) TICK = TICK or {} table.insert(TICK, f) end }
 local money = 10000
 function GetMoney() return money end
 function UnitXP() return 100 end function UnitXPMax() return 1000 end function UnitLevel() return 10 end
@@ -259,4 +269,13 @@ GetCursorPosition = function() return 0, 0 end
 ns.Dev.TestAll()
 assert(LedgerOfAzerothReports["Ledger run everything"], "summary saved")
 for _, l in ipairs(LedgerOfAzerothReports["Ledger run everything"].lines) do print("  " .. l) end
+
+-- 9. An error in a timer or ticker is logged with where it came from.
+local nErr = #errs
+ns.After(0, function() error("boom in a timer") end)
+assert(#errs == nErr + 1 and errs[#errs]:find("^timer: .*boom"), "timer error logged")
+local tick = ns.Ticker(1, function() error("boom in a ticker") end, nil, "my ticker")
+TICK[#TICK](tick)
+assert(errs[#errs]:find("^my ticker: .*boom"), "ticker error logged")
+print("timers ok")
 print("TOOLS OK")

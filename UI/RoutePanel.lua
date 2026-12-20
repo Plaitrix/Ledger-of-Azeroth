@@ -741,7 +741,7 @@ ns:Listen("READY", function()
   ns.db.routes = ns.db.routes or {}
   ns.db.settings.nodeOnly = ns.db.settings.nodeOnly or {}
   hook()
-  C_Timer.After(2, RP.DrawMinimap)
+  ns.After(2, RP.DrawMinimap)
 end)
 ns:Listen("ROUTES", function() redraw() RP.Refresh() end)
 ns:Listen("NODE_ADDED", function() RP.Refresh() end)

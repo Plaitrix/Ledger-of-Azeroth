@@ -71,7 +71,7 @@ local function sendRaw(msg, channel, target)
   if fake then
     if math.random() < (fake.drop or 0) then return end
     local lag = (fake.lag or 0) + (fake.shuffle and math.random() * 0.5 or 0)
-    C_Timer.After(lag, function() if Net.fake then receive(msg, "WHISPER", fake.name) end end)
+    ns.After(lag, function() if Net.fake then receive(msg, "WHISPER", fake.name) end end)
     return
   end
   if C_ChatInfo and C_ChatInfo.SendAddonMessage then
@@ -86,7 +86,7 @@ local function pump()
     if not m then ticking = nil return end
     sendRaw(m[1], m[2], m[3])
   end
-  C_Timer.After(1, pump)
+  ns.After(1, pump)
 end
 
 -- Returns how many parts it takes.
@@ -148,7 +148,7 @@ function Net.Check(onDone)
   local parts = Net.Send("nettest", big, "WHISPER", "Fake Friend-Test")
   Net.Send("hello", { v = tostring(ns.VERSION) }, "WHISPER", "Fake Friend-Test")
   local waitFor = math.ceil(parts / PER_SECOND) + 2
-  C_Timer.After(waitFor, function()
+  ns.After(waitFor, function()
     local ok = got[1] and same(got[1].data, big)
     results[#results + 1] = (ok and "ok" or "PROBLEM") .. ": a message in " .. parts .. " parts, sent out of order, came back " .. (ok and "whole" or "broken or not at all")
     if not ok then problems = problems + 1 end
@@ -159,7 +159,7 @@ function Net.Check(onDone)
     local before = #got
     Net.FakeOn({ shuffle = true, lag = 0.1, drop = 0.5 })
     local p2 = Net.Send("nettest", big, "WHISPER", "Fake Friend-Test")
-    C_Timer.After(math.ceil(p2 / PER_SECOND) + 2, function()
+    ns.After(math.ceil(p2 / PER_SECOND) + 2, function()
       local broken = false
       for i = before + 1, #got do if not same(got[i].data, big) then broken = true end end
       results[#results + 1] = (broken and "PROBLEM" or "ok") .. ": with half the parts lost, " .. (#got > before and "it still came whole" or "nothing broken arrived")

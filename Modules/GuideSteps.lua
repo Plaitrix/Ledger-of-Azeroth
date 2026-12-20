@@ -95,7 +95,7 @@ function GS.Done(i, auto)
   if auto then ns.Print("Guide step " .. i .. " done: " .. p.text) end
   ns:Fire("GUIDES")
   -- The next step may already be met (a standing you have, a quest done).
-  if run.step <= #g.steps and C_Timer then C_Timer.After(0.5, function() if poll then poll() end end) end
+  if run.step <= #g.steps and C_Timer then ns.After(0.5, function() if poll then poll() end end) end
 end
 
 -- Untick a step (by hand); the current step goes back to the first open one.
@@ -186,4 +186,4 @@ function poll()
     if ok and done then GS.Done(i, true) end
   end
 end
-ns:Listen("READY", function() C_Timer.NewTicker(1, function() if ns.char and ns.char.guideRun then poll() end end) end)
+ns:Listen("READY", function() ns.Ticker(1, function() if ns.char and ns.char.guideRun then poll() end end) end)

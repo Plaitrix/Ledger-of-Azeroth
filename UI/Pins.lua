@@ -268,7 +268,7 @@ local pending = false
 local function queueRefresh()
   if pending then return end
   pending = true
-  C_Timer.After(0.5, function() pending = false Pins.RefreshWorld() Pins.RefreshMinimap(true) end)
+  ns.After(0.5, function() pending = false Pins.RefreshWorld() Pins.RefreshMinimap(true) end)
 end
 
 local function hookWorldMap()
@@ -295,5 +295,5 @@ ns:On("SPELLS_CHANGED", onSkills)
 
 ns:Listen("READY", function()
   if ns.Theme and ns.Theme.OnChange then ns.Theme.OnChange(function() Pins.Refresh() if ns.RoutePanel and ns.RoutePanel.DrawWorld then pcall(ns.RoutePanel.DrawWorld) end end) end
-  C_Timer.NewTicker(0.25, Pins.HideNear) hookWorldMap() updateProfessions() C_Timer.After(1, function() updateProfessions() Pins.Refresh() end) end)
+  ns.Ticker(0.25, Pins.HideNear) hookWorldMap() updateProfessions() ns.After(1, function() updateProfessions() Pins.Refresh() end) end)
 ns:Listen("NODE_ADDED", queueRefresh)

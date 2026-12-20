@@ -347,7 +347,7 @@ ns:Listen("READY", function()
     A.simAdded = true
     ns.Sim.Add("arrow", "Ledger's arrow follows a route stop by stop", {}, simRoute)
   end
-  C_Timer.After(3, function()
+  ns.After(3, function()
     local saved = ns.char and ns.char.arrow
     if saved and saved.map then A.Set(saved.map, saved.x, saved.y, saved.title) end
     A.SyncGuide()

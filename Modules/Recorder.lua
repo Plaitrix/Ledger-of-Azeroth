@@ -153,7 +153,7 @@ Rec.ReadObjectives = readObjectives
 
 ns:On("QUEST_ACCEPTED", function(_, a, b)
   local id = b or a
-  if type(id) == "number" then C_Timer.After(1, function() readObjectives(id) end) end
+  if type(id) == "number" then ns.After(1, function() readObjectives(id) end) end
 end)
 -- Every quest in the log is read again shortly after the log changes.
 local function questLogIDs()
@@ -170,7 +170,7 @@ local queued = false
 local function scanSoon()
   if queued then return end
   queued = true
-  C_Timer.After(0.5, function()
+  ns.After(0.5, function()
     queued = false
     for _, id in ipairs(questLogIDs()) do readObjectives(id) end
   end)

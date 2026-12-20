@@ -122,7 +122,7 @@ ns:Listen("LOOT_ITEM", function(entry)
     local icon = select(10, ns.GetItemInfo(entry.link))
     alert(icon, "Big drop: " .. ns.FormatMoney(value, true), entry.link .. ((entry.qty or 1) > 1 and (" x" .. entry.qty) or ""), "drop")
   end
-  if #list() > 0 then C_Timer.After(0.5, checkTargets) end
+  if #list() > 0 then ns.After(0.5, checkTargets) end
 end)
 ns:Listen("SESSION_RESET", function() T.best = nil end)
 
@@ -180,7 +180,7 @@ end
 
 ns:Listen("READY", function()
   ns:On("BAG_UPDATE_DELAYED", function() if #list() > 0 then checkTargets() end end)
-  C_Timer.NewTicker(2, function()
+  ns.Ticker(2, function()
     local ok, err = pcall(checkFarm)
     if not ok then ns.LogError(err, "farm target") end
   end)

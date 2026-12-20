@@ -152,10 +152,10 @@ ns:Listen("READY", function()
   Ch.Snapshot()
   prune()
   if RequestRaidInfo then pcall(RequestRaidInfo) end
-  if ns.db.settings.playedAtLogin then C_Timer.After(6, Ch.AskPlayed) end
-  C_Timer.NewTicker(TICK, function() Ch.Tick() end)
+  if ns.db.settings.playedAtLogin then ns.After(6, Ch.AskPlayed) end
+  ns.Ticker(TICK, function() Ch.Tick() end)
 end)
-ns:On("PLAYER_LEVEL_UP", function() C_Timer.After(1, Ch.Snapshot) end)
+ns:On("PLAYER_LEVEL_UP", function() ns.After(1, Ch.Snapshot) end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() Ch.Snapshot() end)
 ns:On("PLAYER_LOGOUT", function() Ch.Tick() Ch.Snapshot() end)
 ns:On("PLAYER_UPDATE_RESTING", function() Ch.Snapshot() end)

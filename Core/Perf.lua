@@ -37,7 +37,7 @@ function Perf.Start(secs)
   ns.perf = record
   ns.Print("Speed meter on for " .. ns.FormatDuration(secs) .. ": play as usual (loot, open the mail, the auction house). /loa speed stop ends it early.")
   local token = started
-  timer = C_Timer.After(secs, function() if started == token then Perf.Stop() end end)
+  timer = ns.After(secs, function() if started == token then Perf.Stop() end end)
 end
 
 -- How long each ledger tab takes to draw, in milliseconds.

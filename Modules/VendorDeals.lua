@@ -109,7 +109,7 @@ local function update(withChat)
   if withChat then announce = true end
   if busy then return end
   busy = true
-  C_Timer.After(0.3, function()
+  ns.After(0.3, function()
     busy = false
     if not (MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown()) then return end
     V.Scan()

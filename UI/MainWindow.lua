@@ -242,7 +242,7 @@ local function selectTab(name)
       pcall(list.SetVerticalScroll, list, math.min(back, max or back))
     end
     go()
-    C_Timer.After(0, go)
+    ns.After(0, go)
   end
 end
 
@@ -939,7 +939,7 @@ ns:On("DISPLAY_SIZE_CHANGED", function() MW.ApplyScale() if ns.Options and ns.Op
 -- See-through while you move, so the window does not hide the world.
 local faded = false
 ns:Listen("READY", function()
-  C_Timer.NewTicker(0.2, function()
+  ns.Ticker(0.2, function()
     if not (win and win:IsShown()) then return end
     local s = ns.db.settings
     local moving = s.fadeMoving and GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0 and not ns.MouseOver(win)
@@ -1071,7 +1071,7 @@ local dirty = false
 local function markDirty() dirty = true end
 for _, msg in ipairs({ "MONEY", "LOOT_ITEM", "XP", "SESSION_RESET", "SEGMENT_END", "SALE", "CRAFTED", "CRAFTING_UPDATED", "STATS_IMPORTED", "PVP_MATCH", "WEALTH", "SESSION_PAUSE", "INVENTORY", "COOLDOWNS", "GOALS", "FLIPS", "FARM_SESSION", "GUIDES", "TRACKER", "FARM_TARGET", "AUCTIONS", "SELLLIST", "TRENDS", "REPUTATION", "CHARACTERS", "QUESTS", "WISHLIST", "BIS" }) do ns:Listen(msg, markDirty) end
 ns:Listen("READY", function()
-  C_Timer.NewTicker(1, function()
+  ns.Ticker(1, function()
     if win and win:IsShown() and (dirty or activeTab == "Session") then dirty = false render() end
   end)
 end)

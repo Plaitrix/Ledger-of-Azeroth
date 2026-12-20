@@ -121,7 +121,7 @@ end
 
 ns:Listen("READY", function()
   if ns.db.settings.welcomeShown then return end
-  C_Timer.After(4, function()
+  ns.After(4, function()
     ns.db.settings.welcomeShown = true
     ns.ShowWelcome()
   end)

@@ -220,7 +220,7 @@ local function newSearch(scope, parent, box)
   -- Clicking into the game world takes the focus away: close then too, so
   -- your keys move your character again.
   box:SetScript("OnEditFocusLost", function()
-    C_Timer.After(0.1, function() if frame:IsShown() and not ns.MouseOver(frame) then frame:Hide() end end)
+    ns.After(0.1, function() if frame:IsShown() and not ns.MouseOver(frame) then frame:Hide() end end)
   end)
   frame:Hide()
   return se

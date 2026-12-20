@@ -60,7 +60,7 @@ local bagPending
 local function scanBags()
   if bagPending then return end
   bagPending = true
-  C_Timer.After(3, function()
+  ns.After(3, function()
     bagPending = nil
     local v, top = itemsValue(BAGS)
     if v and ns.char then ns.char.bagValue = v ns.char.bagTop = top snapshot() ns:Fire("WEALTH") end
@@ -75,8 +75,8 @@ end
 ns:Listen("READY", function() snapshot() scanBags() end)
 ns:On("PLAYER_MONEY", snapshot)
 ns:On("BAG_UPDATE_DELAYED", scanBags)
-ns:On("BANKFRAME_OPENED", function() C_Timer.After(0.5, scanBank) end)
-ns:On("PLAYERBANKSLOTS_CHANGED", function() C_Timer.After(0.5, scanBank) end)
+ns:On("BANKFRAME_OPENED", function() ns.After(0.5, scanBank) end)
+ns:On("PLAYERBANKSLOTS_CHANGED", function() ns.After(0.5, scanBank) end)
 
 -- Every character right now: { key, gold, bags, bank, total }.
 function Wl.Characters()

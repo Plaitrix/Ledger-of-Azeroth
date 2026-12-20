@@ -43,6 +43,7 @@ local ns = { db = { settings = {} }, char = {}, IsSecret = function() return fal
 function ns.Print(s) printed[#printed + 1] = s end
 function ns:Listen(m, f) listen[m] = f end
 ns.Sound = { Play = function() end }
+function ns.After(s, f) return C_Timer.After(s, f) end
 ns.Game = { Facing = function() return facing end, MapName = function() return "Zone" end, SetWaypoint = function() return true end, ClearWaypoint = function() end }
 ns.UI = { Panel = function() end, MakeMovable = function() end, RestorePos = function() end,
   W = { ACCENT = { 1, 0.8, 0.3 }, Text = function() return CreateFrame() end } }

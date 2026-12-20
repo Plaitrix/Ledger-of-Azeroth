@@ -356,5 +356,5 @@ ns:Listen("READY", function()
     return
   end
   pending = { seen = s.newsSeen }
-  C_Timer.After(6, tryShow)
+  ns.After(6, tryShow)
 end)

@@ -394,7 +394,7 @@ local function post(name, subject)
   local token = {}
   sending.wait = token
   SendMail(name, subject, "")
-  C_Timer.After(4, function()
+  ns.After(4, function()
     if sending and sending.wait == token then
       M.ready = sending
       sending = nil
@@ -445,7 +445,7 @@ local function prepareSplits(plan, to)
           C_Container.PickupContainerItem(bag, slot)
           if CursorHasItem() then ClearCursor() end
           sending.split[key] = { bag = bag, slot = slot, count = st.count, tries = 0 }
-          C_Timer.After(0.7, sendNext)
+          ns.After(0.7, sendNext)
           return true
         end
       else
@@ -461,7 +461,7 @@ local function prepareSplits(plan, to)
           st.bag, st.slot, st.part = sp.bag, sp.slot, nil
         elseif sp.tries < 6 then
           sp.tries = sp.tries + 1
-          C_Timer.After(0.5, sendNext)
+          ns.After(0.5, sendNext)
           return true
         else
           for j = #list, 1, -1 do if list[j] == st then table.remove(list, j) end end
@@ -572,7 +572,7 @@ ns:On("MAIL_SEND_SUCCESS", function()
     ns.Print("Sent " .. ns.FormatMoney(sending.goldAmount) .. " to " .. M.Label(sending.goldTo) .. ".")
     sending.goldAmount = nil
   end
-  C_Timer.After(0.5, sendNext) -- the bags catch up first
+  ns.After(0.5, sendNext) -- the bags catch up first
 end)
 ns:On("MAIL_FAILED", function()
   if not sending then return end
@@ -587,7 +587,7 @@ ns:On("MAIL_SHOW", function()
   stopAuto()
   if not M.Settings().mailAuto or not C_Timer.NewTicker then return end
   local tries = 0
-  autoTicker = C_Timer.NewTicker(0.5, function()
+  autoTicker = ns.Ticker(0.5, function()
     tries = tries + 1
     if tries > 600 then return stopAuto() end
     if sending or not (SendMailFrame and SendMailFrame:IsShown()) then return end
