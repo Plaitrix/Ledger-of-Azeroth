@@ -1479,9 +1479,32 @@ local function inkHex(hex)
 end
 -- Inline |cAARRGGBB codes in a text: grays follow the theme's text ramp on
 -- every theme, other colors are inked on light themes.
+-- Item qualities, for the game's named color codes (|cnIQ2:) when the game
+-- can't tell us itself.
+local QUALITY_HEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff", "00ccff" }
+local function namedHex(name)
+  local q = tonumber(name:match("^IQ(%d+)$"))
+  if q then
+    local iqc = _G["ITEM_QUALITY_COLORS"]
+    local qc = iqc and iqc[q]
+    if qc and qc.r then return string.format("%02x%02x%02x", math.floor(qc.r * 255 + 0.5), math.floor(qc.g * 255 + 0.5), math.floor(qc.b * 255 + 0.5)) end
+    return QUALITY_HEX[q]
+  end
+  local c = _G[name]
+  if type(c) == "table" and type(c.r) == "number" then
+    return string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+  end
+end
+
 function T.InkText(text)
   if type(text) ~= "string" or not text:find("|c", 1, true) then return text end
-  return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end))
+  text = text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end)
+  -- Newer clients color item links by name (|cnIQ2:...|r): ink those too.
+  text = text:gsub("|cn([%w_]+):", function(name)
+    local hex = namedHex(name)
+    if hex then return "|cff" .. inkHex(hex) end
+  end)
+  return text
 end
 
 -- Colors the kit hands out as shared tables (C.TEXT, C.SUB, W.ACCENT...)

@@ -212,6 +212,9 @@ function AT.Run(allThemes, onDone)
         ns.MainWindow.Show(s.tab)
       elseif s.page then
         ns.Options.Open(s.page)
+        -- Clean pictures: the options window alone, not the ledger behind it.
+        local mw = ns.MainWindow.Frame and ns.MainWindow.Frame()
+        if mw and AT.IsClean() then mw:Hide() end
       elseif s.card then
         if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
         ns.ShareCard.Show("session")
@@ -260,6 +263,8 @@ function AT.Adopt()
     end
   end
 end
+
+function AT.IsClean() return clean ~= nil end
 
 function AT.Clean(on)
   if on then
@@ -375,6 +380,9 @@ function AT.Shots(allThemes)
         ns.MainWindow.Show(s.tab)
       elseif s.page then
         ns.Options.Open(s.page)
+        -- Clean pictures: the options window alone, not the ledger behind it.
+        local mw = ns.MainWindow.Frame and ns.MainWindow.Frame()
+        if mw and AT.IsClean() then mw:Hide() end
       else
         if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
         ns.ShareCard.Show("session")
