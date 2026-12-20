@@ -288,8 +288,11 @@ local function getCell(i)
   if c then return c end
   local W = UI.W
   c = CreateFrame("Frame", nil, hud)
-  c.label = W.Text(c, 10, 0.62, 0.62, 0.66)
-  c.value = W.Text(c, 12, 0.92, 0.92, 0.93)
+  -- The theme's own label and text colors (followed on a theme change), so
+  -- every cell reads the same on light and dark themes.
+  local CL, CT = UI.C and UI.C.LABEL or { 0.62, 0.62, 0.66 }, UI.C and UI.C.TEXT or { 0.92, 0.92, 0.93 }
+  c.label = W.Text(c, 10, CL[1], CL[2], CL[3])
+  c.value = W.Text(c, 12, CT[1], CT[2], CT[3])
   c.track = c:CreateTexture(nil, "ARTWORK")
   c.track:SetTexture("Interface\\Buttons\\WHITE8x8")
   ns.Theme.Tint(c.track, "line", 0.5)
