@@ -26,6 +26,12 @@ end
 local function itemName(id) return ns.GetItemInfo(id) or (ns.db.itemNamesById and ns.db.itemNamesById[id]) or ("item " .. id) end
 local function top(rows, n) while #rows > (n or MAX) do table.remove(rows) end return rows end
 
+-- A right-click on a row with a place opens Ledger's map there.
+local function onMap(map, x, y)
+  local V = MW.views["Map"]
+  if V and V.Show then V.Show(map, x, y, 4) end
+end
+
 local function rares()
   local rows = {}
   for npc, r in pairs(ns.db.rareBook or {}) do
@@ -34,7 +40,9 @@ local function rares()
       rows[#rows + 1] = { icon = "skull", name = r.name or ("Rare " .. npc),
         sub = (last[2] and ns.Game.MapName(last[2]) or "") .. (last[3] and string.format("  %.1f, %.1f", last[3] * 100, last[4] * 100) or ""),
         vals = { tostring(#r.seen), tostring(r.kills or 0), ago(last[1]) }, t = last[1],
-        onClick = (last[2] and last[3]) and function() ns.Arrow.Set(last[2], last[3], last[4], "Rare: " .. (r.name or "?")) end or nil }
+        onClick = (last[2] and last[3]) and function(button)
+          if button == "RightButton" then onMap(last[2], last[3], last[4]) else ns.Arrow.Set(last[2], last[3], last[4], "Rare: " .. (r.name or "?")) end
+        end or nil }
     end
   end
   table.sort(rows, function(a, b) return a.t > b.t end)
@@ -109,7 +117,9 @@ local function notes()
   for map, l in pairs(ns.db.mapNotes or {}) do
     for _, n in ipairs(l) do
       rows[#rows + 1] = { icon = "note", name = n[3], sub = (ns.Game.MapName(map) or "") .. string.format("  %.1f, %.1f", n[1] * 100, n[2] * 100), vals = { ago(n[4]) }, t = n[4] or 0,
-        onClick = function() ns.Arrow.Set(map, n[1], n[2], n[3]) end }
+        onClick = function(button)
+          if button == "RightButton" then onMap(map, n[1], n[2]) else ns.Arrow.Set(map, n[1], n[2], n[3]) end
+        end }
     end
   end
   table.sort(rows, function(a, b) return a.t > b.t end)
@@ -134,8 +144,14 @@ local function walks()
       tip = function(tt)
         tt:AddLine("Click to draw this day's walk on the world map (click again to take it off).", 0.6, 0.6, 0.64, true)
         tt:AddLine("The Nodes & routes panel on the map can make a farming route from it.", 0.6, 0.6, 0.64, true)
+        tt:AddLine("Right-click: this day on Ledger's own map.", 0.6, 0.8, 1, true)
       end,
-      onClick = function()
+      onClick = function(button)
+        if button == "RightButton" and first then
+          local V = MW.views["Map"]
+          if V and V.ShowDay then V.ShowDay(day, first.map) end
+          return
+        end
         if Ar.Showing() == day then Ar.Show(nil) MW.Refresh() return end
         Ar.Show(day)
         if WorldMapFrame and first then
@@ -176,13 +192,13 @@ function V:Render(w)
   }) + GAP
 
   local sets = {
-    { { "Rares", "click a row for the arrow" }, { { "Seen", 50 }, { "Killed", 50 }, { "Last", 70 } }, rares(), "No rares seen yet. Ledger notes every rare on your minimap, target or nameplates.", "skull" },
+    { { "Rares", "click a row for the arrow, right-click for the map" }, { { "Seen", 50 }, { "Killed", 50 }, { "Last", 70 } }, rares(), "No rares seen yet. Ledger notes every rare on your minimap, target or nameplates.", "skull" },
     { { "What mobs drop", "per looted kill, your own loot" }, { { "Looted", 60 }, { "Zone", 130 } }, mobs(), "Loot a mob three times and its drops show here and on its tooltip.", "paw" },
     { { "Flights", "measured as you fly" }, { { "Time", 70 }, { "Cost", 70 }, { "Flown", 50 } }, flights(), "Take a flight path and its time is kept here.", "flight" },
     { { "Fishing", "by zone" }, { { "Catches", 60 }, { "From pools", 70 }, { "Rate", 60 } }, fishing(), "Nothing caught yet.", "fish" },
     { { "Deaths", "newest first" }, { { "Level", 70 }, { "When", 70 } }, deaths(), "No deaths recorded. Keep it up.", "grave" },
     { { "Price alerts", "/loa pricealert [item] <5g" }, { { "Below", 80 }, { "Above", 80 }, { "Now", 80 } }, alerts(), "No price alerts. Right-click an item in any list, or type /loa pricealert.", "coins" },
-    { { "Map notes", "click a row for the arrow" }, { { "Added", 70 } }, notes(), "No notes. /loa note <text> adds one where you stand.", "note",
+    { { "Map notes", "click a row for the arrow, right-click for the map" }, { { "Added", 70 } }, notes(), "No notes. /loa note <text> adds one where you stand.", "note",
       { "Add a note here", function() ns.MapNotes.Command("Note") MW.Refresh() end } },
     { { "Where you walked", "click a day to draw it on the map" }, { { "Points", 60 }, { "", 80 } }, walks(),
       ns.db.settings.trailRecord == false and "Recording is off (Options > Tracking > World book)." or "Walk around a little: Ledger keeps a light trail of where you go, per day.", "boot" },

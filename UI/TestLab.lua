@@ -98,6 +98,39 @@ Lab.TESTS = {
       if ns.RoutePanel then ns.RoutePanel.Toggle(true) end
     end },
   { "trailoff", "Hide the walked line", "The line is gone from the map.", "Hide", function() ns.Archive.Show(nil) end },
+  { "map", "Ledger's map", "The Map tab shows the zone you are in as a picture, with you as an arrow. Mouse wheel zooms at the mouse, dragging moves the map, the coordinates show bottom left.", "Open", function()
+      local V = ns.MainWindow and ns.MainWindow.views["Map"]
+      if V then V.picked = nil ns.MainWindow.Show("Map") end
+    end },
+  { "maplayers", "Map layers", "Nodes go off and on again after two seconds. The other switches on the right of the map work the same way, with a count per layer.", "Flip", function()
+      local ML = ns.MapLayers
+      if not ML then return end
+      ns.MainWindow.Show("Map")
+      local was = ML.On("nodes")
+      ML.Set("nodes", not was)
+      ns.After(2, function() ML.Set("nodes", was) end, "test lab")
+    end },
+  { "mappath", "A patrol on the map", "A red test patrol with arrows is drawn around where you stand, and it is in the list under the map. Right-click its start pin to delete it.", "Draw", function()
+      local ML, G = ns.MapLayers, ns.Game
+      local map, x, y = G.Position()
+      if not (ML and map and x) then ns.Print("No map position here.") return end
+      local function at(dx, dy) return math.max(0.01, math.min(0.99, x + dx)), math.max(0.01, math.min(0.99, y + dy)) end
+      local pts = {}
+      for _, d in ipairs({ { -0.03, -0.02 }, { 0.03, -0.02 }, { 0.04, 0.02 }, { 0, 0.04 }, { -0.04, 0.02 } }) do
+        local px, py = at(d[1], d[2])
+        pts[#pts + 1] = px pts[#pts + 1] = py
+      end
+      ML.AddPath(map, "Test patrol", pts, "patrol", { note = "Made by the test lab" })
+      local V = ns.MainWindow.views["Map"]
+      if V then V.Show(map, x, y, 3) end
+    end },
+  { "mapzones", "Continent and zones", "Zoom out shows the continent; a click on a zone opens that zone. Find me brings you back.", "Zoom out", function()
+      local V = ns.MainWindow and ns.MainWindow.views["Map"]
+      if not V then return end
+      V.picked = nil
+      ns.MainWindow.Show("Map")
+      V.GoOut()
+    end },
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
   { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
   { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },

@@ -74,6 +74,7 @@ local function iconFor(n)
   end
   return FALLBACK_ICONS[n.kind] or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
+Pins.IconFor = iconFor
 
 local function onEnter(self)
   local n = self.node

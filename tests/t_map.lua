@@ -1,0 +1,201 @@
+-- Ledger's own map: the canvas arithmetic, the layers, saved paths, the walk
+-- recorder and the Map tab. Run: lua5.1 t_map.lua <addon root>
+-- The game stubs are the ones of t_qol.lua (everything above its first test).
+local root = arg[1]
+local src = io.open(root .. "/tests/t_qol.lua"):read("*a")
+local head = assert(src:match("^(.-)\n%-%- 1%.5%.0 comfort features"), "t_qol.lua head not found")
+-- Map art for zone 1429 (a 1002 x 668 picture in 256 px tiles), one explored
+-- piece, a continent above it and two flight points.
+local preload = [[
+C_Map.GetMapArtLayers = function(id) if id == 1429 or id == 1415 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end return {} end
+C_Map.GetMapArtLayerTextures = function(id) local t = {} for i = 1, 12 do t[i] = 9000 + i end return t end
+C_Map.GetMapInfo = function(id)
+  if id == 1415 then return { mapID = 1415, name = "Eastern Kingdoms", mapType = 2, parentMapID = 947 } end
+  if id == 947 then return { mapID = 947, name = "Azeroth", mapType = 1, parentMapID = 0 } end
+  return { mapID = id, name = "Elwynn Forest", mapType = 3, parentMapID = 1415 }
+end
+C_Map.GetMapInfoAtPosition = function(id, x, y) if id == 1415 then return { mapID = 1429, name = "Elwynn Forest" } end end
+C_MapExplorationInfo = { GetExploredMapTextures = function() return { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = { 1, 2 } } } end }
+C_TaxiMap = { GetTaxiNodesForMap = function() return { { name = "Goldshire", position = { x = 0.42, y = 0.65 } }, { name = "Far away", position = { x = 0.9, y = 0.1 }, isUndiscovered = true } } end }
+]]
+local chunk = assert(loadstring(head:gsub("\nlocal ns = {}\n", "\n" .. preload .. "local ns = {}\n", 1) .. "\nreturn ns, fire, UIK", "=qol-head"))
+local ns = chunk()
+local function near(a, b) return math.abs(a - b) < 1e-6 end
+local MC, ML, MW = ns.MapCanvas, ns.MapLayers, ns.MainWindow
+assert(MC and ML and MW.views["Map"], "map parts loaded")
+
+-- Layout: zoomed out the whole map fits and sits in the middle.
+local s, ox, oy, cx, cy, zoom = MC.Layout(600, 400, 1000, 500, 1, 0.9, 0.9)
+assert(near(s, 0.6) and near(ox, 0) and near(oy, 50) and cx == 0.5 and cy == 0.5 and zoom == 1, "fit")
+-- Zoomed in, the centre is kept inside the map.
+s, ox, oy, cx, cy = MC.Layout(600, 400, 1000, 500, 4, 0, 1)
+assert(near(s, 2.4) and near(cx, 0.125) and near(ox, 0) and near(cy, 1 - 200 / 1200) and near(oy, 400 - 1200), "clamped to the edges")
+assert(select(6, MC.Layout(600, 400, 1000, 500, 99)) == MC.MAX_ZOOM and select(6, MC.Layout(600, 400, 1000, 500, 0)) == 1, "zoom limits")
+-- Zooming at the mouse keeps the spot under the mouse.
+local ncx, ncy = MC.ZoomAt(600, 400, 1000, 500, 4, 0.25, 0.4, 150, 100)
+local s2, ox2, oy2 = MC.Layout(600, 400, 1000, 500, 4, ncx, ncy)
+assert(near(ox2 + 0.25 * 1000 * s2, 150) and near(oy2 + 0.4 * 500 * s2, 100), "zoom at the mouse")
+print("layout ok")
+
+-- The nearest line.
+local lines = { { pts = { 0.1, 0.1, 0.9, 0.1 } }, { pts = { 0.1, 0.5, 0.5, 0.5, 0.5, 0.9 }, loop = true } }
+assert(MC.NearestPath(lines, 0.5, 0.105, 1000, 1000, 6) == 1, "on the first line")
+assert(MC.NearestPath(lines, 0.5, 0.2, 1000, 1000, 6) == nil, "too far from any line")
+assert(MC.NearestPath(lines, 0.3, 0.7, 1000, 1000, 6) == 2, "on the closing side of the loop")
+assert(MC.NearestPath({}, 0.5, 0.5, 100, 100) == nil)
+-- Explored pieces: 300 x 200 in 256 px tiles = two tiles side by side.
+local pieces = MC.ExploredPieces({ w = 300, h = 200, x = 100, y = 50, files = { 1, 2 } }, 256, 256)
+assert(#pieces == 2 and pieces[1].w == 256 and pieces[1].h == 200 and near(pieces[1].v, 200 / 256) and pieces[1].u == 1, "first piece")
+assert(pieces[2].x == 356 and pieces[2].w == 44 and near(pieces[2].u, 44 / 64) and pieces[2].file == 2, "second piece is cut")
+print("lines and pieces ok")
+
+-- The game layer.
+local art = ns.Game.MapArt(1429)
+assert(art and art.cols == 4 and art.rows == 3 and #art.tiles == 12 and art.w == 1002, "map art")
+assert(ns.Game.MapArt(5) == nil, "no art")
+assert(#ns.Game.MapExplored(1429) == 1 and ns.Game.MapExplored(1429)[1].x == 100)
+local taxi = ns.Game.TaxiNodes(1429)
+assert(#taxi == 2 and taxi[1].known and not taxi[2].known and taxi[1].x == 0.42)
+local px, py = ns.Game.PositionOn(1429)
+assert(px == 0.5 and py == 0.4, "position on a map")
+
+-- Layers: on and off, counts, what a broken layer does.
+local db = ns.db
+db.mapPaths, db.mapNotes, db.routes = nil, nil, {}
+for _, l in ipairs(ML.List()) do assert(type(l.id) == "string" and l.name and l.icon, "layer " .. tostring(l.id)) end
+assert(ML.On("routes") and not ML.On("vendors") and not ML.On("nope"), "defaults")
+ML.Set("vendors", true) assert(ML.On("vendors")) ML.Set("vendors", false) assert(not ML.On("vendors"))
+local p = assert(ML.AddPath(1429, "Hogger|c patrol", { 0.2, 0.2, 0.3, 0.25, 0.4, 0.2, 7, 7 }, "patrol", { npc = 448 }))
+assert(p.name == "Hoggerc patrol" and #p.pts == 6 and p.kind == "patrol" and p.npc == 448, "path cleaned: " .. p.name)
+assert(not ML.AddPath(1429, "x", { 0.5 }) and not ML.AddPath("no", "x", { 0, 0, 1, 1 }), "bad paths refused")
+ns.MapNotes.Add(1429, 0.3, 0.3, "Chest here")
+ns.Routes.New(1429, "Copper loop", { 0.1, 0.1, 0.2, 0.1, 0.2, 0.2 })
+local pins, paths, counts = ML.Collect(1429, {})
+assert(counts.paths == 1 and counts.notes == 1 and counts.routes == 1 and counts.flights == 2, "counts")
+assert(counts.vendors == nil, "a layer that is off gives nothing")
+local onlyPins, onlyPaths = ML.Collect(1429, {}, { notes = true })
+assert(#onlyPins == 1 and #onlyPaths == 0 and onlyPins[1].title == "Chest here" and onlyPins[1].layer == "notes", "only one layer")
+local logged = 0
+local oldLog = ns.LogError
+ns.LogError = function() logged = logged + 1 end
+ML.Add({ id = "broken", name = "Broken", icon = "other", pins = function() error("boom") end, paths = function() return { { pts = { 0.1 } }, { pts = { 0, 0, 1, 1 } } } end })
+pins, paths, counts = ML.Collect(1429, {})
+assert(logged == 1 and counts.broken == 1, "a broken layer is skipped, a bad line dropped")
+ML.Add({ id = "broken", name = "Broken", icon = "other", pins = function() return { { x = 2, y = 0.5 }, { x = 0.5, y = 0.5, title = "ok" } } end })
+pins, paths, counts = ML.Collect(1429, {})
+assert(counts.broken == 1, "pins off the map are dropped")
+ns.LogError = oldLog
+ML.BY_ID.broken = nil
+for i, l in ipairs(ML.LAYERS) do if l.id == "broken" then table.remove(ML.LAYERS, i) break end end
+local zones = ML.Maps()
+assert(zones[1] and zones[1].map == 1429 and zones[1].n >= 3, "zones with something on them")
+local r = ML.AsRoute(1429, p)
+assert(r.map == 1429 and r.pts == p.pts and r.loop == false)
+print("layers ok")
+
+-- Rares: a pin per sighting, a line through two or more.
+db.rareBook = { [448] = { name = "Hogger", kills = 2, seen = { { ns.Time() - 7200, 1429, 0.25, 0.75 }, { ns.Time() - 60, 1429, 0.27, 0.78 }, { ns.Time(), 12, 0.5, 0.5 } } } }
+pins, paths = ML.Collect(1429, {}, { rares = true })
+assert(#pins == 2 and #paths == 1 and pins[2].size > pins[1].size and paths[1].title:find("Hogger"), "rare sightings")
+-- The guide you run: its "go to" steps, numbered.
+local g = ns.Guides.Add and ns.Guides.Add({ name = "Map test", map = 1429, steps = { "Buy a pick", "To the mine [go 40.5 60]", "Then here [go 45, 62]" } })
+if g then
+  ns.char.guideRun = { id = g.id, step = 2, ticks = {} }
+  pins, paths = ML.Collect(1429, {}, { guide = true })
+  assert(#pins == 2 and pins[1].label == "2" and near(pins[1].x, 0.405) and #paths == 1, "guide steps on the map")
+  ns.char.guideRun = nil
+end
+
+-- Walking a path: points are added as you move, the walk is saved slimmer.
+local pos = { 0.5, 0.4 }
+local oldPos = ns.Game.Position
+ns.Game.Position = function() return 1429, pos[1], pos[2] end
+assert(ML.RecordStart("My walk", "path") and ML.Recording(), "recording")
+assert(not ML.RecordTick(), "standing still adds nothing")
+for i = 1, 20 do pos[1] = 0.5 + i * 0.01 ML.RecordTick() end
+for i = 1, 20 do pos[2] = 0.4 + i * 0.01 ML.RecordTick() end
+assert(#ML.Recording().pts == 82, "41 points")
+local walked = assert(ML.RecordStop())
+assert(not ML.Recording() and walked.src == "walk" and #walked.pts == 6, "a corner is three points, got " .. #walked.pts / 2)
+assert(select(2, ML.RecordStop()), "nothing to stop")
+ML.RecordStart("drop", "path")
+assert(ML.RecordStop(true) == nil and #ML.Paths(1429) == 2, "cancel keeps nothing")
+local out = {}
+local oldPrint = ns.Print
+ns.Print = function(...) out[#out + 1] = table.concat({ ... }, " ") end
+ML.Command("start patrol Old Blanchy")
+pos[1] = 0.6 ML.RecordTick()
+assert(ML.Recording().kind == "patrol" and ML.Recording().name == "Old Blanchy", "/loa path start patrol <name>")
+ML.Command("stop")
+assert(out[#out]:find("Old Blanchy") and #ML.Paths(1429) == 3 and ML.Paths(1429)[3].kind == "patrol", out[#out])
+ML.Command("list")
+assert(out[#out]:find("Old Blanchy"), "list")
+ML.Command("what")
+assert(out[#out]:find("Usage"), "usage")
+SlashCmdList.LEDGEROFAZEROTH("path list")
+ns.Print = oldPrint
+ns.Game.Position = oldPos
+-- Deleting can be undone.
+assert(ML.RemovePath(1429, walked) and #ML.Paths(1429) == 2 and not ML.RemovePath(1429, walked))
+ns.Undo.Undo()
+assert(#ML.Paths(1429) == 3, "undo brings the path back")
+print("paths ok")
+
+-- The canvas: it draws tiles, lines and pins, and skips what is off view.
+local parent = CreateFrame("Frame", nil, UIParent)
+parent:SetSize(900, 700)
+parent:SetPoint("CENTER")
+local c = MC.New(parent)
+c:SetPoint("TOPLEFT")
+c:SetSize(600, 400)
+local changedTo
+c.onMap = function(id) changedTo = id end
+c:SetMap(1429)
+assert(changedTo == 1429 and c.artInfo and near(c.s, math.min(600 / 1002, 400 / 668)), "map set")
+assert(c.counts.paths == 3 and c.shownPins >= 6 and c.shownLines > 0, "pins and lines drawn")
+local allPins = c.shownPins
+c:CenterOn(0.25, 0.75, 8)
+assert(c.zoom == 8 and c.shownPins < allPins and c.shownPins >= 1, "zoomed in on the rare: fewer pins drawn")
+c:CenterOn(5, 5, 2)
+assert(c.cx <= 0.75 + 1e-9 and c.cy <= 0.75 + 1e-9, "the view stays on the map")
+c:SetMap(5)
+assert(not c.artInfo and c.zoom == 1, "a map without a picture still works")
+c.only = { notes = true }
+c:SetMap(1429)
+assert(c.counts.notes == 1 and c.counts.paths == nil, "a canvas can show only some layers")
+c.extraPaths = { { pts = { 0.1, 0.1, 0.2, 0.2 }, dots = true } }
+c.extraPins = { { x = 0.1, y = 0.1, icon = "star" } }
+c.Redraw()
+assert(c.shownPins == 2, "extra pins on top")
+print("canvas ok")
+
+-- The Map tab: opens, draws, a path can be drawn by hand.
+local V = MW.views["Map"]
+MW.Show("Map")
+assert(MW.Current() == "Map" and V.canvas and V.canvas.mapID == 1429, "tab open on the zone you are in")
+V.DrawStart("patrol")
+assert(V.Drawing() and V.Drawing().map == 1429)
+V.canvas.onClick(0.3, 0.3, "LeftButton")
+V.canvas.onClick(0.4, 0.3, "LeftButton")
+V.canvas.onClick(0.9, 0.9, "LeftButton")
+V.canvas.onClick(0, 0, "RightButton")
+assert(#V.Drawing().pts == 4, "right-click takes the last point away")
+V.Drawing().name = "Drawn patrol"
+local saved = assert(V.DrawSave())
+assert(saved.kind == "patrol" and saved.src == "draw" and not V.Drawing() and #ML.Paths(1429) == 4, "drawn path saved")
+V.DrawStart("path") V.DrawCancel()
+assert(not V.Drawing())
+-- The continent: a click goes into the zone under it, zoom out goes back.
+assert(V.GoOut() and V.MapID() == 1415, "zoom out to the continent")
+V.canvas.onClick(0.5, 0.5, "LeftButton")
+assert(V.MapID() == 1429, "a click on the continent opens the zone")
+-- Menus build without errors.
+V.canvas.onClick(0.5, 0.5, "RightButton")
+V.canvas.onPin({ x = 0.2, y = 0.2, title = "Hogger patrol", layer = "paths", key = saved }, "RightButton")
+assert(#V.PathMenu(1429, saved) >= 6)
+V.Show(1429, 0.25, 0.75, 4)
+assert(V.canvas.zoom == 4 and near(V.canvas.cx, 0.25), "show a spot")
+SlashCmdList.LEDGEROFAZEROTH("map")
+print("tab ok")
+
+print("MAP OK")

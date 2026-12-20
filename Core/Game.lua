@@ -129,6 +129,79 @@ end
 -- mapID, x, y (0-1), from the existing Compat helper.
 function G.Position() return ns.GetPlayerMapPosition() end
 
+-- Where you are on a given map (a zone, or the continent it is on): x, y
+-- from 0 to 1, or nil when you are not on it.
+function G.PositionOn(id)
+  local pos = id and call(CM, "GetPlayerMapPosition", id, "player")
+  if type(pos) ~= "table" or not pos.GetXY then return nil end
+  local ok, x, y = pcall(pos.GetXY, pos)
+  if not ok or ns.IsSecret(x) or ns.IsSecret(y) or type(x) ~= "number" or type(y) ~= "number" then return nil end
+  if x <= 0 and y <= 0 then return nil end
+  return x, y
+end
+-- A map's details: { mapID, name, mapType, parentMapID }. mapType: 0 cosmic,
+-- 1 world, 2 continent, 3 zone, 4 dungeon, 5 micro, 6 orphan.
+function G.MapInfo(id)
+  local info = id and call(CM, "GetMapInfo", id)
+  return type(info) == "table" and info or nil
+end
+-- The map under a spot of another map (the zone you point at on a continent).
+function G.MapAt(id, x, y)
+  local info = id and call(CM, "GetMapInfoAtPosition", id, x, y)
+  return type(info) == "table" and info or nil
+end
+function G.MapChildren(id, mapType, all)
+  local list = id and call(CM, "GetMapChildrenInfo", id, mapType, all)
+  return type(list) == "table" and list or {}
+end
+-- The picture of a map: its size in map pixels, the size of one tile and
+-- the tile files, row by row. nil when the game has no art for the map.
+function G.MapArt(id)
+  local layers = id and call(CM, "GetMapArtLayers", id)
+  local layer = type(layers) == "table" and layers[1]
+  if type(layer) ~= "table" or not (layer.layerWidth and layer.tileWidth) then return nil end
+  local tiles = call(CM, "GetMapArtLayerTextures", id, 1)
+  if type(tiles) ~= "table" or #tiles == 0 then return nil end
+  local tw, th = layer.tileWidth, layer.tileHeight or layer.tileWidth
+  if tw <= 0 or th <= 0 or layer.layerWidth <= 0 or (layer.layerHeight or 0) <= 0 then return nil end
+  return { w = layer.layerWidth, h = layer.layerHeight, tw = tw, th = th, tiles = tiles,
+    cols = math.ceil(layer.layerWidth / tw), rows = math.ceil(layer.layerHeight / th) }
+end
+-- The parts of a map this character has explored, drawn over the picture:
+-- { { w, h, x, y, files = {} }, ... } in map pixels.
+function G.MapExplored(id)
+  local E = _G["C_MapExplorationInfo"]
+  local list = id and call(E, "GetExploredMapTextures", id)
+  local out = {}
+  for _, e in ipairs(type(list) == "table" and list or {}) do
+    if type(e) == "table" and type(e.fileDataIDs) == "table" and (e.textureWidth or 0) > 0 and (e.textureHeight or 0) > 0 then
+      out[#out + 1] = { w = e.textureWidth, h = e.textureHeight, x = e.offsetX or 0, y = e.offsetY or 0, files = e.fileDataIDs }
+    end
+  end
+  return out
+end
+-- Flight points on a map: { { name, x, y, known }, ... }.
+function G.TaxiNodes(id)
+  local T = _G["C_TaxiMap"]
+  local list = id and call(T, "GetTaxiNodesForMap", id)
+  local out = {}
+  for _, n in ipairs(type(list) == "table" and list or {}) do
+    local x, y
+    if type(n) == "table" and type(n.position) == "table" then
+      if n.position.GetXY then
+        local ok, px, py = pcall(n.position.GetXY, n.position)
+        if ok then x, y = px, py end
+      else
+        x, y = n.position.x, n.position.y
+      end
+    end
+    if type(x) == "number" and type(y) == "number" and type(n.name) == "string" then
+      out[#out + 1] = { name = n.name, x = x, y = y, known = not n.isUndiscovered }
+    end
+  end
+  return out
+end
+
 function G.CanWaypoint(mapID)
   if not (CM and CM.SetUserWaypoint) then return false end
   if CM.CanSetUserWaypointOnMap then return call(CM, "CanSetUserWaypointOnMap", mapID) == true end

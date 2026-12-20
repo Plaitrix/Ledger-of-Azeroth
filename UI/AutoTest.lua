@@ -29,7 +29,8 @@ local function collect(f, texts, buttons, depth)
       end
     end
   end
-  if f.GetObjectType and f:GetObjectType() == "Button" and f ~= nil then buttons[#buttons + 1] = f end
+  -- Pins on a map lie over each other on purpose (layoutFree).
+  if f.GetObjectType and f:GetObjectType() == "Button" and not rawget(f, "layoutFree") then buttons[#buttons + 1] = f end
   if f.GetChildren then
     for _, c in ipairs({ f:GetChildren() }) do collect(c, texts, buttons, depth + 1) end
   end

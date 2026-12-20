@@ -118,6 +118,10 @@ local function run(msg)
     ns.MapNotes.Command(arg)
   elseif cmd == "arrow" or cmd == "way" then
     ns.Arrow.Command(arg)
+  elseif cmd == "map" then
+    ns.MainWindow.Show("Map")
+  elseif cmd == "path" or cmd == "paths" or cmd == "patrol" then
+    ns.MapLayers.Command(cmd == "patrol" and arg ~= "" and ("start patrol " .. arg) or arg)
   elseif cmd == "routes" or cmd == "route" or cmd == "nodes" then
     ns.RoutePanel.Open()
   elseif cmd == "welcome" then
@@ -328,6 +332,8 @@ local function run(msg)
     print("  /loa theme [name]  - appearance options, or switch theme (ledger, oldschool, slate, frost, neon, horde, alliance, void, contrast)")
     print("  /loa mail  - show the Send to alts panel")
     print("  /loa routes  - open the map with the Nodes & routes panel")
+    print("  /loa map  - Ledger's own map, with a switch per layer (routes, paths, nodes, rares, your walk)")
+    print("  /loa path start [patrol] <name> | stop | cancel | list  - record a path or a patrol by walking it")
     print("  /loa bankalt add | remove <name>  - mark a bank alt (also one on another account)")
     print("  /loa goals | flips  - open the gold goals or the flips tab")
     print("  /loa goal <gold> [days] [me] [note]  - add a gold goal (me = this character only), e.g. /loa goal 50 Dual spec")

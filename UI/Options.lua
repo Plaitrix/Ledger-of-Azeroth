@@ -816,6 +816,8 @@ local function buildPages(parent)
     { "/loa pricealert [item] <5g", "A popup when an item's auction price drops below (or goes above, >) a price" },
     { "/loa collect", "Collect all money and items from the open mailbox" },
     { "/loa arrow 45 60", "Ledger's arrow to a spot on this map (also: route <name>, clear, game)" },
+    { "/loa map", "Ledger's own map: routes, paths, nodes, rares and where you walked, each a layer you can switch" },
+    { "/loa path start [patrol] <name>", "Record a path or a patrol by walking it; /loa path stop saves it (cancel, list)" },
     { "/loa chat main | tab | quiet", "Where Ledger's own chat lines go; /loa log shows what it wrote" },
     { "/loa reset ui", "Put every Ledger window back where it started" },
     { "/loa trim [days]", "Remove single records older than a year (totals stay)" },

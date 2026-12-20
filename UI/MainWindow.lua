@@ -18,7 +18,7 @@ local activeTab = "Session"
 -- Tabs in the sidebar, grouped by topic and A-Z inside each group.
 local TAB_GROUPS = {
   { "Money", { "Characters", "Goals", "Profit", "Stats", "Wealth" } },
-  { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Session" } },
+  { "Farming", { "Farms", "Gathering", "Guides", "Loot", "Map", "Session" } },
   { "Selling", { "Crafting", "Flips", "Items", "Sales" } },
   { "Adventure", { "Activity", "Combat", "Field notes", "Leveling", "Reputation", "Runs", "Wish list" } },
 }
@@ -42,6 +42,7 @@ local NAV = {
   Guides = { "Interface\\Icons\\INV_Misc_Map_01", "Where to farm, measured in gold per hour at today's prices. Beta." },
   Runs = { "Interface\\Icons\\INV_Misc_Key_03", "Dungeons, raids and battlegrounds, with loot per boss." },
   Gathering = { "Interface\\Icons\\Trade_Mining", "Nodes gathered and skinning by zone." },
+  Map = { "Interface\\Icons\\INV_Misc_Map02", "Ledger's own map: routes, paths and patrols, nodes, rares, notes and where you walked." },
   Crafting = { "Interface\\Icons\\Trade_BlackSmithing", "Craft, sell raw, or farm instead." },
   Activity = { "Interface\\Icons\\INV_Misc_Book_09", "What you did today, this week and this month: auctions, skills, quests, travel and more." },
   ["Field notes"] = { "Interface\\Icons\\INV_Misc_Note_01", "Rares, mob drops, flights, fishing, training costs, deaths and your map notes." },

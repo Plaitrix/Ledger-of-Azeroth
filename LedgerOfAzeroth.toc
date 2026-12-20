@@ -64,6 +64,7 @@ Modules\Recorder.lua
 Modules\WorldBook.lua
 Modules\Upkeep.lua
 Modules\Archive.lua
+Modules\MapLayers.lua
 Modules\FarmLots.lua
 Modules\Backup.lua
 Modules\Comfort.lua
@@ -92,6 +93,8 @@ UI\GuideEditor.lua
 UI\Pins.lua
 UI\Arrow.lua
 UI\MapNotes.lua
+UI\MapCanvas.lua
+UI\MapView.lua
 UI\WhatsNew.lua
 UI\ThemeEditor.lua
 UI\Options.lua
