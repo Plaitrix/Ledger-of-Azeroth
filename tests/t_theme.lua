@@ -226,6 +226,17 @@ fsx:SetText("|cffffd100Gold|r")
 T.Use("slate", true)
 assert(not T.IsLight() and T.InkText("|cffffd100x|r") == "|cffffd100x|r")
 T.Use("book", true)
+-- A backdrop in the theme's accent follows the accent to the next theme.
+T.Use("neon", true)
+local chip = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+UI.W.Box(chip)
+local A1 = T.C("accent")
+chip:SetBackdropColor(A1[1], A1[2], A1[3], 0.22)
+T.Use("horde", true)
+local A2 = T.C("accent")
+local cr, cg, cb = chip:GetBackdropColor()
+assert(math.abs(cr - A2[1]) < 0.01 and math.abs(cg - A2[2]) < 0.01 and math.abs(cb - A2[3]) < 0.01, "accent fill followed: " .. cr .. " " .. cg .. " " .. cb)
+T.Use("book", true)
 -- every corner shape lays out
 for _, c in ipairs(T.CORNERS) do
   T.SetValue({ "shape", "card", "corner" }, c[1])

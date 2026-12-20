@@ -14,6 +14,7 @@ UI.Theme = T
 
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\"
+local themeKeyOf -- defined with the text colors, used by skins too
 local FONTS = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Fonts\\"
 
 ---------------------------------------------------------------------------
@@ -1198,6 +1199,8 @@ local function applySkin(s)
   if s.noBorder then shape = { corner = shape.corner, corners = shape.corners, radius = shape.radius, border = 0 } end
   layout(s, shape)
   local rc = ROLE_COLORS[role] or ROLE_COLORS.box
+  if s.reqF and s.reqFKey then local c = T.C(s.reqFKey) s.reqF = { c[1], c[2], c[3], s.reqF[4] } end
+  if s.reqB and s.reqBKey then local c = T.C(s.reqBKey) s.reqB = { c[1], c[2], c[3], s.reqB[4] } end
   local fc = s.reqF and fillFor(s, unpack(s.reqF)) or T.C(rc[1])
   local bc = s.reqB and borderFor(s, unpack(s.reqB)) or T.C(rc[2])
   local op = (role == "window" or role == "sidebar" or role == "hud") and (themeSettings().opacity or 1) or 1
@@ -1219,6 +1222,8 @@ function T.Skin(f, role, opts)
     skins[f] = s
     f.SetBackdropColor = function(_, r, g, b, a)
       s.reqF = { r, g, b, a or 1 }
+      -- One of the theme's own colors (W.ACCENT...): follow it on a theme change.
+      s.reqFKey = (themeKeyOf and not isGrayC(r, g, b)) and themeKeyOf(r, g, b) or nil
       local c = fillFor(s, r, g, b, a)
       local op = (s.role == "window" or s.role == "sidebar" or s.role == "hud") and (themeSettings().opacity or 1) or 1
       s.fillC = { c[1], c[2], c[3], c[4] * op * (s.fillScale or 1) }
@@ -1226,6 +1231,7 @@ function T.Skin(f, role, opts)
     end
     f.SetBackdropBorderColor = function(_, r, g, b, a)
       s.reqB = { r, g, b, a or 1 }
+      s.reqBKey = (themeKeyOf and not isGrayC(r, g, b)) and themeKeyOf(r, g, b) or nil
       local c = borderFor(s, r, g, b, a)
       s.borderC = { c[1], c[2], c[3], c[4] * (s.borderScale or 1) }
       T.Paint(s)
@@ -1400,7 +1406,6 @@ function T.Gray(l)
   return c[1], c[2], c[3]
 end
 
-local themeKeyOf
 local function isGray(r, g, b)
   return type(r) == "number" and type(g) == "number" and type(b) == "number"
     and math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051
@@ -1439,7 +1444,7 @@ end
 -- Colored text (quality colors, green and red amounts, links) must be
 -- readable on every theme: keep the hue, and move the lightness until it
 -- reaches INK_MIN contrast against the window color.
-local INK_MIN = 4
+local INK_MIN = 4.5
 local inkCache = {}
 function T.Ink(r, g, b)
   if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return r, g, b end
@@ -1454,13 +1459,25 @@ function T.Ink(r, g, b)
     l = 0.2 + (l - 0.4) * 0.23
     nr, ng, nb = rgb(h, sat, l)
   end
+  -- Text sits on the window and on cards laid over it: it has to read on both.
   local bg = cur.color and cur.color.window
-  if bg and T.Contrast and T.Contrast({ nr, ng, nb }, bg) < INK_MIN then
+  local card = cur.color and cur.color.card
+  local bg2
+  if bg and card then
+    local a = card[4] or 1
+    bg2 = { bg[1] + (card[1] - bg[1]) * a, bg[2] + (card[2] - bg[2]) * a, bg[3] + (card[3] - bg[3]) * a }
+  end
+  local function worst(c)
+    local k = T.Contrast(c, bg)
+    if bg2 then k = math.min(k, T.Contrast(c, bg2)) end
+    return k
+  end
+  if bg and T.Contrast and worst({ nr, ng, nb }) < INK_MIN then
     local toward = cur.light and 0 or 1
     for _ = 1, 30 do
       l = l + (toward - l) * 0.08
       nr, ng, nb = rgb(h, sat, l)
-      if T.Contrast({ nr, ng, nb }, bg) >= INK_MIN then break end
+      if worst({ nr, ng, nb }) >= INK_MIN then break end
     end
   end
   if key then inkCache[key] = { nr, ng, nb, th = cur } end
