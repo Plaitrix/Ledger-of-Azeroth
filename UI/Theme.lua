@@ -1038,7 +1038,11 @@ end
 
 local function art(s, a)
   local f, r = s.f, s.r or 0
+  -- Art layers are plain rectangles: on shaped corners (scoop, cut, notch...)
+  -- keep them out of the corner squares, or they fill in what the shape cut away.
   local inset = math.floor(r * 0.3 + 0.5)
+  if s.corner and s.corner ~= "square" and s.corner ~= "round" then inset = r end
+  if s.corner == "round" then inset = math.floor(r * 0.5 + 0.5) end
   if a and a.tex and a.tex ~= "" and (a.alpha or 0) > 0 then
     local p = texPath(a.tex)
     s.art:SetTexture(p, "REPEAT", "REPEAT")
