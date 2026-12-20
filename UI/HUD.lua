@@ -176,6 +176,24 @@ H.SOURCES = {
       if n == 0 then return nil end
       return acc(tostring(n))
     end },
+  { id = "reset", name = "Reset timers", label = "Reset",
+    tip = "Time to the daily reset, and to the weekly reset (raids and weekly lockouts).",
+    get = function()
+      local d, w = ns.Upkeep and ns.Upkeep.Resets()
+      if not d then return nil end
+      local function short(s) return s >= 86400 and (math.floor(s / 86400) .. "d " .. math.floor(s % 86400 / 3600) .. "h")
+        or (math.floor(s / 3600) .. "h " .. math.floor(s % 3600 / 60) .. "m") end
+      return short(d) .. (w and ("  |cff999999week|r " .. short(w)) or "")
+    end },
+  { id = "durability", name = "Durability", label = "Gear",
+    tip = "How worn your most worn item is (red under your warning level, set in Options > Tracking > Upkeep).",
+    get = function()
+      local low = ns.Upkeep and ns.Upkeep.Durability()
+      if not low then return nil end
+      local pct = math.floor(low * 100 + 0.5)
+      local warn = ns.db.settings.durabilityWarn or 20
+      return ((pct <= warn and "|cffff6060") or "") .. pct .. "%" .. ((pct <= warn and "|r") or "")
+    end },
 }
 H.BY_ID = {}
 for _, s in ipairs(H.SOURCES) do H.BY_ID[s.id] = s end

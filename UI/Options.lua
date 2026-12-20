@@ -376,6 +376,9 @@ local function buildPages(parent)
         { "Also set the game's marker", W.Toggle(p.c, function() return S().arrowGame end,
           function(v) S().arrowGame = v and true or nil end),
           "Also puts the game's own map marker on the same spot. Off: only Ledger's arrow." })
+  p:Row({ "Show my map notes", W.Toggle(p.c, function() return S().mapNotes ~= false end,
+          function(v) S().mapNotes = v ns.MapNotes.Refresh() end),
+          "Your own notes on the world map and minimap. /loa note <text> adds one where you stand; click a note for the arrow, Shift-right-click deletes it." })
   p:Section("Look")
   p:Row({ "Pin size", W.Slider(p.c, 4, 20, 1, function() return S().pinSizeWorld end,
           function(v) S().pinSizeWorld, S().pinSizeMinimap = v, v afterPinChange() end) },
@@ -470,6 +473,29 @@ local function buildPages(parent)
   p:Section("Flips")
   p:Row({ "Track auction house flips", W.Toggle(p.c, function() return S().flipTrack ~= false end, function(v) S().flipTrack = v end),
           "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
+  p:Section("Upkeep")
+  local function other(list) return ns.Upkeep and ns.Upkeep.Other(list) end
+  p:Row({ "Repair at vendors", W.Toggle(p.c, function() return S().autoRepair end, function(v) S().autoRepair = v and true or nil end),
+          "Off by default, because many addons do this too. On: repairs everything when you open a vendor who repairs. Ledger leaves it to a repair addon when one is loaded" ..
+          (other(ns.Upkeep.REPAIR_ADDONS) and (" (now: " .. other(ns.Upkeep.REPAIR_ADDONS) .. ")") or "") .. "." },
+        { "Use guild bank gold first", W.Toggle(p.c, function() return S().repairGuild end, function(v) S().repairGuild = v and true or nil end),
+          "Repairs with the guild bank when your guild lets you." })
+  p:Row({ "Sell grey items at vendors", W.Toggle(p.c, function() return S().sellJunk end, function(v) S().sellJunk = v and true or nil end),
+          "Off by default. On: sells grey items when you open a vendor, 12 at most each time so you can buy all of them back. Items on your keep list stay. Ledger leaves it to a junk addon when one is loaded" ..
+          (other(ns.Upkeep.JUNK_ADDONS) and (" (now: " .. other(ns.Upkeep.JUNK_ADDONS) .. ")") or "") .. "." },
+        { "Warn when gear is worn at", W.Slider(p.c, 0, 50, 5, function() return S().durabilityWarn or 20 end, function(v) S().durabilityWarn = v end, function(v) return v == 0 and "off" or (v .. "%") end),
+          "A popup when your most worn item gets this low. 0 turns it off." })
+  p:Row({ "Collect all button in the mailbox", W.Toggle(p.c, function() return S().mailCollect ~= false end, function(v) S().mailCollect = v end),
+          "A Collect all button on the inbox: takes money and items from every letter, skips cash on delivery, stops when the bags are full." })
+  p:Section("World book")
+  p:Row({ "Alert when a rare is near", W.Toggle(p.c, function() return S().rareAlert ~= false end, function(v) S().rareAlert = v end),
+          "A popup when a rare shows on your minimap, your target or a nameplate. Ledger also keeps where and when you saw each rare." },
+        { "Point the arrow at rares", W.Toggle(p.c, function() return S().rareArrow end, function(v) S().rareArrow = v and true or nil end),
+          "Ledger's arrow points to a rare when it shows up." })
+  p:Row({ "World book lines on tooltips", W.Toggle(p.c, function() return S().worldTips ~= false end, function(v) S().worldTips = v end),
+          "Items: what a vendor sells it for. Mobs: what they dropped for you, per looted kill. Map nodes: when they are probably back (a rough guess: layers make it unreliable)." },
+        { "World book notes in chat", W.Toggle(p.c, function() return S().worldChat ~= false end, function(v) S().worldChat = v end),
+          "Training costs at trainers and level ups, flight times when you take off, repair and junk totals." })
   p:Section("Ledger")
   p:Text("Every gold change is sorted by source (loot, vendor, auction sales, AH deposits and purchases, mail, repairs, flights, quests, trades) and saved per character per day. Weeks start on Monday.")
   p:Finish()
@@ -760,6 +786,9 @@ local function buildPages(parent)
     { "/loa testall", "Run everything: self-test, simulator, data doctor and the layout check in every theme, then one summary" },
     { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
     { "/loa shot", "A clean picture of the open Ledger window: only the window, on a plain backdrop" },
+    { "/loa note <text>", "A note on the map where you stand (list, clear)" },
+    { "/loa pricealert [item] <5g", "A popup when an item's auction price drops below (or goes above, >) a price" },
+    { "/loa collect", "Collect all money and items from the open mailbox" },
     { "/loa arrow 45 60", "Ledger's arrow to a spot on this map (also: route <name>, clear, game)" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
     { "/loa autotest shots [all]", "A screenshot of every tab and options page (in every theme with all)" },

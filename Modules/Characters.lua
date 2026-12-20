@@ -45,6 +45,7 @@ function Ch.Snapshot()
   c.zone = (GetRealZoneText and GetRealZoneText()) or c.zone
   if UnitXP then c.xp, c.xpMax = UnitXP("player"), UnitXPMax("player") end
   c.rested = GetXPExhaustion and GetXPExhaustion() or nil
+  c.resting = ns.UnitYes(function() return IsResting and IsResting() end) or nil
   if UnitRace then c.race = UnitRace("player") end
 end
 

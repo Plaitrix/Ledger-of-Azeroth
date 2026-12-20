@@ -293,4 +293,102 @@ assert(mw:GetParent() == UIParent and UIParent:IsShown(), "back in UIParent")
 assert(math.abs((mw:GetScale() or 1) - sc0) < 1e-6, "scale back")
 assert(not ns.AutoTest.backdrop:IsShown(), "backdrop gone")
 
+-- World book: vendor prices, trainer costs, mob drops, flights, rares, fishing, respawns.
+local WB = ns.WorldBook
+GetMerchantNumItems = function() return 2 end
+GetMerchantItemInfo = function(i) if i == 1 then return "Thread", 0, 10, 1 end return "Flux", 0, 100, 5, 0, true, true, false end
+GetMerchantItemLink = function(i) return "|cffffffff|Hitem:" .. (i == 1 and 2320 or 3466) .. "::|h[x]|h|r" end
+UnitGUID = function(u) if u == "npc" then return "Creature-0-1-0-55-4321-0001" end return "Creature-0-1-0-1-1234-abc" end
+assert(WB.ScanVendor() == 2, "vendor scanned")
+local vp, v = WB.VendorPrice(3466)
+assert(vp == 20 and v[1] == "Juns", "unit price per item from a stack of 5: " .. tostring(vp))
+GetNumTrainerServices = function() return 3 end
+GetTrainerServiceInfo = function(i) return ({ "Frostbolt", "Fireball", "Herb" })[i], "Rank 2", "available" end
+GetTrainerServiceCost = function(i) return ({ 1000, 2500, 50 })[i] end
+GetTrainerServiceLevelReq = function(i) return ({ 12, 14, 1 })[i] end
+GetTrainerServiceSkillReq = function(i) if i == 3 then return "Herbalism", 50 end end
+GetTrainerServiceSkillLine = function(i) if i == 3 then return "Herbalism" end end
+assert(WB.ScanTrainer() == 3)
+local tc, tn = WB.TrainingCost(10, 15)
+assert(tc == 3500 and tn == 2, "class training 11-15: " .. tc)
+-- Drops: each item counts once per looted kill.
+local cloth = "|cffffffff|Hitem:2589::|h[Linen Cloth]|h|r"
+local g1, g2, g3 = "Creature-0-1-0-77-500-1", "Creature-0-1-0-77-500-2", "Creature-0-1-0-77-500-3"
+ns.Loot.Record(cloth, 2, "mob", g1) ns.Loot.Record(cloth, 1, "mob", g2)
+ns.Loot.Record("|cffffffff|Hitem:2592::|h[Wool]|h|r", 1, "mob", g2)
+ns.Loot.Record("|cffffffff|Hitem:2592::|h[Wool]|h|r", 1, "mob", g3)
+local drops, kills = WB.Drops(500)
+assert(kills == 3 and #drops == 2, "kills " .. kills)
+for _, d in ipairs(drops) do assert(math.abs(d[2] - 2 / 3) < 1e-6, "2 of 3 kills") end
+-- Layer from a GUID.
+assert(WB.LayerFromGUID("Creature-0-4170-0-31-299-000012") == "0-31")
+assert(WB.LayerFromGUID("Player-123-ABC") == nil)
+-- Flights: the time is measured from take-off to landing.
+ns.db.flightBook = { ["A"] = { ["B"] = { c = 50 } } }
+NumTaxiNodes = function() return 2 end
+TaxiNodeName = function(i) return i == 1 and "A" or "B" end
+TaxiNodeGetType = function(i) return i == 1 and "CURRENT" or "REACHABLE" end
+TaxiNodeCost = function() return 50 end
+-- (TakeTaxiNode is hooked only when it exists at load; drive the timer directly)
+local F0 = GetTime()
+WB.TickFlight(false, F0) -- nothing pending
+-- Rares: a sighting is kept, alerts once per GUID.
+local toasts = #(ns.db.alerts or {})
+WB.RareSeen(9001, "Big Rare", 1429, 0.4, 0.5, "guid-rare-1")
+WB.RareSeen(9001, "Big Rare", 1429, 0.4, 0.5, "guid-rare-1")
+assert(#ns.db.rareBook[9001].seen == 1, "one sighting kept")
+-- Respawns: no hint until there are enough samples, then the low quantile.
+assert(WB.Respawn("Copper Vein") == nil)
+ns.db.respawn = { ["Copper Vein"] = { 300, 320, 900, 310, 1500, 305 } }
+assert(WB.Respawn("Copper Vein") == 305, "quantile " .. tostring(WB.Respawn("Copper Vein")))
+local nline = WB.NodeLine({ name = "Copper Vein", seenAt = { time() - 60 } })
+assert(nline and nline:find("usually back"), "node line")
+assert(WB.NodeLine({ name = "Copper Vein", seenAt = { time() - 400 } }):find("Probably back"))
+print("world book ok")
+
+-- Upkeep
+local Up = ns.Upkeep
+assert(select(1, Up.ParseAlert("<5g")) == "below" and select(2, Up.ParseAlert("<5g")) == 50000)
+assert(select(2, Up.ParseAlert(">2g 50s")) == 25000 and Up.ParseAlert(">2g 50s") == "above")
+assert(Up.ParseAlert("5g") == nil, "needs a direction")
+-- Auto-repair and junk are off by default.
+assert(select(2, Up.Repair()) == "off" and select(2, Up.SellJunk()) == "off", "off by default")
+ns.db.settings.autoRepair = true
+CanMerchantRepair = function() return true end
+local repaired
+GetRepairAllCost = function() return repaired and 0 or 1234, true end
+RepairAllItems = function() repaired = true end
+assert(Up.Repair() == 1234 and repaired, "repairs when on")
+C_AddOns = C_AddOns or {}
+local oldLoaded = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(n) return n == "Scrap" end
+ns.db.settings.sellJunk = true
+assert(select(2, Up.SellJunk()) == "Scrap", "stays out of the way of a junk addon")
+C_AddOns.IsAddOnLoaded = oldLoaded
+ns.db.settings.autoRepair, ns.db.settings.sellJunk = nil, nil
+-- Durability
+GetInventoryItemDurability = function(slot) if slot == 5 then return 10, 100 end if slot == 1 then return 50, 50 end end
+local low = Up.Durability()
+assert(math.abs(low - 0.1) < 1e-6, "lowest item")
+-- Rested XP grows while logged out (5% a level per 8h resting, capped at 150%).
+local alt = { rested = 0, xpMax = 1000, lastSeen = time() - 8 * 3600, resting = true }
+assert(math.abs(Up.RestedNow(alt) - 50) < 1, "8h in an inn = 5%")
+alt.resting = nil
+assert(math.abs(Up.RestedNow(alt) - 12.5) < 1, "outside = a quarter")
+alt.lastSeen = time() - 3650 * 24 * 3600
+assert(Up.RestedNow(alt) == 1500, "capped at 150%")
+-- Deaths
+fire("PLAYER_DEAD")
+assert(Up.Deaths() >= 1, "death kept")
+print("upkeep ok")
+
+-- Map notes
+local MN = ns.MapNotes
+local note = MN.Add(1429, 0.3, 0.3, "Herb loop |cffff0000starts|r here")
+assert(note and not note[3]:find("|"), "no codes in notes")
+local nn, d = MN.Nearest(1429, 0.31, 0.3)
+assert(nn == note and d < 0.02)
+assert(MN.Remove(1429, note) and #ns.db.mapNotes[1429] == 0)
+print("map notes ok")
+
 print("QOL OK")

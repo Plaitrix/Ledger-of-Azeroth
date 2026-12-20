@@ -622,7 +622,7 @@ do
   local HBD = LibStub("HereBeDragons-2.0")
   local P = LibStub("HereBeDragons-Pins-2.0")
   local added = {}
-  P.RemoveAllMinimapIcons = function() added = {} end
+  P.RemoveAllMinimapIcons = function(_, ref) if ref ~= "LedgerOfAzerothNotes" then added = {} end end
   P.AddMinimapIconMap = function(_, ref, f, map, x, y) added[#added + 1] = f f:Show() end
   HBD.GetPlayerZone = function() return 1429 end
   local px, py = 0.5, 0.5

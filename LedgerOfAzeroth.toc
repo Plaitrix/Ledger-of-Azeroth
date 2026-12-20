@@ -58,6 +58,8 @@ Modules\Bis.lua
 Modules\GuideSteps.lua
 Modules\Advisor.lua
 Modules\Recorder.lua
+Modules\WorldBook.lua
+Modules\Upkeep.lua
 Modules\FarmLots.lua
 Modules\Backup.lua
 Modules\Comfort.lua
@@ -84,6 +86,7 @@ UI\WishView.lua
 UI\GuideEditor.lua
 UI\Pins.lua
 UI\Arrow.lua
+UI\MapNotes.lua
 UI\WhatsNew.lua
 UI\ThemeEditor.lua
 UI\Options.lua

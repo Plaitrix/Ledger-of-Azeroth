@@ -276,7 +276,9 @@ local function classColor(c)
 end
 local function restedPct(c)
   if not (c.rested and c.xpMax and c.xpMax > 0) then return nil end
-  return math.min(150, math.floor(c.rested * 100 / c.xpMax + 0.5))
+  -- Rested keeps growing while a character is logged out.
+  local rested = ns.Upkeep and ns.Upkeep.RestedNow(c) or c.rested
+  return math.min(150, math.floor(rested * 100 / c.xpMax + 0.5))
 end
 local function cardButton(parent, width, text, onClick)
   local b = W.Button(parent, width, text, onClick)

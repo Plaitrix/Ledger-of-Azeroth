@@ -58,6 +58,13 @@ function G.BagItem(bag, slot)
   return { link = link, count = count, id = id, quality = quality, locked = locked }
 end
 
+-- Right-click a bag item (sells it at a vendor). Returns true when called.
+function G.UseBagItem(bag, slot)
+  if CC and CC.UseContainerItem then return pcall(CC.UseContainerItem, bag, slot) end
+  local use = _G["UseContainerItem"]
+  return use and pcall(use, bag, slot) or false
+end
+
 ---------------------------------------------------------------------------
 -- Items
 ---------------------------------------------------------------------------

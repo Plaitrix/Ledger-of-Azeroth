@@ -72,6 +72,22 @@ Lab.TESTS = {
   { "arrowroute", "Arrow follows a route", "Open the map's Routes panel, click a route, pick Follow with the arrow: it points to the nearest stop, then the next.", "Open", function() if ns.RoutePanel then ns.RoutePanel.Open() end end },
   { "arrowgame", "The game's map marker (optional)", "The game's own marker just east of you.", "Set", gameArrow },
   { "arrowoff", "Clear the arrows", "Ledger's arrow and the game's marker go away.", "Clear", function() ns.Arrow.Clear() if ns.Game then ns.Game.ClearWaypoint() end end },
+  { "rare", "Rare alert", "A popup: Rare nearby, Test rare, with the alert sound.", "Fire", function()
+      local map, x, y = ns.Game.Position()
+      ns.WorldBook.RareSeen(999999, "Test rare", map, x, y, "testlab-" .. GetTime())
+    end },
+  { "durability", "Worn gear popup", "A popup: Gear needs repair, with your most worn item's percent.", "Fire", function()
+      ns.Toast("Interface\\Icons\\Trade_BlackSmithing", "Gear needs repair", "Your most worn item is at 12%. (test)", "alert") end },
+  { "pricealert", "Price alert popup", "A popup: Price alert, with an item link and two prices.", "Fire", function()
+      ns.Toast(nil, "Price alert", "Test item is below 5g: now 4g 20s (test)", "alert") end },
+  { "mapnote", "Map note", "A note icon where you stand on the world map and minimap; click it for the arrow, Shift-right-click deletes it.", "Add", function()
+      ns.MapNotes.Command("Test lab note") end },
+  { "collect", "Collect all mail", "Open a mailbox: a Collect all button on the inbox takes money and items, skips cash on delivery.", "Info", function()
+      ns.Print("Test lab: open a mailbox and press Collect all at the top of the inbox.") end },
+  { "resethud", "Reset timers on the HUD", "Add Reset timers and Durability in the HUD editor: daily and weekly reset count down, gear percent shows.", "Open", function()
+      if ns.HUD then ns.HUD.OpenEditor() end end },
+  { "unittip", "Mob drops on tooltips", "Mouse over a mob you looted 3+ times: a Drops line with chances.", "Info", function()
+      ns.Print("Test lab: mouse over a mob you have looted at least 3 times.") end },
   { "map", "Map pins and routes in the theme", "Pins and route lines on the world map in your theme's colors, with arrows.", "Map", function() if ToggleWorldMap then ToggleWorldMap() end end },
   { "theme", "Theme editor", "Change a color, font, corner and art; save it; share and import it.", "Open", function() ns.Options.Open("appearance") end },
   { "search", "Options search", "Type \"sound\" in the options search, click a result: the row scrolls into view and flashes.", "Open", function() ns.Options.Open("general") end },

@@ -112,6 +112,10 @@ local function onEnter(self)
     GameTooltip:AddLine(string.format("Worth %s a gather on average (%d gathered)", ns.FormatMoney(avg, true), gathered), 1, 1, 1)
   end
   if n.last then GameTooltip:AddLine("Last seen " .. date("%Y-%m-%d %H:%M", n.last), 0.6, 0.6, 0.6) end
+  if ns.WorldBook and not n.seed then
+    local line, r, g, b = ns.WorldBook.NodeLine(n)
+    if line then GameTooltip:AddLine(line, r, g, b, true) end
+  end
   GameTooltip:AddLine("Ledger of Azeroth", 0.5, 0.5, 0.5)
   GameTooltip:Show()
 end

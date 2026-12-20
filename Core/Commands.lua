@@ -99,6 +99,12 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     end
   elseif cmd == "mail" then
     ns.MailPanel.Toggle()
+  elseif cmd == "pricealert" or cmd == "alertprice" then
+    ns.Upkeep.Command(arg)
+  elseif cmd == "collect" then
+    ns.Upkeep.CollectMail()
+  elseif cmd == "note" or cmd == "notes" then
+    ns.MapNotes.Command(arg)
   elseif cmd == "arrow" or cmd == "way" then
     ns.Arrow.Command(arg)
   elseif cmd == "routes" or cmd == "route" or cmd == "nodes" then

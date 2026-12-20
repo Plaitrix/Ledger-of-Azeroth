@@ -154,6 +154,8 @@ function M.ItemItems(link, extra)
       ns.Print((ns.IsIgnored(id) and "Ignored in loot value: " or "Counted in loot value again: ") .. (select(2, ns.GetItemInfo(id)) or name))
       ns.SafeRefresh() end }
   end
+  local alert = ns.Upkeep and ns.Upkeep.AlertMenuItem(link)
+  if alert then items[#items + 1] = alert end
   for _, e in ipairs(extra or {}) do items[#items + 1] = e end
   return items
 end
