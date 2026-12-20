@@ -1043,9 +1043,7 @@ local function art(s, a)
   local f, r = s.f, s.r or 0
   -- Art layers are plain rectangles: on shaped corners (scoop, cut, notch...)
   -- keep them out of the corner squares, or they fill in what the shape cut away.
-  local inset = math.floor(r * 0.3 + 0.5)
-  if s.corner and s.corner ~= "square" and s.corner ~= "round" then inset = r end
-  if s.corner == "round" then inset = math.floor(r * 0.5 + 0.5) end
+  local inset = 0
   if a and a.tex and a.tex ~= "" and (a.alpha or 0) > 0 then
     local p = texPath(a.tex)
     s.art:SetTexture(p, "REPEAT", "REPEAT")
@@ -1102,10 +1100,68 @@ local function art(s, a)
   end
 end
 
+-- Art layers are rectangles, but shaped corners (round, scoop, cut...) cut the
+-- corner squares away. So each layer is laid as a cross: a full-width band
+-- between the corners and two strips above and below it, leaving the r x r
+-- corner squares to the shaped fill. Texture coordinates run on across the
+-- three pieces, so tiled art and stretched edges stay seamless.
+local CROSS = { "art", "vig", "burn" }
+local function crossPiece(s, key, i)
+  s.extra = s.extra or {}
+  local id = key .. i
+  local t = s.extra[id]
+  if not t then
+    local main = s[key]
+    local layer, sub = "BACKGROUND", -7
+    if main.GetDrawLayer then layer, sub = main:GetDrawLayer() end
+    t = tex(s.f, layer or "BACKGROUND", sub or -7)
+    s.extra[id] = t
+  end
+  return t
+end
+
 local function tileCoords(s)
-  if not (s.tile and s.art:IsShown()) then return end
-  local w, h = s.f:GetWidth() or 0, s.f:GetHeight() or 0
-  if w > 0 and h > 0 then s.art:SetTexCoord(0, w / s.tile, 0, h / s.tile) end
+  local f = s.f
+  local w, h = tonumber((f:GetWidth())) or 0, tonumber((f:GetHeight())) or 0
+  local r = (s.corner and s.corner ~= "square") and (s.r or 0) or 0
+  if r * 2 >= h or r * 2 >= w then r = 0 end
+  for _, key in ipairs(CROSS) do
+    local main = s[key]
+    local tiled = key == "art" and s.tile
+    local shown = main:IsShown()
+    -- What part of the texture a frame rectangle shows.
+    local function coords(t, x0, y0, x1, y1)
+      if w <= 0 or h <= 0 then return end
+      if tiled then t:SetTexCoord(x0 / s.tile, x1 / s.tile, y0 / s.tile, y1 / s.tile)
+      else t:SetTexCoord(x0 / w, x1 / w, y0 / h, y1 / h) end
+    end
+    main:ClearAllPoints()
+    main:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -r)
+    main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, r)
+    coords(main, 0, r, w, h - r)
+    for i = 1, 2 do
+      local t = crossPiece(s, key, i)
+      if shown and r > 0 then
+        t:SetTexture(main:GetTexture(), tiled and "REPEAT" or nil, tiled and "REPEAT" or nil)
+        if tiled and t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
+        local cr, cg, cb, ca = main:GetVertexColor()
+        t:SetVertexColor(cr or 1, cg or 1, cb or 1, ca or 1)
+        if t.SetBlendMode and main.GetBlendMode then t:SetBlendMode(main:GetBlendMode() or "BLEND") end
+        t:ClearAllPoints()
+        if i == 1 then
+          t:SetPoint("TOPLEFT", f, "TOPLEFT", r, 0) t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r, 0)
+          coords(t, r, 0, w - r, r)
+        else
+          t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r, 0) t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, 0)
+          coords(t, r, h - r, w - r, h)
+        end
+        t:SetHeight(r)
+        t:Show()
+      else
+        t:Hide()
+      end
+    end
+  end
 end
 
 local function glow(s, g)

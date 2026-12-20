@@ -237,6 +237,15 @@ local A2 = T.C("accent")
 local cr, cg, cb = chip:GetBackdropColor()
 assert(math.abs(cr - A2[1]) < 0.01 and math.abs(cg - A2[2]) < 0.01 and math.abs(cb - A2[3]) < 0.01, "accent fill followed: " .. cr .. " " .. cg .. " " .. cb)
 T.Use("book", true)
+-- Art on shaped corners: a band plus strips above and below, out of the corners.
+T.Use("book", true)
+local hb = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+T.Skin(hb, "hud")
+hb:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+hb:SetPoint("BOTTOMRIGHT", UIParent, "TOPLEFT", 400, -134)
+local hs = T.skins[hb]
+-- (this stub has no real sizes: just check the pieces exist and the band is in)
+assert(hs.art:IsShown() and hs.extra and hs.extra.art1 and hs.extra.art2, "art strips")
 -- every corner shape lays out
 for _, c in ipairs(T.CORNERS) do
   T.SetValue({ "shape", "card", "corner" }, c[1])
