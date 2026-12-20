@@ -200,8 +200,10 @@ T.TEMPLATES = {
       box = rgba(0.95, 0.9, 0.79, 0.98), boxBorder = rgba(0.42, 0.28, 0.13, 0.65),
       inset = rgba(0.45, 0.3, 0.12, 0.08), insetBorder = rgba(0.42, 0.28, 0.13, 0.3),
       hud = rgba(0.93, 0.87, 0.74, 0.97), hudBorder = rgba(0.33, 0.2, 0.1, 1),
-      title = rgba(0.16, 0.09, 0.04), text = rgba(0.21, 0.13, 0.06), sub = rgba(0.37, 0.27, 0.16),
-      label = rgba(0.41, 0.29, 0.16), dim = rgba(0.5, 0.4, 0.28), logo = rgba(0.48, 0.1, 0.07),
+      -- Darker than the flat page needs: the parchment art and its burnt edges
+      -- sit behind the text, and the book fonts have thin strokes.
+      title = rgba(0.14, 0.08, 0.03), text = rgba(0.18, 0.11, 0.05), sub = rgba(0.27, 0.18, 0.09),
+      label = rgba(0.3, 0.2, 0.09), dim = rgba(0.38, 0.29, 0.18), logo = rgba(0.48, 0.1, 0.07),
       gold = rgba(0.58, 0.4, 0.05), cost = rgba(0.62, 0.15, 0.1), kept = rgba(0.17, 0.44, 0.15),
       items = rgba(0.17, 0.32, 0.55), bank = rgba(0.35, 0.24, 0.55), blue = rgba(0.14, 0.34, 0.6),
       icon = rgba(0.45, 0.3, 0.12), good = rgba(0.15, 0.48, 0.15), bad = rgba(0.68, 0.14, 0.1),
