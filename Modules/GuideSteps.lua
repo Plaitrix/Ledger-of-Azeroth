@@ -161,8 +161,7 @@ local function targetDied(unit)
   if not (i and p.kind == "kill") then return end
   local name = UnitName("target")
   if type(name) ~= "string" or ns.IsSecret(name) then return end
-  local dead = UnitIsDead("target")
-  if ns.IsSecret(dead) or not dead then return end
+  if not ns.UnitYes(UnitIsDead, "target") then return end
   if name:lower() == p.name:lower() then GS.Done(i, true) end
 end
 ns:On("UNIT_HEALTH", function(_, unit) targetDied(unit) end)

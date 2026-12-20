@@ -44,7 +44,7 @@ G.PlayerPosition = playerPosition
 local creatures = {}
 local function cacheUnit(unit)
   local guid = ns.Safe(UnitGUID(unit))
-  if not guid or UnitIsPlayer(unit) then return end
+  if not guid or ns.UnitYes(UnitIsPlayer, unit) then return end
   local unitType, npcID = ns.ParseGUID(guid)
   if unitType ~= "Creature" or not npcID then return end
   local name = ns.Safe(UnitName(unit))

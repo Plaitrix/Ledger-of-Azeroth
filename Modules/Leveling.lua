@@ -63,7 +63,7 @@ local lastT
 C_Timer.NewTicker(30, function()
   if not char() then return end
   local now = GetTime()
-  if lastT and (not UnitIsAFK or not UnitIsAFK("player")) then
+  if lastT and not ns.UnitYes(UnitIsAFK, "player") then
     local e = lvlEntry(UnitLevel("player"))
     e.secs = e.secs + math.min(now - lastT, 60)
   end
