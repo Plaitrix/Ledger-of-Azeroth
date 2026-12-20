@@ -43,6 +43,11 @@ News.LIST = {
     "Two sales of the same item at the same price, taken from the mail together, count as two again. /loa doctor fix adds back a sale lost that way.",
     "The open tab's name is readable on the ribbon in Ledger Book Night, and the BETA badge on Guides follows the tab's colors.",
     "Long paragraphs in the options no longer run into the next one after you pick a theme with larger letters.",
+    "Item names in their quality colors are readable on every theme: on light pages they are inked darker, on dark themes dim colors are lifted so they read on cards too.",
+    "Ledger Book captions and small lines use a darker ink, and the HUD bar uses the theme's own colors.",
+    "Highlighted buttons (such as Sales and 30 days) take the new theme's color right away when you switch themes.",
+    "The HUD's shaped corners no longer show dark squares, and the selected sidebar icon is no longer a black box on solid tabs.",
+    "Ledger's own fonts are loaded at login, so the first theme switch shows them right away.",
   } },
   { "1.4.0", "Selling smarter", {
     { "bag", "Sell list", "Everything in your characters' bags and banks, sorted into auction house or vendor, with what you get after the cut. Soulbound copies go to the vendor part. Items tab > Sell list, or /loa sell." },
