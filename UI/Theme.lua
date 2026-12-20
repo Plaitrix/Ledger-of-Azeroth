@@ -1798,8 +1798,11 @@ function T.NavPaint(b, on)
       bset(badge, c[1], c[2], c[3], 0.7)
     end
   end
+  -- A dark ink (slant tiles, some ribbons) would turn the icon into a black box:
+  -- keep the icon's own colors there.
+  if iconC and (0.3 * iconC[1] + 0.59 * iconC[2] + 0.11 * iconC[3]) < 0.35 then iconC = { 1, 1, 1, own = true } end
   if b.icon then
-    b.icon:SetDesaturated(not on or iconC ~= nil)
+    b.icon:SetDesaturated(not on or (iconC ~= nil and not iconC.own))
     local c = iconC or (on and { 1, 1, 1 }) or T.C("label")
     b.icon:SetVertexColor(c[1], c[2], c[3])
     b.icon:SetAlpha(on and 1 or 0.85)
