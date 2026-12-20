@@ -195,13 +195,22 @@ function Fm:Render(w)
   end
 
   local past = {}
+  local function lostSecs(ps) return ns.Logbook and ps.lost and ns.Logbook.LostSecs(ps.lost) or 0 end
   for _, ps in ipairs(ns.db.farmSessions or {}) do
     if ps.char == ns.ViewKey() then
       local g = ps.guide and ns.Guides.Get(ps.guide)
       past[#past + 1] = { icon = "clock", name = ps.zone or "?",
-        sub = date("%b %d, %H:%M", ps.t) .. (g and ("  ·  guide: " .. g.name) or "") .. ((ps.gathers or 0) > 0 and ("  ·  " .. ps.gathers .. " gathered") or ""),
+        sub = date("%b %d, %H:%M", ps.t) .. (g and ("  ·  guide: " .. g.name) or "") .. ((ps.gathers or 0) > 0 and ("  ·  " .. ps.gathers .. " gathered") or "")
+          .. (lostSecs(ps) >= 60 and ("  ·  " .. ns.FormatDuration(lostSecs(ps)) .. " not farming") or ""),
         vals = { ns.FormatDuration(ps.duration), ns.FormatCoins(ps.coin + ps.value, true), perHour(ps.gph) },
-        tip = function(tt) tt:AddLine("Click to make a guide from this farm session.", 0.6, 0.6, 0.64, true) end,
+        tip = function(tt)
+          local LB = ns.Logbook
+          local lost = LB and LB.LostText(ps.lost)
+          if lost then tt:AddLine(lost, 1, 1, 1, true) end
+          local trip = LB and LB.TripGph(ps)
+          if trip then tt:AddLine("Over the whole trip, with the time the clock stood still: " .. ns.FormatMoney(trip, true) .. " an hour.", 1, 0.82, 0, true) end
+          tt:AddLine("Click to make a guide from this farm session.", 0.6, 0.6, 0.64, true)
+        end,
         onClick = function() ns.GuideEditor.FromFarm(ps) end }
       if #past >= 300 then break end
     end
@@ -254,6 +263,8 @@ local function myRuns()
   return out
 end
 
+local function fightText(r, boss) return ns.Logbook and ns.Logbook.FightText(r, boss) end
+
 function Rn:Detail(w, y, r)
   local f, d = self.f, self.detail
   place(d, f, 0, y)
@@ -275,7 +286,7 @@ function Rn:Detail(w, y, r)
   for _, name in ipairs(r.bosses or {}) do
     local b = r.bossLoot and r.bossLoot[name]
     local v = b and ns.Prices.ValueOfItems(b.items) or 0
-    rows[#rows + 1] = { icon = "skull", name = "|cffffd100" .. name .. "|r", sub = b and b.at and ("killed at " .. ns.FormatDuration(b.at)) or "boss", vals = { ns.FormatCoins(v) } }
+    rows[#rows + 1] = { icon = "skull", name = "|cffffd100" .. name .. "|r", sub = (b and b.at and ("killed at " .. ns.FormatDuration(b.at)) or "boss") .. (fightText(r, name) and ("  ·  " .. fightText(r, name)) or ""), vals = { ns.FormatCoins(v) } }
     if b then
       for _, it in ipairs(byValue(b.items)) do
         local id = ns.ItemIDFromLink(it.link) or 0

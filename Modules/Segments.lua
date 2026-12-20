@@ -61,6 +61,7 @@ local function closeSegment()
       char = ns.charKey, startTime = s.startTime, duration = dur,
       coin = s.coin, value = value, xp = s.xp, bosses = s.bosses, items = s.items,
       bossLoot = s.bossLoot, zone = s.zone, level = s.level,
+      fights = s.fights, wipes = s.wipes, deaths = s.deaths, -- Modules/Logbook.lua
     })
     while #runs > 300 do table.remove(runs) end
   elseif s.farm then
@@ -99,6 +100,8 @@ function Seg.Current() return cur end
 -- Farm sessions
 ---------------------------------------------------------------------------
 function Seg.Farming() return farm ~= nil end
+-- The running farm session itself (for recorders that add to it), or nil.
+function Seg.FarmLive() return farm end
 
 -- Live totals of the running farm session, or nil.
 function Seg.Farm()
@@ -157,6 +160,7 @@ local function archiveFarm(f)
   local rec = { t = f.startTime or time(), char = f.char or ns.charKey, duration = f.time, zone = best, map = map,
     coin = f.coin or 0, value = f.value or 0, gph = ns.PerHour((f.coin or 0) + (f.value or 0), f.time),
     items = items, gathers = f.gathers or 0, guide = f.guide,
+    lost = (f.lost and next(f.lost)) and f.lost or nil, -- seconds not farming (Modules/Logbook.lua)
     spots = (f.spots and #f.spots > 0) and f.spots or nil }
   ns.db.farmSessions = ns.db.farmSessions or {}
   local list = ns.db.farmSessions
@@ -184,6 +188,8 @@ function Seg.ToggleFarm()
     local rec = Seg.StopFarm()
     if rec then
       ns.Print("Farm session ended:", ns.FormatDuration(rec.duration) .. ",", ns.FormatMoney(rec.coin + rec.value, true) .. ",", ns.FormatMoney(rec.gph, true) .. "/h" .. (rec.zone and (" (" .. rec.zone .. ")") or ""))
+      local lost = ns.Logbook and ns.Logbook.LostText(rec.lost)
+      if lost then ns.Print(lost) end
     else
       ns.Print("Farm session ended. It was under a minute, so nothing was saved.")
     end
@@ -273,6 +279,7 @@ ns:Listen("READY", function()
     farm.startTime, farm.time, farm.coin, farm.value = saved.startTime, saved.time or 0, saved.coin or 0, saved.value or 0
     farm.zones, farm.maps, farm.items = saved.zones or {}, saved.maps or {}, saved.items or {}
     farm.gathers, farm.spots, farm.target = saved.gathers or 0, saved.spots or {}, saved.target
+    farm.lost = saved.lost
   elseif saved then
     archiveFarm(saved)
   end
@@ -284,7 +291,7 @@ ns:On("PLAYER_LOGOUT", function()
   closeSegment()
   if farm and ns.char then
     ns.char.farmSession = { saved = time(), char = ns.charKey, startTime = farm.startTime, time = farm.time, coin = farm.coin, value = farm.value,
-      zones = farm.zones, maps = farm.maps, items = farm.items, gathers = farm.gathers, spots = farm.spots, guide = farm.guide, target = farm.target }
+      zones = farm.zones, maps = farm.maps, items = farm.items, gathers = farm.gathers, spots = farm.spots, guide = farm.guide, target = farm.target, lost = farm.lost }
   end
 end)
 

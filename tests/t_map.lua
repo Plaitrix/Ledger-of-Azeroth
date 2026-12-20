@@ -19,7 +19,7 @@ C_MapExplorationInfo = { GetExploredMapTextures = function() return { { textureW
 C_TaxiMap = { GetTaxiNodesForMap = function() return { { name = "Goldshire", position = { x = 0.42, y = 0.65 } }, { name = "Far away", position = { x = 0.9, y = 0.1 }, isUndiscovered = true } } end }
 ]]
 local chunk = assert(loadstring(head:gsub("\nlocal ns = {}\n", "\n" .. preload .. "local ns = {}\n", 1) .. "\nreturn ns, fire, UIK", "=qol-head"))
-local ns = chunk()
+local ns, fire = chunk()
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 local MC, ML, MW = ns.MapCanvas, ns.MapLayers, ns.MainWindow
 assert(MC and ML and MW.views["Map"], "map parts loaded")
@@ -197,5 +197,51 @@ V.Show(1429, 0.25, 0.75, 4)
 assert(V.canvas.zoom == 4 and near(V.canvas.cx, 0.25), "show a spot")
 SlashCmdList.LEDGEROFAZEROTH("map")
 print("tab ok")
+
+-- The logbook, through the real events: a gathered node and its skill point.
+local LB = ns.Logbook
+local mining = 50
+C_SkillInfo = {
+  GetNumSkillLines = function() return 3 end,
+  GetSkillLineInfo = function(i)
+    if i == 1 then return { isHeader = true, name = "Professions", rank = 0 } end
+    if i == 2 then return { name = "Mining", rank = mining, maxRank = 75, skillID = 186 } end
+    return { name = "Swords", rank = 40, maxRank = 50, skillID = 43 }
+  end,
+  GetSkillLineInfoByID = function(id) if id == 186 then return { name = "Mining", rank = mining } end end,
+}
+local sk = ns.Game.Skills()
+assert(sk.Mining and sk.Mining.rank == 50 and sk.Swords and not sk.Professions and ns.Game.SkillName(186) == "Mining", "skills read")
+db.skillUps = nil
+LB.Scan()
+ns:Fire("NODE_GATHERED", { kind = "Mining", name = "Copper Vein" })
+ns:Fire("NODE_GATHERED", { kind = "Mining", name = "Copper Vein" })
+mining = 51
+assert(LB.Scan() == 1, "one skill went up")
+local chance, ups, tries = LB.SkillChance("Mining", "Copper Vein", 50)
+assert(chance == 0.5 and ups == 1 and tries == 2, "a point in two tries at 50")
+ns:Fire("NODE_GATHERED", { kind = "Mining", name = "Copper Vein" })
+assert(select(3, LB.SkillChance("Mining", "Copper Vein")) == 3 and select(3, LB.SkillChance("Mining", "Copper Vein", 50)) == 3, "50 to 54 is one step")
+local srows = LB.SkillRows()
+assert(#srows == 1 and srows[1].lo == 50 and srows[1].hi == 54 and srows[1].k == "Mining", "rows for the list")
+-- Lost time: the live farm session gets the seconds, the saved one keeps them.
+assert(ns.Segments.StartFarm() and ns.Segments.FarmLive(), "farm session on")
+LB.Tick(ns.Segments.FarmLive(), 90, "vendor", true, true)
+assert(ns.Segments.FarmLive().lost.vendor == 90 and ns.Segments.FarmLive().lost.bags == 90)
+assert(LB.State() == nil, "farming: nothing lost")
+fire("MERCHANT_SHOW")
+assert(LB.State() == "vendor", "a vendor window is open")
+fire("MERCHANT_CLOSED")
+UnitIsDeadOrGhost = function() return true end
+assert(LB.State() == "dead", "dead wins")
+UnitIsDeadOrGhost = nil
+assert(LB.State() == nil)
+local saved = ns.Segments.FarmLive()
+saved.time = 600
+local rec = ns.Segments.StopFarm()
+assert(rec and rec.lost and rec.lost.vendor == 90, "the saved farm session keeps its lost time")
+MW.Show("Field notes")
+MW.Show("Farms")
+print("logbook ok")
 
 print("MAP OK")

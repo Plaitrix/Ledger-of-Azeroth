@@ -485,7 +485,7 @@ ML.Add({ id = "guide", name = "Guide steps", icon = "check", on = true, tip = "T
 
 -- What happened where: the archive's timeline (off until you want it).
 local TL_ICON = { rare = "skull", death = "grave", level = "up", boss = "swords", quest = "quest", flight = "flight", group = "person", trade = "trade", zone = "door" }
-ML.Add({ id = "timeline", name = "What happened here", icon = "clock", on = false, tip = "Levels, bosses, rares, deaths and more from your timeline, where they happened.",
+ML.Add({ id = "timeline", name = "Timeline", icon = "clock", on = false, tip = "Levels, bosses, rares, deaths and more from your timeline, where they happened.",
   pins = function(map, ctx)
     local c = ctx.char and ns.db.chars[ctx.char] or ns.char
     local out = {}

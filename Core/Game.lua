@@ -45,6 +45,15 @@ function G.BagFree(bag)
   if CC then return call(CC, "GetContainerNumFreeSlots", bag) end
   return call(_G, "GetContainerNumFreeSlots", bag)
 end
+-- Free slots in your bags together (nil when the client does not say).
+function G.FreeSlots()
+  local n, any = 0, false
+  for bag = 0, 4 do
+    local f = G.BagFree(bag)
+    if type(f) == "number" then n, any = n + f, true end
+  end
+  return any and n or nil
+end
 -- { link, count, id, quality, locked, bound } or nil.
 function G.BagItem(bag, slot)
   if CC and CC.GetContainerItemInfo then
@@ -116,6 +125,32 @@ end
 function G.QuestLogCount() return call(CQ, "GetNumQuestLogEntries") or 0 end
 function G.QuestLogEntry(i) return call(CQ, "GetInfo", i) end
 function G.QuestObjectives(id) return call(CQ, "GetQuestObjectives", id) end
+
+---------------------------------------------------------------------------
+-- Skills: { [name] = { rank, max, id } } for every skill line you have
+-- (professions, weapon skills, languages). Empty when the client lacks it.
+---------------------------------------------------------------------------
+function G.Skills()
+  local SI = _G["C_SkillInfo"]
+  local out = {}
+  local n = call(SI, "GetNumSkillLines") or 0
+  for i = 1, (type(n) == "number" and n or 0) do
+    local info = call(SI, "GetSkillLineInfo", i)
+    if type(info) == "table" and not info.isHeader then
+      local name, rank = ns.Safe(info.name), ns.Safe(info.rank)
+      if type(name) == "string" and type(rank) == "number" then
+        out[name] = { rank = rank, max = ns.Safe(info.maxRank), id = ns.Safe(info.skillID) }
+      end
+    end
+  end
+  return out
+end
+-- The name of a skill line by its id (186 = Mining), in your language.
+function G.SkillName(id)
+  local info = call(_G["C_SkillInfo"], "GetSkillLineInfoByID", id)
+  local name = type(info) == "table" and ns.Safe(info.name) or nil
+  return type(name) == "string" and name ~= "" and name or nil
+end
 
 ---------------------------------------------------------------------------
 -- Maps and the game's own waypoint arrow

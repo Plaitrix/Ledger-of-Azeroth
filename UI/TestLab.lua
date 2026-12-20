@@ -131,6 +131,16 @@ Lab.TESTS = {
       ns.MainWindow.Show("Map")
       V.GoOut()
     end },
+  { "logbook", "Skill points, boss fights, lost time", "Chat says how many skill point rows and timed bosses Ledger has, and what the running farm session lost so far. Field notes opens on the Skill points list (near the bottom).", "Show", function()
+      local LB = ns.Logbook
+      if not LB then return end
+      local bosses = 0
+      for _ in pairs(ns.db.bossTimes or {}) do bosses = bosses + 1 end
+      ns.Print("Skill point rows: " .. #LB.SkillRows() .. ". Bosses timed: " .. bosses .. ".")
+      local farm = ns.Segments.FarmLive()
+      ns.Print(farm and ("This farm session: " .. (LB.LostText(farm.lost or {}) or "under a minute lost so far.")) or "No farm session is running (lost time is counted while one runs).")
+      ns.MainWindow.Show("Field notes")
+    end },
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
   { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
   { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },

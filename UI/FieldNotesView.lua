@@ -126,6 +126,17 @@ local function notes()
   return top(rows)
 end
 
+-- Skill points: what gave a profession point, and how often.
+local function skillPoints()
+  local rows = {}
+  for _, r in ipairs(ns.Logbook and ns.Logbook.SkillRows() or {}) do
+    rows[#rows + 1] = { icon = r.c and "box" or (r.k == "Skinning" and "paw" or r.k == "Fishing" and "fish" or r.k == "Herbalism" and "leaf" or "pick"),
+      name = r.what, sub = r.skill .. "  " .. r.lo .. " to " .. r.hi,
+      vals = { tostring(r.n), tostring(r.u), math.floor(r.u / r.n * 100 + 0.5) .. "%" } }
+  end
+  return top(rows)
+end
+
 -- Where you walked: one row a day, the map you walked most first.
 local function walks()
   local Ar = ns.Archive
@@ -169,7 +180,7 @@ function V:Build(f)
   self.caption = C.Label(f)
   self.strip = C.Strip(f, 4)
   self.lists = {}
-  for i = 1, 8 do self.lists[i] = C.List(f) end
+  for i = 1, 9 do self.lists[i] = C.List(f) end
 end
 
 function V:Render(w)
@@ -200,6 +211,8 @@ function V:Render(w)
     { { "Price alerts", "/loa pricealert [item] <5g" }, { { "Below", 80 }, { "Above", 80 }, { "Now", 80 } }, alerts(), "No price alerts. Right-click an item in any list, or type /loa pricealert.", "coins" },
     { { "Map notes", "click a row for the arrow, right-click for the map" }, { { "Added", 70 } }, notes(), "No notes. /loa note <text> adds one where you stand.", "note",
       { "Add a note here", function() ns.MapNotes.Command("Note") MW.Refresh() end } },
+    { { "Skill points", "which craft or node gave a profession point" }, { { "Tries", 50 }, { "Points", 50 }, { "Chance", 60 } }, skillPoints(),
+      "Craft, mine, pick herbs, skin or fish: Ledger notes what gave a skill point and at which skill.", "up" },
     { { "Where you walked", "click a day to draw it on the map" }, { { "Points", 60 }, { "", 80 } }, walks(),
       ns.db.settings.trailRecord == false and "Recording is off (Options > Tracking > World book)." or "Walk around a little: Ledger keeps a light trail of where you go, per day.", "boot" },
   }

@@ -11,7 +11,7 @@ ns.News = News
 -- text } (icon from the card kit's line icons) or plain text; fixes are
 -- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
-  { "1.5.5", "Your own arrow, and a book about the world", {
+  { "1.5.5", "Your own arrow, your own map, and a book about the world", {
     { "map", "Ledger's arrow", "A themed arrow on screen that points to a guide's next \"go to\" step, with yards and time to get there. Follow a route stop by stop (map panel: click a route, Follow with the arrow), or type /loa arrow 45 60. Drag it anywhere, right-click clears it. It does not use the game's waypoint; that is an option." },
     { "book", "Field notes", "A new tab in Adventure. Ledger now notes the world as you play: vendor prices (on item tooltips), what your trainer costs in the next levels, what mobs dropped for you (on their tooltips), how long flights take, fishing by zone and your deaths." },
     { "skull", "Rares", "A popup when a rare shows on your minimap, target or nameplates. Where and when you saw each one is kept; click a rare in Field notes and the arrow points to where it was." },
@@ -29,6 +29,11 @@ News.LIST = {
     { "chat", "Chat lines where you want them", "Options > General > Chat lines: Ledger's own lines in the main chat, in a chat tab of their own, or hidden. Replies to /loa commands always show. /loa log lists everything Ledger wrote." },
     { "search", "Windows back in place", "/loa reset ui (or Options > General) puts every Ledger window, the HUD, the arrow and the minimap button back where they started. The minimap button can be locked, and Ledger is in the game's addon menu where there is one." },
     { "note", "Bug report in one click", "Click the error popup and the bug report opens, ready to copy. /loa bug does the same." },
+    { "map", "Ledger's own map", "A new Map tab in Farming (/loa map): the zone as a picture you can zoom with the mouse wheel and drag. Everything Ledger knows sits on it in layers you switch on and off: farming routes, nodes, rares and where you saw them, flight points, your notes, the steps of the guide you run, and where you walked on any day. Click a pin for the arrow, right-click for more. Zoom out to the continent and click a zone to open it." },
+    { "boot", "Paths and patrols", "Draw a path on the map click by click, or walk it and let Ledger write it down (Walk a path, or /loa path start patrol <name> and /loa path stop). Mark it as the patrol of a rare or an NPC and it is drawn with arrows. A path can become a farming route, and Ledger's arrow can follow it." },
+    { "up", "Skill points", "Field notes now lists what gave you a profession point: which recipe, node or skinned mob, at which skill, and how often. Counted from now on." },
+    { "swords", "Boss fights timed", "A run's details say how long each boss fight took and how many tries failed." },
+    { "clock", "Lost time in a farm session", "When a farm session ends, Ledger says how much of it you were not farming: at vendors and the mailbox, on flights, in a city, dead, or with full bags. Hover a past farm session for the same, with gold per hour over the whole trip." },
     { "box", "Trim old records", "Options > Data > Trim old records (or /loa trim) removes single sales, runs, sessions and finished auctions older than a year. Your totals stay, and it can be undone." },
   }, {
     "Ledger steps aside for ElvUI and Leatrix Plus when their own auto repair or sell junk is on, and leaves the mailbox button to Postal.",

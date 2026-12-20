@@ -65,6 +65,7 @@ Modules\WorldBook.lua
 Modules\Upkeep.lua
 Modules\Archive.lua
 Modules\MapLayers.lua
+Modules\Logbook.lua
 Modules\FarmLots.lua
 Modules\Backup.lua
 Modules\Comfort.lua

@@ -31,6 +31,14 @@
 - Field notes lists the days Ledger has a trail for. Click a day and the walk is drawn on the world map as a thin line (no line across a flight, hearth or portal).
 - The map's Nodes & routes panel has a new section: Show today, and Make a route, which turns the longest walk of that day on that map into a farming route (a loop when you ended where you started).
 
+**Ledger's own map** (new tab in Farming, `/loa map`)
+- The zone you are in as a picture inside the Ledger window: mouse wheel zooms at the mouse, dragging moves it, your arrow shows where you stand, coordinates show under the mouse. Zoom out to the continent and click a zone to open it; the zone list offers the maps Ledger has something on.
+- **Layers** you switch on and off, each with a count: farming routes, paths and patrols, where you walked (pick the day), nodes (with your node filter), rares (every sighting, joined by a line), flight points, map notes, the steps of the guide you run (numbered and joined), and, off until you want them, vendors, deaths and what happened where from your timeline.
+- Click a pin and Ledger's arrow points there. Right-click a pin or the map for more: a note here, the arrow here, start a path here.
+- **Paths and patrols:** draw a path click by click (right-click takes the last point away), or walk it and let Ledger write it down (Walk a path on the tab, or `/loa path start [patrol] <name>`, then `/loa path stop`). A patrol of a rare or an NPC is drawn in red with arrows. A path can become a farming route, be followed with the arrow, and deleting one can be undone.
+- Field notes: right-click a rare, a note or a walked day to open it on this map.
+- Built as one map widget fed by layers, so guides, node farms and the archive (2.6) put their own things on it without a new map each.
+
 **Comfort**
 - **Back button** next to Alerts, and mouse button 4 on the window: back to the tab you came from. `/loa back`.
 - **Pages in long lists:** 50 rows at a time with Previous and Next. Sales, auctions, runs, flips, loot, quests, PvP matches and sessions now reach back up to 300 to 1000 rows where they stopped at 15 to 200.
@@ -49,6 +57,10 @@
 
 **Recording for later**
 - Where you walked (a light trail per zone and day, 21 days kept) and a timeline of rares, bosses, levels, deaths, flights, groups and trades. The trail shows on the map (above); the timeline is for the archive later. Names of other players stay in your own saved file.
+
+- **Skill points:** which recipe, node or skinned mob gave a profession point, at which skill, and how many tries it took. Listed in Field notes; later the base for crafting guides (the cheapest way to level a profession).
+- **Boss fights:** how long each boss fight took and how many tries failed, per run (in the run's details) and per boss over time.
+- **Lost time in a farm session:** seconds at vendors, mail, bank or auction house, on flights, in a city, dead, AFK or paused, and seconds with full bags. Told when a farm session ends and on a past session's tooltip, with gold per hour over the whole trip. The base for honest gold per hour in 1.6.0.
 
 **Fixes**
 - Errors inside Ledger's timers now show in `/loa debug` and the error popup, also with an error addon such as BugSack installed.

@@ -12,7 +12,7 @@ globals = { "LedgerOfAzerothDB", "SlashCmdList", "SLASH_LEDGEROFAZEROTH1", "SLAS
   "BINDING_NAME_LEDGEROFAZEROTH_FARM", "BINDING_NAME_LEDGEROFAZEROTH_OPTIONS", "BINDING_NAME_LEDGEROFAZEROTH_PAUSE", "BINDING_NAME_LEDGEROFAZEROTH_PIN1", "BINDING_NAME_LEDGEROFAZEROTH_PIN2",
   "BINDING_NAME_LEDGEROFAZEROTH_PIN3", "BINDING_NAME_LEDGEROFAZEROTH_PIN4", "BINDING_NAME_LEDGEROFAZEROTH_PIN5", "BINDING_NAME_LEDGEROFAZEROTH_SEARCH", "BINDING_NAME_LEDGEROFAZEROTH_TOGGLE", "StaticPopupDialogs" }
 read_globals = {
-  "TakeTaxiNode", "GetRepairAllCost", "CanMerchantRepair", "CanGuildBankRepair", "GetInventoryItemDurability", "C_DateAndTime", "GetSecondsUntilDailyReset", "GetSecondsUntilWeeklyReset", "IsResting", "IsInRaid", "ATTACHMENTS_MAX_RECEIVE", "InboxFrame", "NUM_CHAT_WINDOWS", "GetChatWindowInfo", "FCF_OpenNewWindow", "ChatFrame_RemoveAllMessageGroups", "ChatFrame_RemoveAllChannels", "ToggleWorldMap",
+  "TakeTaxiNode", "GetRepairAllCost", "CanMerchantRepair", "CanGuildBankRepair", "GetInventoryItemDurability", "C_DateAndTime", "GetSecondsUntilDailyReset", "GetSecondsUntilWeeklyReset", "IsResting", "IsInRaid", "ATTACHMENTS_MAX_RECEIVE", "InboxFrame", "NUM_CHAT_WINDOWS", "GetChatWindowInfo", "FCF_OpenNewWindow", "ChatFrame_RemoveAllMessageGroups", "ChatFrame_RemoveAllChannels", "ToggleWorldMap", "UnitIsDeadOrGhost",
   "ATTACHMENTS_MAX_SEND", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "Ambiguate",
   "Auctionator", "AutoLootMailItem", "BreakUpLargeNumbers", "BuybackItem", "CANCEL", "CLASS_ICON_TCOORDS",
   "CLOSE", "C_AddOns", "C_AuctionHouse", "C_ChatInfo", "C_ClassTalents", "C_Container", "C_GuildBank",
