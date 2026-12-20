@@ -232,6 +232,28 @@ local function buildPages(parent)
           "Gold per hour, session time and today's profit, always on screen." },
         { "Minimap button", W.Toggle(p.c, function() return S().minimapButton end,
           function(v) S().minimapButton = v ns.MinimapButton.Update() end) })
+  p:Row({ "Lock the minimap button", W.Toggle(p.c, function() return S().minimapLock end, function(v) S().minimapLock = v end),
+          "Dragging no longer moves it." },
+        { "List Ledger in the game's addon menu", W.Toggle(p.c, function() return S().compartment ~= false end,
+          function(v) S().compartment = v if v then ns.MinimapButton.Compartment() end end),
+          "The addon list at the minimap, where this game version has one. Turning it off takes effect after /reload." })
+  p:Section("Chat lines")
+  p:Row({ "Where Ledger's own lines go", W.Dropdown(p.c, 200, ns.Chat.MODES, function() return ns.Chat.Mode() end, function(v)
+            if v == "tab" then
+              local f, why = ns.Chat.MakeTab()
+              if not f then ns.Chat.force = true ns.Print(why) ns.Chat.force = nil return end
+            end
+            S().chatOut = v
+          end),
+          "Notes such as flight times, repairs and rare sightings. Replies to a /loa command always show in the main chat. A chat tab called Ledger is made for you (or use one you made yourself)." },
+        { "Lines Ledger wrote", W.Button(p.c, 150, "Open the log", function() ns.Chat.ShowLog() end),
+          "Everything Ledger wrote since you logged in, hidden lines too. Same as /loa log." })
+  p:Section("Windows")
+  p:Row({ "Put the windows back", W.Button(p.c, 150, "Reset positions", function()
+            ns.Print(ns.UI.ResetPositions() .. " windows are back where they started.")
+          end),
+          "The ledger, options, HUD, arrow and the other Ledger windows go back to where and how big they started. For a window that ended up off the screen. Same as /loa reset ui." })
+  p:Section("HUD")
   p:Row({ "What the HUD shows", W.Button(p.c, 150, "Choose widgets", function() ns.HUD.OpenEditor() end),
           "Pick the widgets (gold per hour, today, farm, XP, rep, goal, bags, best move now and more), their order, the look, size, lock, click-through and what happens in combat. Also: Ctrl-click the HUD, or right-click a number at the top of the ledger window to pin it." },
         { "Change the HUD by what you do", W.Toggle(p.c, function() return S().hudAuto ~= false end, function(v) S().hudAuto = v ns.HUD.Update() end),
@@ -474,15 +496,15 @@ local function buildPages(parent)
   p:Row({ "Track auction house flips", W.Toggle(p.c, function() return S().flipTrack ~= false end, function(v) S().flipTrack = v end),
           "Remembers what you buy on the auction house (read from the Auction won mail) and matches it with your later auction sales of the same item, to show the profit per flip on the Flips tab." })
   p:Section("Upkeep")
-  local function other(list) return ns.Upkeep and ns.Upkeep.Other(list) end
+  local function other(list, suite) return ns.Upkeep and ns.Upkeep.Other(list, suite) end
   p:Row({ "Repair at vendors", W.Toggle(p.c, function() return S().autoRepair end, function(v) S().autoRepair = v and true or nil end),
           "Off by default, because many addons do this too. On: repairs everything when you open a vendor who repairs. Ledger leaves it to a repair addon when one is loaded" ..
-          (other(ns.Upkeep.REPAIR_ADDONS) and (" (now: " .. other(ns.Upkeep.REPAIR_ADDONS) .. ")") or "") .. "." },
+          (other(ns.Upkeep.REPAIR_ADDONS, "repair") and (" (now: " .. other(ns.Upkeep.REPAIR_ADDONS, "repair") .. ")") or "") .. "." },
         { "Use guild bank gold first", W.Toggle(p.c, function() return S().repairGuild end, function(v) S().repairGuild = v and true or nil end),
           "Repairs with the guild bank when your guild lets you." })
   p:Row({ "Sell grey items at vendors", W.Toggle(p.c, function() return S().sellJunk end, function(v) S().sellJunk = v and true or nil end),
           "Off by default. On: sells grey items when you open a vendor, 12 at most each time so you can buy all of them back. Items on your keep list stay. Ledger leaves it to a junk addon when one is loaded" ..
-          (other(ns.Upkeep.JUNK_ADDONS) and (" (now: " .. other(ns.Upkeep.JUNK_ADDONS) .. ")") or "") .. "." },
+          (other(ns.Upkeep.JUNK_ADDONS, "junk") and (" (now: " .. other(ns.Upkeep.JUNK_ADDONS, "junk") .. ")") or "") .. "." },
         { "Warn when gear is worn at", W.Slider(p.c, 0, 50, 5, function() return S().durabilityWarn or 20 end, function(v) S().durabilityWarn = v end, function(v) return v == 0 and "off" or (v .. "%") end),
           "A popup when your most worn item gets this low. 0 turns it off." })
   p:Row({ "Collect all button in the mailbox", W.Toggle(p.c, function() return S().mailCollect ~= false end, function(v) S().mailCollect = v end),
@@ -613,7 +635,9 @@ local function buildPages(parent)
           "One line of text with everything Ledger keeps (all characters, settings, guides, history). Keep it in a text file. Same as /loa backup." },
         { "", W.Button(p.c, 160, "Restore a backup", function() ns.Backup.ShowRestore() end) })
   p:Row({ "How big your data is", W.Button(p.c, 160, "Show data sizes", function() ns.Backup.ShowSizes() end),
-          "How much each kind of record takes, biggest first. Same as /loa datasize." })
+          "How much each kind of record takes, biggest first. Same as /loa datasize." },
+        { "Trim records older than a year", W.Button(p.c, 160, "Trim old records", function() ns.Data.AskTrim(365) end),
+          "Removes single sales, runs, PvP matches, sessions and finished auctions older than 365 days. Daily, monthly and lifetime totals stay, and you can undo it. Same as /loa trim [days]." })
   p:Section("Everything")
   p:Row({ "Reset all characters, settings and data", W.Button(p.c, 220, "Reset everything", function() ns.Data.Reset("all") end, true),
           "Starts Ledger of Azeroth from scratch and reloads the UI." })
@@ -792,6 +816,10 @@ local function buildPages(parent)
     { "/loa pricealert [item] <5g", "A popup when an item's auction price drops below (or goes above, >) a price" },
     { "/loa collect", "Collect all money and items from the open mailbox" },
     { "/loa arrow 45 60", "Ledger's arrow to a spot on this map (also: route <name>, clear, game)" },
+    { "/loa chat main | tab | quiet", "Where Ledger's own chat lines go; /loa log shows what it wrote" },
+    { "/loa reset ui", "Put every Ledger window back where it started" },
+    { "/loa trim [days]", "Remove single records older than a year (totals stay)" },
+    { "/loa bug", "The bug report, ready to copy" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
     { "/loa autotest shots [all]", "A screenshot of every tab and options page (in every theme with all)" },
   })
@@ -973,6 +1001,7 @@ local function build()
     ns.db.optSize = nil
     relayout()
   end)
+  win.ResetSize = function() win:SetSize(WIDTH, HEIGHT) ns.db.optSize = nil relayout() end
   Opt.Relayout = relayout
   Opt.Frame = function() return win end
 

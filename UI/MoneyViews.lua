@@ -211,20 +211,20 @@ function F:Render(w)
 
   local rows = {}
   local done = Fl.Done()
-  for i = 1, math.min(#done, 100) do
+  for i = 1, math.min(#done, 500) do
     local d = done[i]
     local link = d.link or (ns.Sales.Resolve(d.name))
     rows[#rows + 1] = { gameIcon = itemIcon(link) or 134400, name = (plainLink(link) or d.name or "?") .. (d.qty > 1 and ("  |cff9a9aa0x" .. d.qty .. "|r") or ""),
       sub = C.DayText(date("%Y-%m-%d", d.t)), vals = { ns.FormatCoins(d.cost, true), ns.FormatCoins(d.sold, true), UI.SignedCoins(d.profit) }, link = link }
   end
   place(self.done, f, 0, y)
-  y = y + self.done:Set(w, { caption = "Completed flips", note = #done > 100 and "the last 100" or nil,
+  y = y + self.done:Set(w, { caption = "Completed flips", note = #done > 500 and "the last 500" or nil, page = 25,
     cols = { { "Bought", 80 }, { "Sold", 80 }, { "Profit", 90 } }, rows = rows,
-    empty = "Buy an item on the auction house and sell it there again, and the profit shows up here. Buys are read when you take the item out of the Auction won mail, sales when you collect the gold." }) + GAP
+    empty = "Buy an item on the auction house and sell it there again, and the profit shows up here. Buys are read when you take the item out of the Auction won mail, sales when you collect the gold.", emptyIcon = "gavel" }) + GAP
 
   local orows = {}
   local open = Fl.Open()
-  for i = 1, math.min(#open, 100) do
+  for i = 1, math.min(#open, 500) do
     local o = open[i]
     orows[#orows + 1] = { gameIcon = itemIcon(o.link) or 134400, name = (plainLink(o.link) or o.name or "?") .. (o.qty > 1 and ("  |cff9a9aa0x" .. o.qty .. "|r") or ""),
       sub = "since " .. C.DayText(date("%Y-%m-%d", o.t)), vals = { ns.FormatCoins(o.cost, true), "|cff8d8d96forget|r" }, link = o.link,

@@ -705,7 +705,8 @@ end
 -- Shift-click puts the link in chat.
 -- Set(width, d) returns the height. d = { caption = text or parts table,
 --   note = text, cols = { { head, width }, ... }, rows = { row, ... },
---   empty = text, foot = text }
+--   empty = text, foot = text, emptyIcon = icon name,
+--   emptyButton = { label, fn }, page = rows per page (0 = no pages) }
 -- row = { icon = line icon name, gameIcon = texture, name, sub, vals = {},
 --   link, tip = function(tooltip), onClick = function(mouseButton),
 --   menu = { extra right-click menu entries }, noMenu = true }
@@ -783,6 +784,15 @@ local function sortRows(rows, k, desc)
     return va < vb
   end)
   return out
+end
+
+-- Pages of long lists: which page each list is on (until /reload).
+C.PAGE = 50
+C.pageOf = {}
+function C.TurnPage(key, by)
+  if not key then return end
+  C.pageOf[key] = math.max(1, (C.pageOf[key] or 1) + by)
+  if ns.MainWindow and ns.MainWindow.Refresh then ns.MainWindow.Refresh() end
 end
 
 local function newListRow(card)
@@ -871,6 +881,28 @@ function C.List(parent)
   f.rows = C.Pool(function() return newListRow(f) end)
   f.empty = C.Para(f, 12, C.DIM)
   f.foot = C.Para(f, 11, C.DIM)
+  -- An empty list can show a drawing (d.emptyIcon) and one button that
+  -- starts the thing the list is waiting for (d.emptyButton = { label, fn }).
+  f.emptyArt = f:CreateTexture(nil, "ARTWORK")
+  f.emptyArt:SetSize(32, 32)
+  f.emptyArt:Hide()
+  f.emptyBtn, f.pager = false, false -- made when first needed
+  -- Long lists come in pages (d.page rows each, C.PAGE when not given).
+  local function pager()
+    if f.pager then return f.pager end
+    local p = CreateFrame("Frame", nil, f)
+    p:SetHeight(22)
+    p.text = W.Text(p, 11, C.DIM[1], C.DIM[2], C.DIM[3], "RIGHT")
+    p.next = W.Button(p, 56, "Next", function() C.TurnPage(f.pageKey, 1) end)
+    p.next:SetHeight(22)
+    p.next:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    p.prev = W.Button(p, 76, "Previous", function() C.TurnPage(f.pageKey, -1) end)
+    p.prev:SetHeight(22)
+    p.prev:SetPoint("RIGHT", p.next, "LEFT", -6, 0)
+    p.text:SetPoint("RIGHT", p.prev, "LEFT", -10, 0)
+    f.pager = p
+    return p
+  end
   -- A caption that folds the list (d.onCaption, d.collapsed).
   f.capBtn = CreateFrame("Button", nil, f)
   f.capBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
@@ -907,6 +939,9 @@ function C.List(parent)
       f.empty:Hide()
       f.foot:Hide()
       f.line:Hide()
+      f.emptyArt:Hide()
+      if f.emptyBtn then f.emptyBtn:Hide() end
+      if f.pager then f.pager:Hide() end
       f:SetHeight(36)
       return 36
     end
@@ -942,8 +977,19 @@ function C.List(parent)
     local sorted = f.sortKey and ns.db.settings.listSort and ns.db.settings.listSort[f.sortKey]
     if sorted and (not cols[sorted[1]] or #rows < 2) then sorted = nil end
     if sorted then rows = sortRows(rows, sorted[1], sorted[2]) end
+    -- Pages: only this page's rows are drawn.
+    local total, per = #rows, d.page or C.PAGE
+    local page, pages = 1, 1
+    f.pageKey = f.sortKey or capText
+    if per > 0 and total > per then
+      pages = math.ceil(total / per)
+      page = math.max(1, math.min(C.pageOf[f.pageKey] or 1, pages))
+      local cut = {}
+      for i = (page - 1) * per + 1, math.min(page * per, total) do cut[#cut + 1] = rows[i] end
+      rows = cut
+    end
     local nb = 0
-    if f.sortKey and anyHead and #rows > 1 then
+    if f.sortKey and anyHead and total > 1 then
       for i, c in ipairs(cols) do
         if c[1] and c[1] ~= "" then
           nb = nb + 1
@@ -1029,14 +1075,60 @@ function C.List(parent)
       y = y + rh + 2
     end
     f.rows.HideFrom(#rows + 1)
+    if pages > 1 then
+      local p = pager()
+      p:ClearAllPoints()
+      p:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -(y + 4))
+      p:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -(y + 4))
+      p.text:SetText(((page - 1) * per + 1) .. " to " .. math.min(page * per, total) .. " of " .. total)
+      p.prev:SetAlpha(page > 1 and 1 or 0.35)
+      p.prev:EnableMouse(page > 1)
+      p.next:SetAlpha(page < pages and 1 or 0.35)
+      p.next:EnableMouse(page < pages)
+      p:Show()
+      y = y + 30
+    elseif f.pager then
+      f.pager:Hide()
+    end
     if #rows == 0 then
+      local x, artH = 14, 0
+      if d.emptyIcon then
+        C.SetIcon(f.emptyArt, d.emptyIcon, C.DIM)
+        f.emptyArt:SetAlpha(0.7)
+        f.emptyArt:ClearAllPoints()
+        f.emptyArt:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -(y + 2))
+        f.emptyArt:Show()
+        x, artH = 60, 38
+      else
+        f.emptyArt:Hide()
+      end
       f.empty:SetText(d.empty or "Nothing here yet.")
       f.empty:ClearAllPoints()
-      f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
-      y = y + f.empty.Fit(width - 28) + 4
+      f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", x, -(y + (artH > 0 and 4 or 0)))
+      local th = f.empty.Fit(width - 14 - x) + (artH > 0 and 4 or 0)
       f.empty:Show()
+      local eb = d.emptyButton
+      if eb then
+        if not f.emptyBtn then
+          f.emptyBtn = W.Button(f, 120, "", function(self) if self.fn then self.fn() end end, true)
+          f.emptyBtn:SetHeight(24)
+        end
+        local b = f.emptyBtn
+        b.fn = eb[2]
+        b.text:SetText(eb[1])
+        b:SetWidth(math.max(90, C.TextWidth(b.text, #eb[1] * 7) + 24))
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -(y + th + 6))
+        b:Show()
+        th = th + 6 + 24
+      elseif f.emptyBtn then
+        f.emptyBtn:Hide()
+      end
+      y = y + math.max(th, artH) + 4
     else
       f.empty:Hide()
+      f.emptyArt:Hide()
+      if f.emptyBtn then f.emptyBtn:Hide() end
     end
     if d.foot then
       f.foot:SetText(d.foot)

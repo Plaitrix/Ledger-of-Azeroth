@@ -184,7 +184,11 @@ function Fm:Render(w)
     place(self.routes, f, 0, y)
     y = y + self.routes:Set(w, { caption = { "Routes", { "while you follow one in a farm session" } },
       cols = { { "Laps", 50 }, { "Avg lap", 80 }, { "Gold / h", 90 } }, rows = rows,
-      empty = "Follow a route that shows on your map during a farm session: laps, lap times and gold per hour show up here." }) + GAP
+      empty = "Follow a route that shows on your map during a farm session: laps, lap times and gold per hour show up here.", emptyIcon = "map",
+      emptyButton = { "Open routes", function()
+        if WorldMapFrame and not WorldMapFrame:IsShown() and ToggleWorldMap then pcall(ToggleWorldMap) end
+        ns.RoutePanel.Toggle(true)
+      end } }) + GAP
     self.routes:Show()
   else
     self.routes:Hide()
@@ -199,13 +203,14 @@ function Fm:Render(w)
         vals = { ns.FormatDuration(ps.duration), ns.FormatCoins(ps.coin + ps.value, true), perHour(ps.gph) },
         tip = function(tt) tt:AddLine("Click to make a guide from this farm session.", 0.6, 0.6, 0.64, true) end,
         onClick = function() ns.GuideEditor.FromFarm(ps) end }
-      if #past >= 20 then break end
+      if #past >= 300 then break end
     end
   end
   place(self.past, f, 0, y)
   y = y + self.past:Set(w, { caption = { "Past farm sessions", { "click one to make a guide from it" } },
     cols = { { "Time", 70 }, { "Gold + items", 96 }, { "Gold / h", 90 } }, rows = past,
-    empty = "Farm sessions are saved here when you stop them." })
+    empty = "Farm sessions are saved here when you stop them.", emptyIcon = "leaf",
+    emptyButton = not ns.Segments.Farming() and { "Start a farm session", function() ns.Segments.ToggleFarm() MW.Refresh() end } or nil })
   return y + 6
 end
 
@@ -322,7 +327,7 @@ function Rn:Render(w)
   end
   place(self.inst, f, 0, y)
   y = y + self.inst:Set(w, { caption = "By instance", cols = { { "Runs", 44 }, { "Avg time", 70 }, { "Avg value", 90 }, { "Gold / h", 90 } },
-    rows = irows, empty = "No runs recorded yet. Runs shorter than a minute are not saved." }) + GAP
+    rows = irows, empty = "No runs recorded yet. Runs shorter than a minute are not saved.", emptyIcon = "door" }) + GAP
 
   -- Best instances for the level of the character you look at.
   local vc = ns.ViewChar()
@@ -352,7 +357,7 @@ function Rn:Render(w)
   end
 
   local hrows = {}
-  for k = 1, math.min(#runs, 60) do
+  for k = 1, math.min(#runs, 500) do
     local e = runs[k]
     local r, key = e.r, runKey(e.r, e.i)
     hrows[#hrows + 1] = { icon = "door", iconColor = key == picked.key and C.GOLD or nil, name = r.instance or "?",
@@ -362,8 +367,8 @@ function Rn:Render(w)
       onClick = function() picked.key = (picked.key ~= key) and key or nil MW.Refresh() end }
   end
   place(self.hist, f, 0, y)
-  y = y + self.hist:Set(w, { caption = { "Run history", { "click a run for its loot per boss" } }, note = #runs > 60 and "the last 60" or nil,
-    cols = { { "Time", 70 }, { "Bosses", 50 }, { "Value", 90 } }, rows = hrows, empty = "Your dungeon, raid and battleground runs show up here." })
+  y = y + self.hist:Set(w, { caption = { "Run history", { "click a run for its loot per boss" } }, note = #runs > 500 and "the last 500" or nil, page = 25,
+    cols = { { "Time", 70 }, { "Bosses", 50 }, { "Value", 90 } }, rows = hrows, empty = "Your dungeon, raid and battleground runs show up here.", emptyIcon = "door" })
   return y + 6
 end
 
@@ -402,11 +407,11 @@ function Ga:Render(w)
   local rows = {}
   for _, n in ipairs(ns.Gathering.NodeCounts()) do
     rows[#rows + 1] = { icon = kindIcon(n.kind), name = n.name, sub = n.zone .. "  ·  " .. (n.kind or ""), vals = { tostring(n.spots), tostring(n.visits) } }
-    if #rows >= 150 then break end
+    if #rows >= 600 then break end
   end
   place(self.nodes, f, 0, y)
   y = y + self.nodes:Set(w, { caption = { "Node spawns found", { "by zone" } }, cols = { { "Spots", 60 }, { "Gathered", 70 } }, rows = rows,
-    empty = "Mine, pick herbs or fish to start mapping where nodes spawn." }) + GAP
+    empty = "Mine, pick herbs or fish to start mapping where nodes spawn.", emptyIcon = "pick" }) + GAP
 
   local srows = {}
   for zone, types in pairs(ns.db.skinning or {}) do
@@ -422,6 +427,6 @@ function Ga:Render(w)
   table.sort(srows, function(a, b) return a.name < b.name end)
   place(self.skin, f, 0, y)
   y = y + self.skin:Set(w, { caption = { "Skinning", { "by creature" } }, cols = { { "Each", 90 } }, rows = srows,
-    empty = "Skin a creature and what it gives shows up here." })
+    empty = "Skin a creature and what it gives shows up here.", emptyIcon = "paw" })
   return y + 6
 end

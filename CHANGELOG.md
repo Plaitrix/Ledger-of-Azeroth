@@ -27,8 +27,28 @@
 - **Map notes:** `/loa note <text>` puts a note where you stand, on the world map and minimap. Click it for the arrow.
 - **HUD widgets:** Reset timers (daily and weekly) and Durability.
 
+**Where you walked** (the first part of the archive map)
+- Field notes lists the days Ledger has a trail for. Click a day and the walk is drawn on the world map as a thin line (no line across a flight, hearth or portal).
+- The map's Nodes & routes panel has a new section: Show today, and Make a route, which turns the longest walk of that day on that map into a farming route (a loop when you ended where you started).
+
+**Comfort**
+- **Back button** next to Alerts, and mouse button 4 on the window: back to the tab you came from. `/loa back`.
+- **Pages in long lists:** 50 rows at a time with Previous and Next. Sales, auctions, runs, flips, loot, quests, PvP matches and sessions now reach back up to 300 to 1000 rows where they stopped at 15 to 200.
+- **Empty lists** show a drawing, a line of help and, where it makes sense, a start button (Start a farm session, Open routes, Add a note here).
+- **HUD gauges:** Gold per hour dial, Gold goal ring, Reputation ring and Level ring in the HUD editor.
+- **Chat lines:** Options > General > Chat lines, or `/loa chat main | tab | quiet | log`. A chat tab called Ledger is made for you. Replies to `/loa` commands and to buttons you press always show in the main chat. `/loa log` lists what Ledger wrote since login, hidden lines too.
+- **Reset windows:** `/loa reset ui`, or Options > General > Windows.
+- **Minimap button:** can be locked; Ledger is listed in the game's addon menu where the client has one.
+- **Bug report in one click:** click the error popup, or `/loa bug`.
+- **Trim old records:** Options > Data, or `/loa trim [days]`. Removes single sales, runs, PvP matches, sessions and finished auctions older than 365 days; totals stay; `/loa undo` brings them back.
+
+**Works with other addons**
+- Auto repair and sell junk step aside when ElvUI or Leatrix Plus has its own switch for it on (and for Dejunk).
+- The Collect all button is left out when Postal or another open-all mail addon is loaded.
+- Every hook on a game function is guarded, so an error in Ledger cannot disturb the game's own code or another addon's.
+
 **Recording for later**
-- Where you walked (a light trail per zone and day, 21 days kept) and a timeline of rares, bosses, levels, deaths, flights, groups and trades. Nothing shows yet: this is for the archive map. Names of other players stay in your own saved file.
+- Where you walked (a light trail per zone and day, 21 days kept) and a timeline of rares, bosses, levels, deaths, flights, groups and trades. The trail shows on the map (above); the timeline is for the archive later. Names of other players stay in your own saved file.
 
 **Fixes**
 - Errors inside Ledger's timers now show in `/loa debug` and the error popup, also with an error addon such as BugSack installed.

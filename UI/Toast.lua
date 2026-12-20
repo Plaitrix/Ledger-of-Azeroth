@@ -50,17 +50,27 @@ local function get()
   t.text = W.Text(t, 12)
   t.text:SetPoint("BOTTOMLEFT", t.icon, "BOTTOMRIGHT", 10, 1)
   t.text:SetPoint("RIGHT", -10, 0)
-  t:SetScript("OnClick", function(self) remove(self) end)
+  t:SetScript("OnClick", function(self)
+    local fn = self.onClick
+    remove(self)
+    if fn then
+      local ok, err = pcall(fn)
+      if not ok then ns.LogError(err, "toast") end
+    end
+  end)
   t:SetScript("OnUpdate", function(self)
     local age = GetTime() - self.born
-    if age > SHOW_SECS + FADE_SECS then remove(self)
-    elseif age > SHOW_SECS then self:SetAlpha(1 - (age - SHOW_SECS) / FADE_SECS) end
+    local show = self.hold or SHOW_SECS
+    if age > show + FADE_SECS then remove(self)
+    elseif age > show then self:SetAlpha(1 - (age - show) / FADE_SECS) end
   end)
   pool[#pool + 1] = t
   return t
 end
 
-function ns.Toast(icon, title, text, kind)
+-- onClick: what a click on the alert does (it always closes it);
+-- hold: seconds it stays, when not the usual few.
+function ns.Toast(icon, title, text, kind, onClick, hold)
   if ns.simulating then ns.simulated = (ns.simulated or 0) + 1 return end
   if ns.Advisor then ns.Advisor.Record(icon, title, text) end
   if ns.Quiet and ns.Quiet() then return end
@@ -84,6 +94,7 @@ function ns.Toast(icon, title, text, kind)
   local w = math.max(t.title:GetStringWidth() or 0, t.text:GetStringWidth() or 0)
   t:SetWidth(math.min(math.max(w + 64, 220), 460))
   t.born = GetTime()
+  t.onClick, t.hold = onClick, hold
   t:SetAlpha(1)
   table.insert(toasts, 1, t)
   layout()

@@ -249,6 +249,7 @@ ns.OnError = function(err, where)
   if told or not ns.Toast or not ns.db then return end
   told = true
   ns.After(1, function()
-    ns.Toast(nil, "Ledger hit an error", "Type /loa debug to copy the details for a bug report. Ledger keeps working.")
+    ns.Toast(nil, "Ledger hit an error", "Click here to copy the bug report (or type /loa bug). Ledger keeps working.", nil,
+      function() ns.Debug.Show() end, 14)
   end)
 end

@@ -207,10 +207,24 @@ MW.Refresh = render
 
 -- Each tab remembers how far down you scrolled (until /reload).
 local scrollOf = {}
+-- Where you were: the tabs you came from, newest last (Back button, mouse
+-- button 4). Going back does not add to it.
+local trail, goingBack = {}, false
+local function paintBack()
+  if not (win and win.back) then return end
+  local on = #trail > 0
+  win.back:SetAlpha(on and 1 or 0.35)
+  win.back:EnableMouse(on)
+end
 local function selectTab(name)
   if activeTab and list then scrollOf[activeTab] = list:GetVerticalScroll() end
   local back = activeTab ~= name and scrollOf[name] or nil
+  if activeTab and activeTab ~= name and not goingBack and not ns.autotesting then
+    if trail[#trail] ~= activeTab then trail[#trail + 1] = activeTab end
+    if #trail > 30 then table.remove(trail, 1) end
+  end
   activeTab = name
+  paintBack()
   ns.db.settings.lastTab = name
   for _, t in ipairs(tabs) do
     local on = t.name == name
@@ -469,6 +483,24 @@ local function build()
   -- Notices: the best moves now and the alerts you missed.
   win.bell = W.Button(win, 84, "Alerts", function() MW.ToggleNotices() end)
   win.bell:SetPoint("RIGHT", win.charPick, "LEFT", -6, 0)
+  -- Back to the tab you came from.
+  win.back = W.Button(win, 30, "", function() MW.Back() end)
+  win.back:SetPoint("RIGHT", win.bell, "LEFT", -6, 0)
+  win.back.icon = win.back:CreateTexture(nil, "ARTWORK")
+  win.back.icon:SetSize(14, 14)
+  win.back.icon:SetPoint("CENTER")
+  UI.C.SetIcon(win.back.icon, "back")
+  win.back:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Back", 1, 0.82, 0)
+    GameTooltip:AddLine(#trail > 0 and ("To " .. trail[#trail] .. ". Mouse button 4 on an empty part of the window does the same.") or "Nowhere to go back to yet.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  win.back:HookScript("OnLeave", GameTooltip_Hide)
+  win:HookScript("OnMouseUp", function(_, button)
+    if button == "Button4" then MW.Back() end
+  end)
+  paintBack()
   win.bell:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Alerts and best moves", 1, 0.82, 0)
@@ -907,6 +939,7 @@ local function build()
     ns.db.winSize = nil
     win:SetSize(WIDTH, HEIGHT)
   end)
+  win.ResetSize = function() ns.db.winSize = nil win:SetSize(WIDTH, HEIGHT) end
   win:SetScript("OnSizeChanged", function()
     layoutCards()
     MW.LayoutSidebar()
@@ -1071,6 +1104,20 @@ function MW.Toggle()
 end
 
 function MW.Frame() return win end
+
+-- Back to the tab you were on before this one; false when there is none.
+function MW.Back()
+  local name = table.remove(trail)
+  while name and not NAV[name] do name = table.remove(trail) end
+  if not name then paintBack() return false end
+  goingBack = true
+  local ok, err = pcall(selectTab, name)
+  goingBack = false
+  paintBack()
+  if not ok then ns.LogError(err, "back") end
+  return ok
+end
+function MW.Trail() return trail end
 function MW.Current() return activeTab end
 
 function MW.Show(tab)

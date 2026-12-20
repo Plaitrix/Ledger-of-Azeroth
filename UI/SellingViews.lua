@@ -210,7 +210,7 @@ function It:Render(w)
   if itemUI.open and not sel then itemUI.open = nil end
   if sel then y = y + self:ItemDetail(w, y, sel) + GAP else self.detail:Hide() end
   local rows = {}
-  for i = 1, math.min(#found, 100) do
+  for i = 1, math.min(#found, 500) do
     local r = found[i]
     rows[#rows + 1] = { gameIcon = itemIcon(r.id) or 134400, iconColor = nil, name = r.name, sub = holders(r.by),
       vals = { tostring(#r.by), tostring(r.total) }, link = ns.Prices.LinkFor(r.id),
@@ -234,7 +234,7 @@ end
 
 local function sellRows(list, keptList)
   local rows = {}
-  for i = 1, math.min(#list, 150) do
+  for i = 1, math.min(#list, 600) do
     local e = list[i]
     local key = e.key or e.id
     local tag = sellTag(e, keptList)
@@ -471,7 +471,7 @@ function Sa:Auctions(w)
   place(self.aStrip, f, 0, 0)
   local y = C.STRIP_H + GAP
   local rows = {}
-  for i = 1, math.min(#active, 100) do
+  for i = 1, math.min(#active, 500) do
     local r = active[i]
     local left = A.EndOf(r) - time()
     rows[#rows + 1] = { gameIcon = itemIcon(r.link) or 134400, name = plainLink(r.link) or r.name or "?",
@@ -481,9 +481,9 @@ function Sa:Auctions(w)
   local cols = { { "Count", 60 }, { "Price each", 90 } }
   place(self.up, f, 0, y)
   y = y + self.up:Set(w, { caption = { "Up now", { count(#active, "auction") } }, cols = { cols[1], cols[2], { "Time left", 80 } }, rows = rows,
-    empty = "No auctions up. Post something at the auction house and it shows here." }) + GAP
+    empty = "No auctions up. Post something at the auction house and it shows here.", emptyIcon = "gavel" }) + GAP
   rows = {}
-  for i = 1, math.min(#ended, 200) do
+  for i = 1, math.min(#ended, 1000) do
     local r = ended[i]
     rows[#rows + 1] = { gameIcon = itemIcon(r.link) or 134400, name = plainLink(r.link) or r.name or "?",
       sub = date("%b %d %H:%M", r.t) .. C.SEP .. (r.hours or "?") .. " hours", link = r.link,
@@ -492,7 +492,7 @@ function Sa:Auctions(w)
   place(self.hist, f, 0, y)
   y = y + self.hist:Set(w, { caption = { "Posting history", { "newest first" } }, note = "mail = the gold waits in your mailbox",
     cols = { cols[1], cols[2], { "Result", 130 } }, rows = rows,
-    empty = "Finished auctions show here: sold, expired or cancelled. Ledger counts the auctions you post from version 1.4.0 on." })
+    empty = "Finished auctions show here: sold, expired or cancelled. Ledger counts the auctions you post from version 1.4.0 on.", emptyIcon = "hourglass" })
   return y + 6
 end
 
@@ -546,7 +546,7 @@ function Sa:Insights(w)
     empty = "No auctions in this period." }) + GAP
   rows = {}
   for i, e in ipairs(A.ByItem(recs)) do
-    if i > 60 then break end
+    if i > 500 then break end
     local si = e.sum
     local bh = A.BestHours(e.recs)
     local notes = { count(si.posts, "auction") }

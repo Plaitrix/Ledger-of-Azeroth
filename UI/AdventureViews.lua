@@ -573,7 +573,7 @@ function Lv:Render(w)
   end
   place(self.journal, f, 0, y)
   y = y + self.journal:Set(w, { caption = { "Level journal", { "newest first" } }, cols = { { "Played", 90 } }, rows = rows,
-    empty = "Levels are written down from 1.5.0 on, starting with the one you are on." }) + GAP
+    empty = "Levels are written down from 1.5.0 on, starting with the one you are on.", emptyIcon = "up" }) + GAP
   self.journal:Show()
 
   -- Quest totals.
@@ -597,7 +597,7 @@ function Lv:Render(w)
   -- Recent quests.
   local qrows = {}
   for i, r in ipairs(L.Quests(ns.ViewKey())) do
-    if i > 25 then break end
+    if i > 500 then break end
     local sub = { date("%d %b %H:%M", r.t) }
     if r.zone then sub[#sub + 1] = r.zone end
     if (r.xp or 0) > 0 then sub[#sub + 1] = n(r.xp) .. " XP" end
@@ -608,7 +608,7 @@ function Lv:Render(w)
   end
   place(self.quests, f, 0, y)
   y = y + self.quests:Set(w, { caption = { "Recent quests", { "gold and reward value" } }, cols = { { "Paid", 110 } }, rows = qrows,
-    empty = "No quests turned in since 1.5.0." }) + GAP
+    empty = "No quests turned in since 1.5.0.", emptyIcon = "quest" }) + GAP
   self.quests:Show()
 
   -- What your quest log pays (only for the character you play).

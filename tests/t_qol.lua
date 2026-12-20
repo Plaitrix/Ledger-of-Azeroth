@@ -450,6 +450,136 @@ assert(ns.char.trail["2001-01-01"] == nil, "old days dropped")
 local nTl = #(ns.char.timeline or {})
 ns:Fire("ARCHIVE", "rare", "Saw Test")
 assert(#ns.char.timeline == nTl + 1 and Ar.Timeline("rare", 1)[1][3] == "Saw Test", "timeline")
+-- The trail's map part: fewer points with the same shape, no line across a jump, and a route from a walk.
+local straight = {}
+for i = 0, 20 do straight[#straight + 1] = { 0.1 + i * 0.01, 0.5 } end
+assert(#Ar.Simplify(straight, 0.004) == 2, "a straight walk is two points")
+local corner = { { 0.1, 0.1 }, { 0.2, 0.1 }, { 0.3, 0.1 }, { 0.3, 0.2 }, { 0.3, 0.3 } }
+assert(#Ar.Simplify(corner, 0.004) == 3, "a corner keeps its corner")
+ns.char.trail = { ["2026-12-20"] = { [1429] = {} } }
+local tp = ns.char.trail["2026-12-20"][1429]
+for i = 0, 10 do tp[#tp + 1] = Ar.Pack(600 + i, 0.20 + i * 0.01, 0.30) end      -- east
+for i = 1, 10 do tp[#tp + 1] = Ar.Pack(611 + i, 0.30, 0.30 + i * 0.01) end      -- south
+for i = 1, 10 do tp[#tp + 1] = Ar.Pack(622 + i, 0.30 - i * 0.01, 0.40) end      -- west
+for i = 1, 9 do tp[#tp + 1] = Ar.Pack(633 + i, 0.20, 0.40 - i * 0.01) end       -- north, back near the start
+tp[#tp + 1] = Ar.Pack(650, 0.80, 0.80)                                         -- hearth: a jump
+tp[#tp + 1] = Ar.Pack(651, 0.81, 0.80)
+local st = Ar.Stretches("2026-12-20", 1429)
+assert(#st == 2 and #st[1] == 5 and #st[2] == 2, "two stretches: the square walk (5 corners) and after the jump")
+local nRoutes = #ns.Routes.All()
+local walked = Ar.ToRoute("2026-12-20", 1429)
+assert(walked and #ns.Routes.All() == nRoutes + 1 and ns.Routes.Points(walked) == 5 and walked.loop == true, "a loop route from the walk")
+assert(select(2, Ar.ToRoute("2026-12-20", 999)) ~= nil, "no walk, no route")
+ns.Routes.Delete(walked)
+Ar.Show("today")
+assert(Ar.Showing() == ns.DayKey(), "today's trail shows")
+Ar.Show("2026-12-20")
+ns.MainWindow.Show("Session")
+ns.MainWindow.Show("Field notes")
+assert(ns.MainWindow.views["Field notes"].lists[8]:IsShown(), "walks listed")
+Ar.Show(nil)
+assert(Ar.Showing() == nil)
+ns.char.trail = nil
 print("archive ok")
+
+
+-- Long lists come in pages, and an empty list can carry a drawing and a start button.
+local Cd = ns.UI.C
+local pl = Cd.List(UIParent)
+local many = {}
+for i = 1, 120 do many[i] = { name = "Row " .. i, vals = { tostring(i) } } end
+pl:Set(400, { caption = "Paged test", cols = { { "N", 40 } }, rows = many })
+assert(pl.pager and pl.pager:IsShown(), "pager shows for 120 rows")
+assert(pl.pager.text:GetText() == "1 to 50 of 120", pl.pager.text:GetText())
+assert(pl.rows(1).name:GetText() == "Row 1" and pl.rows.list[51] == nil, "only the page's rows")
+Cd.TurnPage(pl.pageKey, 1)
+pl:Set(400, { caption = "Paged test", cols = { { "N", 40 } }, rows = many })
+assert(pl.pager.text:GetText() == "51 to 100 of 120" and pl.rows(1).name:GetText() == "Row 51", "page two")
+Cd.TurnPage(pl.pageKey, 5)
+pl:Set(400, { caption = "Paged test", cols = { { "N", 40 } }, rows = many })
+assert(pl.pager.text:GetText() == "101 to 120 of 120", "never past the last page")
+pl:Set(400, { caption = "Paged test", cols = { { "N", 40 } }, rows = { many[1] } })
+assert(not pl.pager:IsShown(), "no pager for a short list")
+local pressed = 0
+local hEmpty = pl:Set(400, { caption = "Paged test", rows = {}, empty = "Nothing yet.", emptyIcon = "leaf", emptyButton = { "Start", function() pressed = pressed + 1 end } })
+assert(pl.emptyArt:IsShown() and pl.emptyBtn:IsShown() and hEmpty > 80, "empty drawing and button")
+pl.emptyBtn:GetScript("OnClick")(pl.emptyBtn)
+assert(pressed == 1, "empty button runs")
+pl:Set(400, { caption = "Paged test", rows = {}, empty = "Nothing yet." })
+assert(not pl.emptyArt:IsShown() and not pl.emptyBtn:IsShown(), "plain empty text")
+print("pages and empty states ok")
+
+-- Back: the tab you came from.
+local MWb = ns.MainWindow
+MWb.Show("Session")
+for i = #MWb.Trail(), 1, -1 do MWb.Trail()[i] = nil end
+MWb.Show("Goals")
+MWb.Show("Sales")
+assert(#MWb.Trail() == 2 and MWb.Current() == "Sales")
+assert(MWb.Back() and MWb.Current() == "Goals", "one back")
+assert(MWb.Back() and MWb.Current() == "Session" and #MWb.Trail() == 0, "two back, and going back adds nothing")
+assert(MWb.Back() == false, "nowhere left")
+print("back ok")
+
+-- Chat lines: main chat, own tab, hidden; replies always show.
+local Chat = ns.Chat
+local shown, tabbed = {}, {}
+local realPrint = print
+print = function(...) shown[#shown + 1] = table.concat({ ... }, " ") end
+ns.db.settings.chatOut = "quiet"
+ns.Print("hidden line")
+assert(#shown == 0 and Chat.log[1].text == "hidden line", "quiet hides and logs")
+Chat.Reply(function() ns.Print("a reply") end)
+assert(#shown == 1 and shown[1]:find("a reply"), "replies show")
+SlashCmdList.LEDGEROFAZEROTH("chat")
+assert(#shown == 2, "a /loa command's lines show")
+ns.db.settings.chatOut = "tab"
+ns.Print("no tab yet")
+assert(#shown == 3, "falls back to main chat without the tab")
+ChatFrame3 = { AddMessage = function(_, t) tabbed[#tabbed + 1] = t end, name = "Ledger" }
+GetChatWindowInfo = function(i) return i == 3 and "ledger" or "General" end
+ns.Print("to the tab")
+assert(#shown == 3 and #tabbed == 1 and tabbed[1]:find("to the tab"), "tab gets the line")
+assert(Chat.LogText():find("hidden line") and Chat.LogText():find("to the tab"), "log has all")
+ChatFrame3, GetChatWindowInfo = nil, nil
+FCF_OpenNewWindow = function(name) ChatFrame4 = { AddMessage = function() end, name = name, RemoveAllMessageGroups = function(self) self.cleared = true end } return ChatFrame4 end
+local made = Chat.MakeTab()
+assert(made == ChatFrame4 and made.cleared, "tab made and emptied")
+FCF_OpenNewWindow, ChatFrame4 = nil, nil
+local none, why = Chat.MakeTab()
+assert(none == nil and why:find("by hand"), "says what to do when the game cannot")
+ns.db.settings.chatOut = nil
+print = realPrint
+print("chat ok")
+
+-- Reset windows.
+ns.db.winPos, ns.db.hudPos, ns.db.arrowPos = { "CENTER", "CENTER", 900, 900 }, { "TOP", "TOP", 5000, 0 }, { "TOP", "TOP", 1, 1 }
+ns.db.settings.minimapAngle = 10
+assert(ns.UI.ResetPositions() >= 3, "three places cleared")
+assert(ns.db.winPos == nil and ns.db.hudPos == nil and ns.db.arrowPos == nil and ns.db.settings.minimapAngle == 200)
+print("reset windows ok")
+
+-- HUD gauges: tick angles and how many light up.
+local Hd = ns.HUD
+assert(math.abs(Hd.GaugeAngle("ring", 0) - math.pi / 2) < 1e-9, "a ring starts at the top")
+assert(math.abs(Hd.GaugeAngle("ring", 0.25)) < 1e-9, "a quarter round is the right side (clockwise)")
+assert(math.abs(Hd.GaugeAngle("dial", 0.5) - math.pi / 2) < 1e-9, "half of a dial points up")
+assert(Hd.GaugeLit(24, 0.5) == 12 and Hd.GaugeLit(16, 2) == 16 and Hd.GaugeLit(16, -1) == 0 and Hd.GaugeLit(16, nil) == 0)
+for _, id in ipairs({ "gphdial", "goalring", "repring", "xpring" }) do assert(Hd.BY_ID[id] and Hd.BY_ID[id].gauge, id) end
+local gv, gp = Hd.BY_ID.xpring.get()
+assert(gv and math.abs(gp - 0.1) < 1e-9, "level ring reads XP")
+local lay = Hd.Active()
+lay.w[#lay.w + 1] = { src = "xpring" }
+lay.w[#lay.w + 1] = { src = "gphdial" }
+ns.SetHUDShown(true)
+Hd.Update()
+lay.w[#lay.w] = nil lay.w[#lay.w] = nil
+Hd.Update()
+print("gauges ok")
+
+-- An alert can do something when clicked (the error popup opens the bug report).
+local clicked = 0
+ns.Toast(nil, "Title", "Text", nil, function() clicked = clicked + 1 end, 14)
+print("toast ok")
 
 print("QOL OK")

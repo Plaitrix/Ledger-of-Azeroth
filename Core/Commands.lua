@@ -2,7 +2,7 @@ local _, ns = ...
 
 SLASH_LEDGEROFAZEROTH1 = "/loa"
 SLASH_LEDGEROFAZEROTH2 = "/ledger"
-SlashCmdList.LEDGEROFAZEROTH = function(msg)
+local function run(msg)
   local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
   cmd = cmd:lower()
   local s = ns.db.settings
@@ -74,9 +74,20 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.Pins.Refresh()
   elseif cmd == "pause" then
     ns.Print(ns.Session.TogglePause() and "Session paused." or "Session resumed.")
+  elseif cmd == "reset" and (arg == "ui" or arg == "windows" or arg == "window" or arg == "positions") then
+    ns.Print(ns.UI.ResetPositions() .. " windows are back where they started.")
   elseif cmd == "reset" then
     ns.Session.Reset()
-    ns.Print("New session started.")
+    ns.Print("New session started. (/loa reset ui puts the windows back.)")
+  elseif cmd == "trim" then
+    ns.Data.AskTrim(math.max(30, tonumber(arg) or 365))
+  elseif cmd == "chat" then
+    ns.Chat.Command(arg)
+  elseif cmd == "log" then
+    ns.Chat.ShowLog()
+  elseif cmd == "back" then
+    ns.MainWindow.Show()
+    ns.MainWindow.Back()
   elseif cmd == "price" and (arg == "auto" or arg == "tsm" or arg == "auctionator" or arg == "vendor") then
     s.priceSource = arg
     ns.Print("Price source:", arg)
@@ -184,7 +195,7 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     ns.Doctor.Show(arg == "fix" or arg == "repair")
   elseif cmd == "lab" or cmd == "test" or cmd == "testlab" then
     ns.TestLab.Toggle()
-  elseif cmd == "debug" then
+  elseif cmd == "debug" or cmd == "bug" or cmd == "bugreport" then
     ns.Debug.Show()
   elseif cmd == "char" then
     if arg == "" or arg == "me" then s.viewChar = nil ns.Print("Showing your own data.")
@@ -308,6 +319,9 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa where [note] | events [secs] | point | doctor [fix]  - tools for guides and bug reports")
     print("  /loa record [name|note|stop] | guidecheck [name] | playtest <name>  - make, check and try guides")
     print("  /loa pretend level 12 horde mage | speed [secs] | recordevents | replay | fakeplayer | findings  - more dev tools")
+    print("  /loa chat main | tab | quiet | log  - where Ledger's own chat lines go, and the lines it wrote")
+    print("  /loa reset ui  - put every Ledger window back where it started")
+    print("  /loa bug  - the bug report, ready to copy (same as /loa debug)")
     print("  /loa welcome  - start the guided tour again")
     print("  /loa news  - what's new: the changes in each version")
     print("  /loa hud edit  - choose what the HUD shows (or Ctrl-click the HUD)")
@@ -326,4 +340,10 @@ SlashCmdList.LEDGEROFAZEROTH = function(msg)
     print("  /loa track <item> [how many]  - watch an item on the HUD bar; /loa untrack <item> | all")
     print("  /loa target <200g | 45m | off>  - target for the running farm session")
   end
+end
+
+-- A /loa command's own lines always show in the main chat, wherever
+-- Ledger's other lines go (Options > General > Chat lines).
+SlashCmdList.LEDGEROFAZEROTH = function(msg)
+  ns.Chat.Reply(run, msg)
 end

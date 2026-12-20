@@ -59,7 +59,10 @@ local function build()
       ns.MainWindow.Toggle()
     end
   end)
-  btn:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onDragUpdate) end)
+  btn:SetScript("OnDragStart", function(self)
+    if ns.db.settings.minimapLock then return end
+    self:SetScript("OnUpdate", onDragUpdate)
+  end)
   btn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   btn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -70,7 +73,7 @@ local function build()
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Left-click: open the ledger", 1, 1, 1)
     GameTooltip:AddLine("Right-click: quick menu", 1, 1, 1)
-    GameTooltip:AddLine("Drag: move", 1, 1, 1)
+    if not ns.db.settings.minimapLock then GameTooltip:AddLine("Drag: move", 1, 1, 1) end
     GameTooltip:Show()
   end)
   btn:SetScript("OnLeave", GameTooltip_Hide)
@@ -79,11 +82,31 @@ end
 
 function MB.Update()
   if ns.db.settings.minimapButton then
-    if not btn then build() end
+    if not btn then build() else place() end
     btn:Show()
   elseif btn then
     btn:Hide()
   end
 end
+
+-- The game's own addon list at the minimap (where the client has one):
+-- Ledger is listed there too, so the round button can be hidden.
+function MB.Compartment()
+  local frame = _G["AddonCompartmentFrame"]
+  if MB.listed or not (frame and frame.RegisterAddon) or ns.db.settings.compartment == false then return false end
+  local ok = pcall(frame.RegisterAddon, frame, {
+    text = "Ledger of Azeroth",
+    icon = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Icon",
+    notCheckable = true,
+    registerForAnyClick = true,
+    func = function(_, input)
+      local button = type(input) == "table" and input.buttonName or input
+      if button == "RightButton" and ns.Comfort then ns.Comfort.QuickMenu(UIParent) else ns.MainWindow.Toggle() end
+    end,
+  })
+  MB.listed = ok
+  return ok
+end
+ns:Listen("READY", MB.Compartment)
 
 ns:Listen("READY", MB.Update)

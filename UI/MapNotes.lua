@@ -28,7 +28,7 @@ end
 function MN.Add(map, x, y, text)
   text = tostring(text or ""):gsub("[|%c]", ""):sub(1, MAX_TEXT)
   if not (map and x and y) or text == "" then return nil end
-  local n = { x, y, text, time() }
+  local n = { x, y, text, ns.Time() }
   local l = list(map)
   l[#l + 1] = n
   MN.Refresh()

@@ -279,7 +279,7 @@ local function hookWorldMap()
   if not WorldMapFrame or Pins.hooked then return end
   Pins.hooked = true
   WorldMapFrame:HookScript("OnShow", Pins.RefreshWorld)
-  if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", Pins.RefreshWorld) end
+  if WorldMapFrame.OnMapChanged then ns.Hook(WorldMapFrame, "OnMapChanged", Pins.RefreshWorld) end
 end
 ns:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookWorldMap() end end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() Pins.RefreshMinimap() end)

@@ -254,7 +254,9 @@ function W.Button(parent, width, text, onClick, accent)
   t:SetText(text)
   b:SetScript("OnEnter", function(self) self:SetBackdropColor(A[1], A[2], A[3], 0.15) end)
   b:SetScript("OnLeave", function(self) self:SetBackdropColor(0.07, 0.07, 0.08, 0.6) end)
-  b:SetScript("OnClick", onClick)
+  -- What a button click prints is a reply to the player: it shows in the
+  -- main chat even when Ledger's own lines go elsewhere.
+  b:SetScript("OnClick", onClick and function(...) ns.Chat.Reply(onClick, ...) end or nil)
   b.text = t
   return b
 end

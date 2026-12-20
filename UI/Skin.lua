@@ -126,6 +126,7 @@ end
 
 function UI.MakeMovable(f, posKey)
   movables[f] = true
+  f.posKey = posKey
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
@@ -140,7 +141,32 @@ function UI.MakeMovable(f, posKey)
 end
 
 function UI.RestorePos(f, posKey, default)
+  f.posKey, f.posDefault = posKey, default
   local p = ns.db[posKey] or default
   f:ClearAllPoints()
   f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+end
+
+-- Every Ledger window back to where and how big it started (a window
+-- dragged off the screen, or after a change of screen size). Returns how
+-- many saved places were cleared.
+UI.POS_KEYS = { "winPos", "winSize", "optPos", "optSize", "hudPos", "hudEditPos", "arrowPos", "debugPos", "tourPos",
+  "summaryPos", "labPos", "guideEditorPos", "newsPos" }
+function UI.ResetPositions()
+  local n = 0
+  local seen = {}
+  for _, k in ipairs(UI.POS_KEYS) do
+    seen[k] = true
+    if ns.db[k] ~= nil then n = n + 1 ns.db[k] = nil end
+  end
+  for f in pairs(movables) do
+    local k = f.posKey
+    if k and not seen[k] and ns.db[k] ~= nil then n = n + 1 ns.db[k] = nil end
+    if f.posDefault then pcall(UI.RestorePos, f, k, f.posDefault)
+    elseif k then pcall(function() f:ClearAllPoints() f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end) end
+    if f.ResetSize then pcall(f.ResetSize, f) end
+  end
+  if ns.db.settings then ns.db.settings.minimapAngle = 200 end
+  if ns.MinimapButton and ns.MinimapButton.Update then pcall(ns.MinimapButton.Update) end
+  return n
 end

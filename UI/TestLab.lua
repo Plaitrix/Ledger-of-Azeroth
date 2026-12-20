@@ -64,7 +64,40 @@ Lab.TESTS = {
   { "picture", "Share card picture", "The interface hides, a screenshot is taken, the interface comes back.", "Take", function()
       if ns.ShareCard then ns.ShareCard.Show("session") ns.After(0.3, ns.ShareCard.Picture) end end },
   { "news", "What's New popup", "The popup with the newest version's card.", "Show", function() if ns.News then ns.News.Show("1.4.0") end end },
-  { "error", "Error popup", "A popup that says Ledger hit an error (once per session).", "Fire", function() if ns.OnError then ns.OnError("Test error from the test lab", "TestLab") end end },
+  { "error", "Error popup", "A popup that says Ledger hit an error (once per session). Click it: the bug report opens, ready to copy.", "Fire", function() if ns.OnError then ns.OnError("Test error from the test lab", "TestLab") end end },
+  { "back", "Back button", "Open a few tabs, then press the arrow next to Alerts (or mouse button 4 on the window): you go back one tab at a time.", "Open", function() if ns.MainWindow then ns.MainWindow.Show("Session") ns.MainWindow.Show("Goals") ns.MainWindow.Show("Sales") end end },
+  { "pages", "Pages in long lists", "/loa demo 60 first, then the Sales tab: long lists show 50 rows with Previous and Next under them. /loa real brings your data back.", "Info", function()
+      ns.Print("Test lab: type /loa demo 60, open Sales or Farms, page with Previous and Next, then /loa real.") end },
+  { "empty", "Empty lists", "On a tab with nothing yet (Field notes, Farms on a new character): a drawing, a line of help and, where it makes sense, a start button.", "Open", function() if ns.MainWindow then ns.MainWindow.Show("Field notes") end end },
+  { "gauges", "HUD gauges", "The HUD gets a gold per hour dial and a level ring for 20 seconds (add them for good in the HUD editor).", "Show", function()
+      local H = ns.HUD
+      if not H then return end
+      local lay = H.Active()
+      local added = {}
+      for _, id in ipairs({ "gphdial", "xpring", "goalring", "repring" }) do
+        if not H.Has(id) then lay.w[#lay.w + 1] = { src = id } added[id] = true end
+      end
+      if not ns.db.settings.hud then ns.SetHUDShown(true) end
+      H.Update()
+      ns.After(20, function()
+        for i = #lay.w, 1, -1 do if added[lay.w[i].src] then table.remove(lay.w, i) end end
+        H.Update()
+      end)
+    end },
+  { "chattab", "Chat tab for Ledger", "A chat tab called Ledger is made and gets one test line; the main chat stays clean. Options > General > Chat lines switches back.", "Make", function()
+      local f, why = ns.Chat.MakeTab()
+      if not f then ns.Print(why) return end
+      ns.db.settings.chatOut = "tab"
+      ns.After(0.2, function() ns.Print("Test line for the Ledger chat tab.") end)
+    end },
+  { "chatmain", "Chat lines back to the main chat", "Ledger writes in the main chat again.", "Set", function() ns.db.settings.chatOut = nil ns.Print("Ledger writes here again.") end },
+  { "resetui", "Reset windows", "Every Ledger window, the HUD, the arrow and the minimap button go back to where they started.", "Reset", function() ns.Print(ns.UI.ResetPositions() .. " windows are back where they started.") end },
+  { "trail", "Where you walked, on the map", "Walk around for a minute first. The world map shows a thin line where you walked today; the Nodes & routes panel offers Make a route.", "Show", function()
+      ns.Archive.Show("today")
+      if WorldMapFrame and not WorldMapFrame:IsShown() and ToggleWorldMap then ToggleWorldMap() end
+      if ns.RoutePanel then ns.RoutePanel.Toggle(true) end
+    end },
+  { "trailoff", "Hide the walked line", "The line is gone from the map.", "Hide", function() ns.Archive.Show(nil) end },
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
   { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
   { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },

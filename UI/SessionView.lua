@@ -239,13 +239,13 @@ function V:Render(w)
         sub = date("%b %d, %H:%M", ps.t) .. (top and ("  ·  best: " .. plainLink(top.link)) or ""),
         vals = { ns.FormatDuration(ps.duration), ns.FormatCoins(ps.coin + ps.value, true), perHour(ps.gph) },
         link = top and top.link }
-      if #past >= 20 then break end
+      if #past >= 300 then break end
     end
   end
   place(self.past, f, 0, y)
-  y = y + self.past:Set(w, { caption = { "Past sessions", { "5 minutes or longer" } }, note = #past >= 20 and "the last 20" or nil,
+  y = y + self.past:Set(w, { caption = { "Past sessions", { "5 minutes or longer" } }, note = #past >= 300 and "the last 300" or nil, page = 20,
     cols = { { "Time", 70 }, { "Gold + items", 96 }, { "Gold / h", 90 } }, rows = past,
-    empty = "Sessions are saved here when you start a new one." })
+    empty = "Sessions are saved here when you start a new one.", emptyIcon = "clock" })
   return y + 6
 end
 
@@ -274,14 +274,14 @@ function L:Render(w)
     foot = #items > 0 and "Alt-click an item to watch it on the HUD. Shift-click links it in chat." or nil }) + GAP
 
   local log = {}
-  for i = 1, math.min(#Ss.lootLog, 60) do
+  for i = 1, math.min(#Ss.lootLog, 500) do
     local e = Ss.lootLog[i]
     local v, src = ns.Prices.Value(e.link, e.qty)
     log[i] = itemRow({ link = e.link, qty = e.qty or 1, value = v or 0, src = src },
       date("%H:%M", e.t) .. ((e.src and e.src ~= "") and ("  ·  " .. e.src) or "") .. ((e.zone and e.zone ~= "") and ("  ·  " .. e.zone) or ""))
   end
   place(self.log, f, 0, y)
-  y = y + self.log:Set(w, { caption = { "Recent loot", { "newest first" } }, note = #Ss.lootLog > 60 and "the last 60" or nil,
-    cols = { { "Value", 100 }, { "Price", 70 } }, rows = log, empty = "Your loot shows up here as you pick it up." })
+  y = y + self.log:Set(w, { caption = { "Recent loot", { "newest first" } }, note = #Ss.lootLog > 500 and "the last 500" or nil,
+    cols = { { "Value", 100 }, { "Price", 70 } }, rows = log, empty = "Your loot shows up here as you pick it up.", emptyIcon = "bag" })
   return y + 6
 end

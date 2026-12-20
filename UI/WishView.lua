@@ -225,7 +225,7 @@ function Wv:RenderWish(w, top)
   place(self.list, f, 0, y)
   y = y + self.list:Set(w, { caption = { "Wanted", { "by slot, head to toe" } }, note = #rows > 0 and "click for details" or nil,
     cols = { { "Price", 110 } }, rows = rows,
-    empty = "Nothing on the wish list. Add an item above, or Ctrl+Alt-click one anywhere in the game." }) + GAP
+    empty = "Nothing on the wish list. Add an item above, or Ctrl+Alt-click one anywhere in the game.", emptyIcon = "star" }) + GAP
   self.list:Show()
 
   if #got > 0 then
@@ -442,7 +442,7 @@ function Wv:RenderSuggest(w, top)
   table.sort(rows, function(a, b) if a.sortClass ~= b.sortClass then return a.sortClass < b.sortClass end return a.name:lower() < b.name:lower() end)
   place(self.lists, f, 0, y)
   y = y + self.lists:Set(w, { caption = { "Player BIS lists", { "your class first" } }, cols = { { "", 80 } }, rows = rows,
-    empty = "No lists yet. Save the suggestions as your own list, or import one another player shared with you." }) + GAP
+    empty = "No lists yet. Save the suggestions as your own list, or import one another player shared with you.", emptyIcon = "book" }) + GAP
   self.lists:Show()
   return y - GAP + 6 - top
 end

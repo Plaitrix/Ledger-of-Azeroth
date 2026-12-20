@@ -104,6 +104,113 @@ function Ar.Days(charKey)
 end
 
 ---------------------------------------------------------------------------
+-- The trail on the map, and a route made from it
+---------------------------------------------------------------------------
+local JUMP = 0.06 -- further than this between two points: a flight, hearth or portal
+
+-- Fewer points, same shape (Douglas-Peucker): a point stays when it is more
+-- than tol (map units) off the straight line between its neighbours.
+function Ar.Simplify(pts, tol)
+  local n = #pts
+  if n <= 2 then
+    local out = {}
+    for i = 1, n do out[i] = pts[i] end
+    return out
+  end
+  tol = tol or 0.004
+  local keep = { [1] = true, [n] = true }
+  local stack = { { 1, n } }
+  while #stack > 0 do
+    local seg = table.remove(stack)
+    local a, b = seg[1], seg[2]
+    local ax, ay, bx, by = pts[a][1], pts[a][2], pts[b][1], pts[b][2]
+    local dx, dy = bx - ax, by - ay
+    local len2 = dx * dx + dy * dy
+    local worst, at = 0, nil
+    for i = a + 1, b - 1 do
+      local px, py = pts[i][1], pts[i][2]
+      local d
+      if len2 == 0 then
+        d = ((px - ax) ^ 2 + (py - ay) ^ 2) ^ 0.5
+      else
+        local t = math.max(0, math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+        d = ((px - (ax + t * dx)) ^ 2 + (py - (ay + t * dy)) ^ 2) ^ 0.5
+      end
+      if d > worst then worst, at = d, i end
+    end
+    if at and worst > tol then
+      keep[at] = true
+      stack[#stack + 1] = { a, at }
+      stack[#stack + 1] = { at, b }
+    end
+  end
+  local out = {}
+  for i = 1, n do if keep[i] then out[#out + 1] = pts[i] end end
+  return out
+end
+
+-- A day's walk on a map as stretches of { x, y } points: a new stretch
+-- starts after a jump (a flight, a hearth, a portal), so no line is drawn
+-- across the map. Each stretch is simplified.
+local stretchKey, stretchOut
+function Ar.Stretches(day, map, charKey, tol)
+  -- The map draws this on every zoom step: the last answer is kept until
+  -- the walk grows.
+  local c = charKey and ns.db.chars[charKey] or ns.char
+  local raw = c and c.trail and c.trail[day] and c.trail[day][map]
+  local key = table.concat({ tostring(day), tostring(map), tostring(charKey), raw and #raw or 0, tol or 0 }, ":")
+  if key == stretchKey and stretchOut then return stretchOut end
+  local out, cur = {}, nil
+  local last
+  for _, p in ipairs(Ar.Points(day, map, charKey)) do
+    local x, y = p[2], p[3]
+    if not last or math.abs(x - last[1]) > JUMP or math.abs(y - last[2]) > JUMP then
+      cur = {}
+      out[#out + 1] = cur
+    end
+    cur[#cur + 1] = { x, y }
+    last = cur[#cur]
+  end
+  for i, s in ipairs(out) do out[i] = Ar.Simplify(s, tol) end
+  stretchKey, stretchOut = key, out
+  return out
+end
+
+-- Which day's trail shows on the world map: a day key, or nil for none.
+-- settings.trailShow is "today", a day key, or nil.
+function Ar.Showing()
+  local v = S().trailShow
+  if not v then return nil end
+  return v == "today" and ns.DayKey() or v
+end
+function Ar.Show(day)
+  S().trailShow = day or nil
+  if ns.RoutePanel then
+    if ns.RoutePanel.DrawWorld then pcall(ns.RoutePanel.DrawWorld) end
+    if ns.RoutePanel.Refresh then pcall(ns.RoutePanel.Refresh) end
+  end
+end
+
+-- A farming route from where you walked: the longest stretch of the day on
+-- that map, with fewer points. Returns the route, or nil and why.
+function Ar.ToRoute(day, map, name, charKey)
+  if not ns.Routes then return nil, "Routes are not loaded." end
+  local best
+  for _, s in ipairs(Ar.Stretches(day, map, charKey, 0.006)) do
+    if not best or #s > #best then best = s end
+  end
+  if not best or #best < 3 then return nil, "Not enough of a walk on that map to make a route." end
+  local pts = {}
+  for _, p in ipairs(best) do pts[#pts + 1] = p[1] pts[#pts + 1] = p[2] end
+  local first, last = best[1], best[#best]
+  local r = ns.Routes.New(map, name or ("My walk, " .. day), pts)
+  -- A loop only when you ended near where you started.
+  r.loop = (math.abs(first[1] - last[1]) < 0.05 and math.abs(first[2] - last[2]) < 0.05) and true or false
+  ns:Fire("ROUTES")
+  return r
+end
+
+---------------------------------------------------------------------------
 -- Timeline
 ---------------------------------------------------------------------------
 function Ar.Note(kind, text, map, x, y)
@@ -176,4 +283,25 @@ end)
 ns:Listen("READY", function()
   Ar.Trim()
   ns.Ticker(STEP, Ar.Sample, nil, "archive trail")
+end)
+
+ns:Listen("READY", function()
+  if not ns.Sim or Ar.simAdded then return end
+  Ar.simAdded = true
+  ns.Sim.Add("walkroute", "A walk becomes a route, without a line across a hearth", { "db.routes" }, function()
+    local c = ns.char
+    local day = "2001-02-03"
+    c.trail = c.trail or {}
+    local pts = {}
+    for i = 0, 10 do pts[#pts + 1] = Ar.Pack(600 + i, 0.20 + i * 0.01, 0.30) end
+    for i = 1, 10 do pts[#pts + 1] = Ar.Pack(611 + i, 0.30, 0.30 + i * 0.01) end
+    pts[#pts + 1] = Ar.Pack(640, 0.80, 0.80)
+    c.trail[day] = { [1] = pts }
+    local st = Ar.Stretches(day, 1)
+    if #st ~= 2 then return false, "expected 2 stretches, got " .. #st end
+    local r = Ar.ToRoute(day, 1)
+    if not r or ns.Routes.Points(r) ~= 3 then return false, "route should have 3 points" end
+    if r.loop then return false, "an open walk must not be a loop" end
+    return true
+  end)
 end)

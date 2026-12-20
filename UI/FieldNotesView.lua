@@ -116,12 +116,44 @@ local function notes()
   return top(rows)
 end
 
+-- Where you walked: one row a day, the map you walked most first.
+local function walks()
+  local Ar = ns.Archive
+  local rows = {}
+  local showing = Ar.Showing()
+  for _, d in ipairs(Ar.Days(ns.db.settings.viewChar)) do
+    local names, total = {}, 0
+    for i, m in ipairs(d.maps) do
+      total = total + m.n
+      if i <= 3 then names[#names + 1] = ns.Game.MapName(m.map) or ("map " .. m.map) end
+    end
+    if #d.maps > 3 then names[#names + 1] = "+" .. (#d.maps - 3) .. " more" end
+    local day, first = d.day, d.maps[1]
+    rows[#rows + 1] = { icon = "boot", iconColor = showing == day and C.GOLD or nil, name = C.DayText(day), sub = table.concat(names, ", "),
+      vals = { tostring(total), showing == day and "on the map" or "" },
+      tip = function(tt)
+        tt:AddLine("Click to draw this day's walk on the world map (click again to take it off).", 0.6, 0.6, 0.64, true)
+        tt:AddLine("The Nodes & routes panel on the map can make a farming route from it.", 0.6, 0.6, 0.64, true)
+      end,
+      onClick = function()
+        if Ar.Showing() == day then Ar.Show(nil) MW.Refresh() return end
+        Ar.Show(day)
+        if WorldMapFrame and first then
+          if not WorldMapFrame:IsShown() and ToggleWorldMap then pcall(ToggleWorldMap) end
+          if WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, first.map) end
+        end
+        MW.Refresh()
+      end }
+  end
+  return rows
+end
+
 function V:Build(f)
   self.f = f
   self.caption = C.Label(f)
   self.strip = C.Strip(f, 4)
   self.lists = {}
-  for i = 1, 7 do self.lists[i] = C.List(f) end
+  for i = 1, 8 do self.lists[i] = C.List(f) end
 end
 
 function V:Render(w)
@@ -144,18 +176,21 @@ function V:Render(w)
   }) + GAP
 
   local sets = {
-    { { "Rares", "click a row for the arrow" }, { { "Seen", 50 }, { "Killed", 50 }, { "Last", 70 } }, rares(), "No rares seen yet. Ledger notes every rare on your minimap, target or nameplates." },
-    { { "What mobs drop", "per looted kill, your own loot" }, { { "Looted", 60 }, { "Zone", 130 } }, mobs(), "Loot a mob three times and its drops show here and on its tooltip." },
-    { { "Flights", "measured as you fly" }, { { "Time", 70 }, { "Cost", 70 }, { "Flown", 50 } }, flights(), "Take a flight path and its time is kept here." },
-    { { "Fishing", "by zone" }, { { "Catches", 60 }, { "From pools", 70 }, { "Rate", 60 } }, fishing(), "Nothing caught yet." },
-    { { "Deaths", "newest first" }, { { "Level", 70 }, { "When", 70 } }, deaths(), "No deaths recorded. Keep it up." },
-    { { "Price alerts", "/loa pricealert [item] <5g" }, { { "Below", 80 }, { "Above", 80 }, { "Now", 80 } }, alerts(), "No price alerts. Right-click an item in any list, or type /loa pricealert." },
-    { { "Map notes", "click a row for the arrow" }, { { "Added", 70 } }, notes(), "No notes. /loa note <text> adds one where you stand." },
+    { { "Rares", "click a row for the arrow" }, { { "Seen", 50 }, { "Killed", 50 }, { "Last", 70 } }, rares(), "No rares seen yet. Ledger notes every rare on your minimap, target or nameplates.", "skull" },
+    { { "What mobs drop", "per looted kill, your own loot" }, { { "Looted", 60 }, { "Zone", 130 } }, mobs(), "Loot a mob three times and its drops show here and on its tooltip.", "paw" },
+    { { "Flights", "measured as you fly" }, { { "Time", 70 }, { "Cost", 70 }, { "Flown", 50 } }, flights(), "Take a flight path and its time is kept here.", "flight" },
+    { { "Fishing", "by zone" }, { { "Catches", 60 }, { "From pools", 70 }, { "Rate", 60 } }, fishing(), "Nothing caught yet.", "fish" },
+    { { "Deaths", "newest first" }, { { "Level", 70 }, { "When", 70 } }, deaths(), "No deaths recorded. Keep it up.", "grave" },
+    { { "Price alerts", "/loa pricealert [item] <5g" }, { { "Below", 80 }, { "Above", 80 }, { "Now", 80 } }, alerts(), "No price alerts. Right-click an item in any list, or type /loa pricealert.", "coins" },
+    { { "Map notes", "click a row for the arrow" }, { { "Added", 70 } }, notes(), "No notes. /loa note <text> adds one where you stand.", "note",
+      { "Add a note here", function() ns.MapNotes.Command("Note") MW.Refresh() end } },
+    { { "Where you walked", "click a day to draw it on the map" }, { { "Points", 60 }, { "", 80 } }, walks(),
+      ns.db.settings.trailRecord == false and "Recording is off (Options > Tracking > World book)." or "Walk around a little: Ledger keeps a light trail of where you go, per day.", "boot" },
   }
   for i, s in ipairs(sets) do
     local list = self.lists[i]
     place(list, f, 0, y)
-    y = y + list:Set(w, { caption = s[1], cols = s[2], rows = s[3], empty = s[4] }) + GAP
+    y = y + list:Set(w, { caption = s[1], cols = s[2], rows = s[3], empty = s[4], emptyIcon = s[5], emptyButton = s[6] }) + GAP
   end
   return y
 end

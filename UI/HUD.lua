@@ -195,9 +195,72 @@ H.SOURCES = {
       local warn = ns.db.settings.durabilityWarn or 20
       return ((pct <= warn and "|cffff6060") or "") .. pct .. "%" .. ((pct <= warn and "|r") or "")
     end },
+  -- Gauges: the same numbers drawn as a dial or a ring.
+  { id = "gphdial", name = "Gold per hour dial", label = "Gold/h", gauge = "dial",
+    tip = "Gold per hour of this session on a dial. The right end of the dial is your best: your best farm, or your best saved session when that is higher.",
+    get = function()
+      local g = ns.Session.GoldPerHour() or 0
+      local best = H.BestGph()
+      return ns.FormatMoney(g, true), best > 0 and math.min(1, g / best) or 0
+    end },
+  { id = "goalring", name = "Gold goal ring", label = "Goal", gauge = "ring",
+    tip = "Your first unfinished gold goal as a ring that fills up.",
+    get = function()
+      if not (ns.Goals and ns.Goals.List) then return nil end
+      for _, d in ipairs(ns.Goals.List()) do
+        if not d.done then return (d.goal.note and (d.goal.note .. " ") or "") .. math.floor(d.pct * 100) .. "%", d.pct end
+      end
+    end },
+  { id = "repring", name = "Reputation ring", label = "Rep", gauge = "ring",
+    tip = "The faction you watch in the game's reputation panel, as a ring for the current standing.",
+    get = function()
+      local name, pct = watchedRep()
+      if not name then return nil end
+      return name .. "  " .. dim(math.floor((pct or 0) * 100) .. "%"), pct or 0
+    end },
+  { id = "xpring", name = "Level ring", label = "Level", gauge = "ring",
+    tip = "How far you are into your level, as a ring. Hidden at max level.",
+    get = function()
+      if isMaxLevel() or (IsXPUserDisabled and IsXPUserDisabled()) then return nil end
+      local max = UnitXPMax("player") or 0
+      if max <= 0 then return nil end
+      local pct = (UnitXP("player") or 0) / max
+      return (UnitLevel("player") or "?") .. "  " .. dim(math.floor(pct * 100) .. "%"), pct
+    end },
 }
 H.BY_ID = {}
 for _, s in ipairs(H.SOURCES) do H.BY_ID[s.id] = s end
+
+-- The top of the gold per hour dial: your best farm, or your best saved
+-- session of the last 200 when that is higher. Looked up once a minute.
+local bestGph, bestAt = 0, -1e9
+function H.BestGph()
+  local now = GetTime and GetTime() or 0
+  if now - bestAt < 60 then return bestGph end
+  bestAt = now
+  local best = 0
+  local farm = ns.Segments and ns.Segments.BestFarm and ns.Segments.BestFarm()
+  if farm and (farm.gph or 0) > best then best = farm.gph end
+  for _, ps in ipairs(ns.db.sessions or {}) do
+    if (ps.gph or 0) > best and (ps.duration or 0) >= 900 then best = ps.gph end
+  end
+  bestGph = best
+  return best
+end
+
+-- Where tick i of n sits on a gauge and how it is turned: a ring starts at
+-- the top and runs clockwise all the way round; a dial runs from lower left
+-- over the top to lower right. Returns the angle (radians, counterclockwise
+-- from east) of the middle of the tick.
+function H.GaugeAngle(kind, at)
+  if kind == "dial" then return math.rad(210 - at * 240) end
+  return math.rad(90 - at * 360)
+end
+-- How many of n ticks are lit at a fraction.
+function H.GaugeLit(n, pct)
+  pct = math.max(0, math.min(1, tonumber(pct) or 0))
+  return math.floor(n * pct + 0.5)
+end
 
 ---------------------------------------------------------------------------
 -- Layouts
@@ -325,8 +388,57 @@ local function getCell(i)
   ns.Theme.Tint(c.sep, "line", 1.5)
   c.sep:SetSize(1, 12)
   c:EnableMouse(false)
+  c.ticks, c.needle = {}, false -- gauge parts, made when a gauge is drawn
   cells[i] = c
   return c
+end
+
+-- Draws a gauge at the left of a cell: ticks round a circle, lit up to the
+-- fraction, and a needle for a dial.
+local function drawGauge(c, kind, pct, size)
+  if not kind then
+    for _, t in ipairs(c.ticks) do t:Hide() end
+    if c.needle then c.needle:Hide() end
+    return
+  end
+  local big = size >= 30
+  local n = big and 24 or 16
+  local r = size / 2 - (big and 3 or 2)
+  local lit = H.GaugeLit(n, pct)
+  local A, L = ns.Theme.C("accent"), ns.Theme.C("line")
+  for i = 1, n do
+    local t = c.ticks[i]
+    if not t then
+      t = c:CreateTexture(nil, "ARTWORK")
+      t:SetTexture("Interface\\Buttons\\WHITE8x8")
+      c.ticks[i] = t
+    end
+    local a = H.GaugeAngle(kind, (i - 0.5) / n)
+    t:SetSize(2, big and 5 or 3)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", c, "LEFT", size / 2 + math.cos(a) * r, math.sin(a) * r)
+    pcall(t.SetRotation, t, a - math.pi / 2)
+    if i <= lit then t:SetVertexColor(A[1], A[2], A[3], 1) else t:SetVertexColor(L[1], L[2], L[3], 0.55) end
+    t:Show()
+  end
+  for i = n + 1, #c.ticks do c.ticks[i]:Hide() end
+  if kind == "dial" then
+    if not c.needle then
+      c.needle = c:CreateTexture(nil, "OVERLAY")
+      c.needle:SetTexture("Interface\\Buttons\\WHITE8x8")
+    end
+    local a = H.GaugeAngle(kind, math.max(0, math.min(1, tonumber(pct) or 0)))
+    local len = r * 0.8
+    local T = UI.C and UI.C.TEXT or { 0.92, 0.92, 0.93 }
+    c.needle:SetSize(big and 2 or 1.5, len)
+    c.needle:ClearAllPoints()
+    c.needle:SetPoint("CENTER", c, "LEFT", size / 2 + math.cos(a) * len / 2, math.sin(a) * len / 2)
+    pcall(c.needle.SetRotation, c.needle, a - math.pi / 2)
+    c.needle:SetVertexColor(T[1], T[2], T[3], 1)
+    c.needle:Show()
+  elseif c.needle then
+    c.needle:Hide()
+  end
 end
 
 local PAD = 8
@@ -364,19 +476,23 @@ function H.Update()
     local lw = (label ~= "") and width(c.label) or 0
     local vw = width(c.value)
     local cw
+    -- A gauge sits at the left of its cell, as tall as the row.
+    local gkind = it.src.gauge
+    local gx = gkind and (lineH + 6) or 0
+    drawGauge(c, gkind, it.pct, lineH)
     c.label:ClearAllPoints() c.value:ClearAllPoints()
     if cards then
-      c.label:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-      c.value:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -13)
-      cw = math.max(lw, vw, 50)
+      c.label:SetPoint("TOPLEFT", c, "TOPLEFT", gx, 0)
+      c.value:SetPoint("TOPLEFT", c, "TOPLEFT", gx, -13)
+      cw = gx + math.max(lw, vw, 50)
     else
-      c.label:SetPoint("LEFT", c, "LEFT", 0, 0)
-      c.value:SetPoint("LEFT", c, "LEFT", lw > 0 and (lw + 5) or 0, 0)
-      cw = (lw > 0 and (lw + 5) or 0) + vw
+      c.label:SetPoint("LEFT", c, "LEFT", gx, 0)
+      c.value:SetPoint("LEFT", c, "LEFT", gx + (lw > 0 and (lw + 5) or 0), 0)
+      cw = gx + (lw > 0 and (lw + 5) or 0) + vw
     end
     c.label:SetShown(label ~= "")
-    -- Bar under the value when the source has a fraction.
-    local bar = it.pct and s.hudBars ~= false
+    -- Bar under the value when the source has a fraction (a gauge shows it itself).
+    local bar = it.pct and s.hudBars ~= false and not gkind
     c.track:SetShown(bar) c.fill:SetShown(bar)
     if bar then
       c.track:ClearAllPoints()
@@ -408,6 +524,7 @@ function H.Update()
     local c = getCell(1)
     c:Show()
     c.label:Hide() c.track:Hide() c.fill:Hide() c.sep:Hide()
+    drawGauge(c, nil)
     c.value:SetText(dim("Ledger"))
     c.value:ClearAllPoints() c.value:SetPoint("LEFT", c, "LEFT", 0, 0)
     c:ClearAllPoints() c:SetPoint("TOPLEFT", hud, "TOPLEFT", PAD + 22, y)
@@ -450,7 +567,7 @@ local function build()
       ns.Segments.ToggleFarm()
     elseif button == "RightButton" then
       local paused = ns.Session.TogglePause()
-      ns.Print(paused and "Session paused." or "Session resumed.")
+      ns.Chat.Reply(ns.Print, paused and "Session paused." or "Session resumed.")
     else
       ns.MainWindow.Toggle()
     end

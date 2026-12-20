@@ -151,7 +151,7 @@ ns:On("QUEST_FINISHED", hideMarker)
 ns:On("QUEST_DETAIL", hideMarker)
 
 if GetQuestReward then
-  hooksecurefunc("GetQuestReward", function(choice)
+  ns.Hook("GetQuestReward", function(choice)
     if pendingReward then pendingReward.chosen = choice end
     hideMarker()
   end)

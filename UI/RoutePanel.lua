@@ -128,6 +128,18 @@ function RP.DrawWorld()
       end
     end
   end
+  -- Where you walked (the archive's trail), as a thin line under the routes.
+  local Ar = ns.Archive
+  local day = Ar and Ar.Showing()
+  if day then
+    local tc = ns.Theme and ns.Theme.C("accent") or { 1, 0.8, 0.3 }
+    for _, s in ipairs(Ar.Stretches(day, id, S().viewChar)) do
+      for i = 1, #s - 1 do
+        line(s[i][1], s[i][2], s[i + 1][1], s[i + 1][2], w, h, tc[1], tc[2], tc[3], 0.55, math.max(1, thick * 0.5), 0)
+      end
+      if #s > 0 then dot(s[1][1], s[1][2], w, h, 5 / scale, tc[1], tc[2], tc[3]) end
+    end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -664,6 +676,31 @@ function RP.Refresh()
   local others = #R.All() - #list
   if others > 0 then y = note(others .. " route" .. (others == 1 and "" or "s") .. " on other maps.", y) end
 
+  -- Where you walked: the recorded trail, and a route made from it.
+  local Ar = ns.Archive
+  if Ar and S().trailRecord ~= false then
+    y = header("WHERE YOU WALKED", y - 4)
+    local showing = Ar.Showing()
+    local today = ns.DayKey()
+    local day = showing or today
+    local n = 0
+    for _, s in ipairs(id and Ar.Stretches(day, id, S().viewChar) or {}) do n = n + #s end
+    y = note(showing and ((day == today and "Today's" or ("The " .. day)) .. " walk is drawn on the map" .. (n == 0 and ", but you were not on this map." or "."))
+      or "Ledger keeps where you walk. Show it on the map, or make a route from it.", y)
+    local showB = smallButton(showing and "Hide" or "Show today", showing and 50 or 84, function() Ar.Show(not showing and "today" or nil) end)
+    showB:SetPoint("TOPLEFT", PAD, y)
+    if n >= 3 then
+      local mk = smallButton("Make a route", 92, function()
+        local r, why = Ar.ToRoute(day, id, nil, S().viewChar)
+        if not r then ns.Print(why) end
+        RP.DrawWorld()
+        RP.Refresh()
+      end)
+      mk:SetPoint("LEFT", showB, "RIGHT", 5, 0)
+    end
+    y = y - 28
+  end
+
   panel.content:SetHeight(-y)
   panel:SetHeight(40 - y + 8)
 end
@@ -730,8 +767,8 @@ local function hook()
     RP.DrawWorld()
     RP.Refresh()
   end
-  if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", changed) end
-  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", RP.DrawWorld) end
+  if WorldMapFrame.OnMapChanged then ns.Hook(WorldMapFrame, "OnMapChanged", changed) end
+  if WorldMapFrame.OnCanvasScaleChanged then ns.Hook(WorldMapFrame, "OnCanvasScaleChanged", RP.DrawWorld) end
 end
 function RP.UpdateButton() if button then button:SetShown(S().mapButton ~= false) end end
 

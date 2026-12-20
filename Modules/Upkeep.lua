@@ -17,8 +17,22 @@ local function call(name, ...) return ns.Game.Call(_G, name, ...) end
 
 -- Addons that repair or sell junk by themselves.
 Up.REPAIR_ADDONS = { "AutoRepair", "Repairer", "AutoRepairSell", "Vendomatic", "Vendorer", "AutoVendor", "Peddler" }
-Up.JUNK_ADDONS = { "Scrap", "Vendor", "SellJunk", "AutoSell", "AutoVendor", "Vendomatic", "Vendorer", "Peddler", "AutoRepairSell", "Jimmy" }
-local function loaded(list)
+Up.JUNK_ADDONS = { "Scrap", "Vendor", "SellJunk", "AutoSell", "AutoVendor", "Vendomatic", "Vendorer", "Peddler", "AutoRepairSell", "Jimmy", "Dejunk" }
+-- Addons that put their own "open all" button on the mailbox.
+Up.MAIL_ADDONS = { "Postal", "OpenAll", "EasyMail", "MailOpener" }
+-- Big addons that do many things: Ledger steps aside only when their own
+-- switch for it is on. Each returns the addon's name, or nil.
+Up.SUITES = {
+  repair = {
+    function() local E = _G["ElvUI"] E = E and E[1] local v = E and E.db and E.db.general and E.db.general.autoRepair return (v and v ~= "NONE") and "ElvUI" or nil end,
+    function() local d = _G["LeaPlusDB"] return (type(d) == "table" and d.AutoRepairGear == "On") and "Leatrix Plus" or nil end,
+  },
+  junk = {
+    function() local E = _G["ElvUI"] E = E and E[1] return (E and E.db and E.db.general and E.db.general.vendorGrays) and "ElvUI" or nil end,
+    function() local d = _G["LeaPlusDB"] return (type(d) == "table" and d.AutoSellJunk == "On") and "Leatrix Plus" or nil end,
+  },
+}
+local function loaded(list, suite)
   for _, name in ipairs(list) do
     local ok, on = pcall(function()
       if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(name) end
@@ -26,6 +40,10 @@ local function loaded(list)
       return f and f(name)
     end)
     if ok and on then return name end
+  end
+  for _, check in ipairs(suite and Up.SUITES[suite] or {}) do
+    local ok, name = pcall(check)
+    if ok and name then return name end
   end
 end
 Up.Other = loaded
@@ -98,7 +116,7 @@ ns:On("UPDATE_INVENTORY_DURABILITY", function() ns.After(0.5, Up.CheckDurability
 ---------------------------------------------------------------------------
 function Up.Repair()
   if not S().autoRepair then return nil, "off" end
-  local other = loaded(Up.REPAIR_ADDONS)
+  local other = loaded(Up.REPAIR_ADDONS, "repair")
   if other then return nil, other end
   if not call("CanMerchantRepair") then return nil, "no repair here" end
   local cost, can = call("GetRepairAllCost")
@@ -142,7 +160,7 @@ end
 
 function Up.SellJunk()
   if not S().sellJunk then return nil, "off" end
-  local other = loaded(Up.JUNK_ADDONS)
+  local other = loaded(Up.JUNK_ADDONS, "junk")
   if other then return nil, other end
   local list = Up.JunkList()
   local total, n = 0, 0
@@ -234,7 +252,7 @@ end
 local mailButton
 ns:On("MAIL_SHOW", function()
   -- Clients with their own "Open All" button do not need a second one.
-  if _G["OpenAllMail"] then return end
+  if _G["OpenAllMail"] or loaded(Up.MAIL_ADDONS) then return end
   if mailButton or not InboxFrame or S().mailCollect == false then
     if mailButton then mailButton:SetShown(S().mailCollect ~= false) end
     return

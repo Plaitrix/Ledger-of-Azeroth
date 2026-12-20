@@ -240,6 +240,50 @@ function Data.Reset(kind)
   end)
 end
 
+-- Trim: old single records go, the totals stay. Sales, runs, PvP matches,
+-- sessions, farm sessions and finished auctions older than `days` are
+-- removed (auctions still up are kept). Day, week, month and lifetime gold
+-- is counted from the daily ledger, which is never trimmed.
+local TRIM_LISTS = { "sales", "runs", "pvp", "sessions", "farmSessions", "auctions" }
+local function stampOf(r)
+  return type(r) == "table" and tonumber(r.ended or r.t or r.startTime or r.time) or nil
+end
+-- How many records a trim would remove (dry = true), or removes them.
+function Data.Trim(days, dry)
+  local cutoff = ns.Time() - (tonumber(days) or 365) * 86400
+  local n = 0
+  for _, key in ipairs(TRIM_LISTS) do
+    local list = ns.db[key]
+    if type(list) == "table" then
+      for i = #list, 1, -1 do
+        local r = list[i]
+        local t = stampOf(r)
+        local active = key == "auctions" and r and r.status == "active"
+        if t and t < cutoff and not active then
+          n = n + 1
+          if not dry then table.remove(list, i) end
+        end
+      end
+    end
+  end
+  return n
+end
+function Data.AskTrim(days)
+  days = tonumber(days) or 365
+  local n = Data.Trim(days, true)
+  if n == 0 then ns.Print("Nothing is older than " .. days .. " days. Nothing to trim.") return end
+  StaticPopup_Show("LEDGEROFAZEROTH_CONFIRM", "Remove " .. n .. " single records older than " .. days ..
+    " days (sales, runs, PvP matches, sessions, finished auctions)? Your daily, monthly and lifetime totals stay.", nil, function()
+    if ns.Undo then
+      local keep = {}
+      for _, key in ipairs(TRIM_LISTS) do if type(ns.db[key]) == "table" then keep[#keep + 1] = ns.db[key] end end
+      ns.Undo.Keep("Trimmed old records", keep, REFRESH_AFTER)
+    end
+    ns.Print(Data.Trim(days) .. " old records removed. /loa undo brings them back until you log out.")
+    if ns.MainWindow then ns.MainWindow.Refresh() end
+  end)
+end
+
 function Data.Characters()
   local list = {}
   for key, c in pairs(ns.db.chars) do
@@ -248,3 +292,24 @@ function Data.Characters()
   table.sort(list, function(a, b) return a[1] < b[1] end)
   return list
 end
+
+ns:Listen("READY", function()
+  if not ns.Sim or Data.simAdded then return end
+  Data.simAdded = true
+  ns.Sim.Add("trim", "Trimming drops old records and keeps new ones and open auctions", { "db.sales", "db.auctions" }, function()
+    local old, new = ns.Time() - 400 * 86400, ns.Time() - 5 * 86400
+    ns.db.auctions = ns.db.auctions or {}
+    table.insert(ns.db.sales, { t = old, char = ns.charKey, sim = 1 })
+    table.insert(ns.db.sales, { t = new, char = ns.charKey, sim = 2 })
+    table.insert(ns.db.auctions, { t = old, status = "active", sim = 3 })
+    table.insert(ns.db.auctions, { t = old, ended = old + 3600, status = "sold", sim = 4 })
+    local would = Data.Trim(365, true)
+    local did = Data.Trim(365)
+    if would ~= did or did < 2 then return false, "dry run " .. would .. ", removed " .. did end
+    local left = {}
+    for _, key in ipairs({ "sales", "auctions" }) do for _, r in ipairs(ns.db[key]) do if r.sim then left[r.sim] = true end end end
+    if left[1] or left[4] then return false, "an old record stayed" end
+    if not (left[2] and left[3]) then return false, "a new record or an open auction went" end
+    return true
+  end)
+end)

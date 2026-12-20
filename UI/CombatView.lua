@@ -135,14 +135,14 @@ function V:Render(w)
       rows[#rows + 1] = { icon = "swords", iconColor = m.won == true and C.KEPT or m.won == false and C.COST or nil, name = m.map or "?",
         sub = date("%b %d, %H:%M", m.t) .. (m.duration and ("  ·  " .. ns.FormatDuration(m.duration)) or ""),
         vals = { m.kb and tostring(m.kb) or "-", m.hk and tostring(m.hk) or "-", res } }
-      if #rows >= 15 then break end
+      if #rows >= 300 then break end
     end
   end
   local lastX = mapsW < w and (mapsW + GAP) or 0
   local lastY = mapsW < w and y or (y + h1 + GAP)
   place(self.last, f, lastX, lastY)
   local h2 = self.last:Set(w - lastX, { caption = "Last matches", cols = { { "KB", 36 }, { "HK", 36 }, { "", 44 } }, rows = rows,
-    empty = "No matches yet." })
+    empty = "No matches yet.", emptyIcon = "swords" })
   if mapsW < w then
     local h = math.max(h1, h2)
     self.maps:SetHeight(h) self.last:SetHeight(h)
