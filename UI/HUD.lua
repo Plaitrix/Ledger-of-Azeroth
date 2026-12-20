@@ -179,7 +179,8 @@ H.SOURCES = {
   { id = "reset", name = "Reset timers", label = "Reset",
     tip = "Time to the daily reset, and to the weekly reset (raids and weekly lockouts).",
     get = function()
-      local d, w = ns.Upkeep and ns.Upkeep.Resets()
+      if not ns.Upkeep then return nil end
+      local d, w = ns.Upkeep.Resets()
       if not d then return nil end
       local function short(s) return s >= 86400 and (math.floor(s / 86400) .. "d " .. math.floor(s % 86400 / 3600) .. "h")
         or (math.floor(s / 3600) .. "h " .. math.floor(s % 3600 / 60) .. "m") end

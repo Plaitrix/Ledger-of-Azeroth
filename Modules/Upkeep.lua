@@ -46,7 +46,8 @@ end)
 
 -- Deaths in the last secs (all when nil), and the zone with the most.
 function Up.Deaths(secs)
-  local list = ns.char and ns.char.deaths or {}
+  local c = ns.ViewChar and ns.ViewChar() or ns.char
+  local list = c and c.deaths or {}
   local since = secs and (time() - secs) or 0
   local n, byZone = 0, {}
   for _, d in ipairs(list) do
@@ -177,6 +178,42 @@ local function bagsFull()
   for bag = 0, 4 do free = free + (ns.Game.BagFree(bag) or 0) end
   return free == 0
 end
+local function mailOpen() return MailFrame and MailFrame:IsShown() end
+
+-- One step of collecting: looks at letter c.i and takes one thing from it.
+-- Returns the seconds to wait before the next step, or nil when done.
+-- Taking is not instant, so a step that finds the thing it just took still
+-- there waits again (up to 8 times) instead of taking and counting it twice.
+function Up.CollectStep(c)
+  if c.i < 1 or not mailOpen() then return nil end
+  local _, _, _, _, money, cod, _, hasItem = call("GetInboxHeaderInfo", c.i)
+  local w = c.wait
+  if (cod or 0) > 0 then c.i, c.wait = c.i - 1, nil return 0.05 end
+  if (money or 0) > 0 then
+    if w and w.i == c.i and w.kind == "money" and w.tries < 8 then w.tries = w.tries + 1 return 0.3 end
+    if w and w.i == c.i and w.kind == "money" then c.i, c.wait = c.i - 1, nil return 0.05 end -- stuck: leave it
+    c.money = c.money + money
+    c.wait = { i = c.i, kind = "money", tries = 0 }
+    pcall(TakeInboxMoney, c.i)
+    return 0.4
+  end
+  if hasItem then
+    for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+      if call("GetInboxItemLink", c.i, a) then
+        if w and w.i == c.i and w.kind == a and w.tries < 8 then w.tries = w.tries + 1 return 0.3 end
+        if w and w.i == c.i and w.kind == a then c.i, c.wait = c.i - 1, nil return 0.05 end
+        if bagsFull() then c.full = true return nil end
+        c.items = c.items + 1
+        c.wait = { i = c.i, kind = a, tries = 0 }
+        pcall(TakeInboxItem, c.i, a)
+        return 0.5
+      end
+    end
+  end
+  c.i, c.wait = c.i - 1, nil
+  return 0.05
+end
+
 function Up.CollectMail()
   if collecting then return end
   local n = call("GetInboxNumItems") or 0
@@ -185,38 +222,19 @@ function Up.CollectMail()
   local function step()
     local c = collecting
     if not c then return end
-    if c.i < 1 or not (MailFrame and MailFrame:IsShown()) then
-      collecting = nil
-      ns.Print(string.format("Collected %s and %d item%s from the mail.", ns.FormatMoney(c.money, true), c.items, c.items == 1 and "" or "s"))
-      return
-    end
-    local _, _, _, _, money, cod, _, hasItem = call("GetInboxHeaderInfo", c.i)
-    if (cod or 0) > 0 then c.i = c.i - 1 ns.After(0.05, step, "mail") return end
-    if (money or 0) > 0 then
-      c.money = c.money + money
-      pcall(TakeInboxMoney, c.i)
-      ns.After(0.4, step, "mail")
-      return
-    end
-    if hasItem then
-      if bagsFull() then collecting = nil ns.Print("Your bags are full: stopped collecting mail.") return end
-      for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
-        if call("GetInboxItemLink", c.i, a) then
-          c.items = c.items + 1
-          pcall(TakeInboxItem, c.i, a)
-          ns.After(0.5, step, "mail")
-          return
-        end
-      end
-    end
-    c.i = c.i - 1
-    ns.After(0.05, step, "mail")
+    local wait = Up.CollectStep(c)
+    if wait then ns.After(wait, step, "mail") return end
+    collecting = nil
+    ns.Print(string.format("Collected %s and %d item%s from the mail.%s", ns.FormatMoney(c.money, true), c.items, c.items == 1 and "" or "s",
+      c.full and " Your bags are full." or ""))
   end
   step()
 end
 
 local mailButton
 ns:On("MAIL_SHOW", function()
+  -- Clients with their own "Open All" button do not need a second one.
+  if _G["OpenAllMail"] then return end
   if mailButton or not InboxFrame or S().mailCollect == false then
     if mailButton then mailButton:SetShown(S().mailCollect ~= false) end
     return
@@ -281,6 +299,7 @@ function Up.CheckAlerts()
   return fired
 end
 ns:On("AUCTION_HOUSE_CLOSED", function() ns.After(2, Up.CheckAlerts, "price alerts") end)
+ns:Listen("READY", function() ns.Ticker(300, function() Up.CheckAlerts() end, nil, "price alerts") end)
 
 function Up.AlertMenuItem(link)
   local id = ns.ItemIDFromLink(link)
@@ -288,15 +307,21 @@ function Up.AlertMenuItem(link)
   local a = ns.db.priceAlerts and ns.db.priceAlerts[id]
   return { text = a and "Price alert (on): remove" or "Price alert...", fn = function()
     if a then Up.SetAlert(id, nil, nil) ns.Print("Price alert removed.") return end
-    ns.Print("Type: /loa pricealert " .. link .. " <5g   (or >20g)")
+    -- Open the chat line with the command ready: type the price and Enter.
+    local open = _G["ChatFrame_OpenChat"]
+    if open then open("/loa pricealert " .. link .. " <") end
+    ns.Print("Type a price after < (below) or > (above), for example <5g, and press Enter.")
   end }
 end
 
 -- /loa pricealert <item link or id> <5g | >20g | off
 function Up.Command(arg)
-  local link = arg:match("|H(item:[^|]+)|h") and arg:match("(|c%x+|Hitem:.-|h|r)")
-  local id = link and ns.ItemIDFromLink(link) or tonumber(arg:match("^(%d+)"))
-  local rest = link and arg:gsub(link:gsub("%p", "%%%0"), "") or arg:gsub("^%d+", "")
+  arg = arg or ""
+  -- An item link (its color code can be |cffxxxxxx or a named one), or an item id.
+  local a, b = arg:find("|c[^|]*|Hitem:.-|h.-|h|r")
+  local link = a and arg:sub(a, b) or nil
+  local id = link and ns.ItemIDFromLink(link) or tonumber(arg:match("^%s*(%d+)"))
+  local rest = link and (arg:sub(1, a - 1) .. arg:sub(b + 1)) or arg:gsub("^%s*%d+", "", 1)
   if not id then
     local n = 0
     for aid, a in pairs(ns.db.priceAlerts or {}) do

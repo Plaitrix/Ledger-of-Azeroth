@@ -36,7 +36,7 @@ function D.Report()
   add("")
   if #ns.errors == 0 then add("No errors caught this session.") end
   for i, e in ipairs(ns.errors) do
-    add(string.format("[%d] %s %s", i, date("%H:%M:%S", e.t), e.where or ""))
+    add(string.format("[%d] %s %s%s", i, date("%H:%M:%S", e.t), e.where or "", e.n and ("  (" .. e.n .. " times)") or ""))
     add("    " .. e.err)
   end
   return table.concat(lines, "\n")

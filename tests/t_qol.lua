@@ -366,6 +366,37 @@ ns.db.settings.sellJunk = true
 assert(select(2, Up.SellJunk()) == "Scrap", "stays out of the way of a junk addon")
 C_AddOns.IsAddOnLoaded = oldLoaded
 ns.db.settings.autoRepair, ns.db.settings.sellJunk = nil, nil
+-- New clients give (name, category, texture): the category is found by value.
+GetTrainerServiceInfo = function() return "Blink", "available", 12345 end
+local tsn, tsr, tsc = WB.TrainerService(1)
+assert(tsn == "Blink" and tsr == nil and tsc == "available", "new return order")
+GetTrainerServiceInfo = function() return "Blink", "Rank 2", "used" end
+tsn, tsr, tsc = WB.TrainerService(1)
+assert(tsr == "Rank 2" and tsc == "used", "old return order")
+-- Collect mail: money and an item from letter 2, letter 1 is cash on delivery.
+-- A thing that is still there right after taking it is not taken twice.
+local box = { { money = 0, cod = 500, items = { "x" } }, { money = 700, cod = 0, items = { "a" } } }
+GetInboxNumItems = function() return #box end
+GetInboxHeaderInfo = function(i) local m = box[i] return nil, nil, "S", "Subj", m.money, m.cod, 30, #m.items > 0 end
+GetInboxItemLink = function(i, a) return box[i].items[a] end
+local takes = { money = 0, item = 0 }
+TakeInboxMoney = function() takes.money = takes.money + 1 end -- slow server: money stays for now
+TakeInboxItem = function(i, a) takes.item = takes.item + 1 table.remove(box[i].items, a) end
+MailFrame = MailFrame or CreateFrame("Frame") MailFrame:Show()
+C_Container.GetContainerNumFreeSlots = function() return 5 end
+local cm = { i = 2, money = 0, items = 0 }
+assert(Up.CollectStep(cm) == 0.4 and takes.money == 1)
+assert(Up.CollectStep(cm) == 0.3 and takes.money == 1 and cm.money == 700, "waits, does not take or count twice")
+box[2].money = 0
+assert(Up.CollectStep(cm) == 0.5 and takes.item == 1)
+assert(Up.CollectStep(cm) == 0.05 and cm.i == 1, "letter 2 done")
+assert(Up.CollectStep(cm) == 0.05 and cm.i == 0 and takes.item == 1, "cash on delivery skipped")
+assert(Up.CollectStep(cm) == nil and cm.items == 1 and cm.money == 700)
+-- Price alert command with a named color code in the link.
+Up.Command("|cnIQ1:|Hitem:2589::::::::1:::::::|h[Linen Cloth]|h|r <3g")
+assert(ns.db.priceAlerts[2589] and ns.db.priceAlerts[2589].below == 30000, "alert from a link")
+Up.Command("2589 off")
+assert(ns.db.priceAlerts[2589] == nil)
 -- Durability
 GetInventoryItemDurability = function(slot) if slot == 5 then return 10, 100 end if slot == 1 then return 50, 50 end end
 local low = Up.Durability()

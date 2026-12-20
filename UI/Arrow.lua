@@ -182,6 +182,13 @@ end
 function A.Set(map, x, y, title, opts)
   if not (map and x and y) then return false end
   opts = opts or {}
+  local t = target
+  if t and t.map == map and t.x == x and t.y == y and t.source == (opts.source or "manual") then
+    -- The same spot again (a guide refresh): keep the measured speed.
+    t.title, t.radius, t.onArrive = title or t.title, opts.radius, opts.onArrive
+    if frame then frame.title:SetText(t.title) frame:Show() end
+    return true
+  end
   target = { map = map, x = x, y = y, title = title or "Waypoint", radius = opts.radius,
              onArrive = opts.onArrive, source = opts.source or "manual" }
   lastD, lastT, speed = nil, nil, 0

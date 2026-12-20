@@ -66,15 +66,14 @@ ns:On("ZONE_CHANGED_NEW_AREA", function() layer = nil end)
 -- Vendors: prices and where to buy
 ---------------------------------------------------------------------------
 function WB.ScanVendor()
-  local n = call("GetMerchantNumItems") or 0
+  local n = ns.Game.MerchantCount()
   if n == 0 then return 0 end
   local npc = npcOf(call("UnitGUID", "npc"))
   local npcName = call("UnitName", "npc")
   local map, x, y = where()
   local book, count = db("vendorBook"), 0
   for i = 1, n do
-    local _, _, price, qty, _, _, _, extended = call("GetMerchantItemInfo", i)
-    local link = call("GetMerchantItemLink", i)
+    local link, price, qty, extended = ns.Game.MerchantItem(i)
     local id = link and ns.ItemIDFromLink(link)
     if id and price and price > 0 and not extended then
       local e = book[id]
@@ -108,20 +107,33 @@ end
 ---------------------------------------------------------------------------
 -- Trainers: what each skill costs, at which level
 ---------------------------------------------------------------------------
+local CATEGORY = { available = true, unavailable = true, used = true, header = true }
+-- GetTrainerServiceInfo gives (name, rank, category) on old clients and
+-- (name, category, texture, level) on new ones: find the category by value.
+function WB.TrainerService(i)
+  local name, a2, a3 = call("GetTrainerServiceInfo", i)
+  if not name then return nil end
+  local category = (CATEGORY[a2] and a2) or (CATEGORY[a3] and a3) or nil
+  local rank = (type(a2) == "string" and not CATEGORY[a2] and a2 ~= "") and a2 or nil
+  return name, rank, category
+end
+function WB.ClassLine()
+  local _, class = call("UnitClass", "player")
+  return "class:" .. tostring(class or "?")
+end
 function WB.ScanTrainer()
   local n = call("GetNumTrainerServices") or 0
   local count = 0
+  local profession = call("IsTradeskillTrainer")
   for i = 1, n do
-    local name, rank, category = call("GetTrainerServiceInfo", i)
+    local name, rank, category = WB.TrainerService(i)
     local cost = call("GetTrainerServiceCost", i)
     local level = call("GetTrainerServiceLevelReq", i) or 0
-    local skillLine = call("GetTrainerServiceSkillLine", i)
-    local skillReq = call("GetTrainerServiceSkillReq", i)
     if name and category ~= "header" and cost then
-      local line = (skillReq and skillReq ~= "" and skillLine) or "class"
+      local line = profession and ("profession:" .. tostring(call("GetTrainerServiceSkillLine", i) or "?")) or WB.ClassLine()
       local book = db("trainerBook")
       book[line] = book[line] or {}
-      book[line][name .. (rank and rank ~= "" and (" " .. rank) or "")] = { cost, level, time() }
+      book[line][name .. (rank and (" " .. rank) or "")] = { cost, level, time(), category == "used" or nil }
       count = count + 1
     end
   end
@@ -130,11 +142,11 @@ end
 
 -- Class training between two levels (from < level <= to): copper, skills.
 function WB.TrainingCost(from, to)
-  local book = ns.db.trainerBook and ns.db.trainerBook.class
+  local book = ns.db.trainerBook and ns.db.trainerBook[WB.ClassLine()]
   if not book then return 0, 0 end
   local sum, n = 0, 0
   for _, e in pairs(book) do
-    if e[2] > from and e[2] <= to then sum, n = sum + e[1], n + 1 end
+    if e[2] > from and e[2] <= to and not e[4] then sum, n = sum + e[1], n + 1 end
   end
   return sum, n
 end
@@ -198,11 +210,15 @@ ns:Listen("LOOT_ITEM", function(entry)
   end
 end)
 -- Names of mobs you looted, by GUID, from the target/mouseover you saw.
-WB.npcNames = setmetatable({}, { __mode = "k" })
+WB.npcNames = {}
+local nNames = 0
 local function noteName(unit)
   local guid = ns.Safe(call("UnitGUID", unit))
   local name = ns.Safe(call("UnitName", unit))
-  if type(guid) == "string" and type(name) == "string" then WB.npcNames[guid] = name end
+  if type(guid) ~= "string" or type(name) ~= "string" or WB.npcNames[guid] then return end
+  if nNames >= 400 then WB.npcNames, nNames = {}, 0 end
+  WB.npcNames[guid] = name
+  nNames = nNames + 1
 end
 
 -- Top drops of a mob: { { itemID, chance 0..1 }, ... }, looted kills.
@@ -287,7 +303,7 @@ end
 -- Rares: where and when you saw them, kills; an alert when one is near
 ---------------------------------------------------------------------------
 local RARE = { rare = true, rareelite = true }
-local alerted = {} -- guid or vignette guid -> true, this session
+local alerted = {} -- npcID -> time of the last alert
 
 local function rareSeen(npc, name, map, x, y, key)
   local book = db("rareBook")
@@ -300,8 +316,8 @@ local function rareSeen(npc, name, map, x, y, key)
     r.seen[#r.seen + 1] = { time(), map, x, y, WB.Layer() }
     cap(r.seen, MAX_SEEN)
   end
-  if key and not alerted[key] then
-    alerted[key] = true
+  if key and not (alerted[npc] and time() - alerted[npc] < 300) then
+    alerted[npc] = time()
     if S().rareAlert ~= false and not ns.simulating then
       ns.Toast(nil, "Rare nearby", (name or "A rare") .. ((x and y) and string.format("  (%.1f, %.1f)", x * 100, y * 100) or ""), "alert")
       if S().rareArrow and ns.Arrow and map and x then ns.Arrow.Set(map, x, y, "Rare: " .. (name or "?"), { source = "rare", radius = 20 }) end
@@ -317,6 +333,8 @@ local function checkUnit(unit)
   seeUnit(unit)
   local class = ns.Safe(call("UnitClassification", unit))
   if not RARE[class] then return end
+  -- Rare elites are ordinary pulls in dungeons and raids: no notes there.
+  if call("IsInInstance") then return end
   if ns.UnitYes(UnitIsDead, unit) then return end
   local guid = ns.Safe(call("UnitGUID", unit))
   local npc = npcOf(guid)
@@ -440,6 +458,7 @@ end
 ---------------------------------------------------------------------------
 ns.OnItemTooltip(function(tt, id)
   if S().worldTips == false then return end
+  if MerchantFrame and MerchantFrame:IsShown() then return end
   local price, v = WB.VendorPrice(id)
   if price then
     local at = v and v[1] and (" (" .. v[1] .. (v[2] and ns.Game.MapName(v[2]) and (", " .. ns.Game.MapName(v[2])) or "") .. ")") or ""
@@ -448,9 +467,9 @@ ns.OnItemTooltip(function(tt, id)
 end)
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
-  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, ns.Guard(function(tt)
+  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, ns.Guard(function(tt, data)
     if tt ~= GameTooltip or S().worldTips == false then return end
-    local guid = ns.Safe(call("UnitGUID", "mouseover"))
+    local guid = ns.Safe(type(data) == "table" and data.guid or nil) or ns.Safe(call("UnitGUID", "mouseover"))
     local npc = npcOf(guid)
     if not npc then return end
     local drops, kills = WB.Drops(npc, 3)

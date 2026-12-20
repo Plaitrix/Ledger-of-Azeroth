@@ -83,7 +83,8 @@ end
 
 local function deaths()
   local rows = {}
-  local list = ns.char and ns.char.deaths or {}
+  local c = ns.ViewChar()
+  local list = c and c.deaths or {}
   for i = #list, math.max(1, #list - MAX + 1), -1 do
     local d = list[i]
     rows[#rows + 1] = { icon = "grave", name = d[5] or "Unknown", sub = d[7] and "in an instance" or (d[3] and string.format("%.1f, %.1f", d[3] * 100, d[4] * 100) or ""),

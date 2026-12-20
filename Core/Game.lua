@@ -66,6 +66,24 @@ function G.UseBagItem(bag, slot)
 end
 
 ---------------------------------------------------------------------------
+-- Merchants
+---------------------------------------------------------------------------
+function G.MerchantCount() return call(_G, "GetMerchantNumItems") or 0 end
+-- link, price (for the stack), stack size, has another currency
+function G.MerchantItem(i)
+  local link = call(_G, "GetMerchantItemLink", i)
+  if type(link) ~= "string" then return nil end
+  local MF = _G["C_MerchantFrame"]
+  if MF and MF.GetItemInfo then
+    local r = call(MF, "GetItemInfo", i)
+    if type(r) == "table" then return link, ns.Safe(r.price), ns.Safe(r.stackCount) or 1, r.hasExtendedCost and true or false end
+  end
+  local name, _, price, qty, _, _, _, extended = call(_G, "GetMerchantItemInfo", i)
+  if not name then return nil end
+  return link, price, qty or 1, extended and true or false
+end
+
+---------------------------------------------------------------------------
 -- Items
 ---------------------------------------------------------------------------
 local CI = C_Item

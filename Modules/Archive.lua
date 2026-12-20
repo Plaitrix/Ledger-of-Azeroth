@@ -34,6 +34,7 @@ end
 -- Trail
 ---------------------------------------------------------------------------
 local lastMap, lastX, lastY
+local zoneAt = {} -- map -> when its last "Entered" note was written
 local dayCount, dayKey
 
 local function countDay(day)
@@ -68,7 +69,10 @@ function Ar.Sample()
   local pts = day[map]
   pts[#pts + 1] = Ar.Pack(d.hour * 60 + d.min, x, y)
   dayCount = dayCount + 1
-  if map ~= lastMap and lastMap then Ar.Note("zone", "Entered " .. (ns.Game.MapName(map) or ("map " .. map)), map, x, y) end
+  if map ~= lastMap and lastMap and not (zoneAt[map] and GetTime() - zoneAt[map] < 600) then
+    zoneAt[map] = GetTime()
+    Ar.Note("zone", "Entered " .. (ns.Game.MapName(map) or ("map " .. map)), map, x, y)
+  end
   lastMap, lastX, lastY = map, x, y
   return true
 end
