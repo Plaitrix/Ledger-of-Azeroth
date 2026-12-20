@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+**Fixes**
+- No more Lua errors in dungeons on boss pulls: the game can hide whether you are AFK there, and Ledger now reads that safely (also for flights, players and a guide target's death).
+- A session that paused by itself (in a city, on a flight or AFK) now resumes by itself after a /reload too. Before, it stayed paused until you resumed it by hand.
+- Theme backgrounds reach the edges again on the HUD and boxes with shaped corners, without a plain band around them.
+
 ## 1.5.0
 
 **Themes** (Options > Appearance, `/loa theme`)
