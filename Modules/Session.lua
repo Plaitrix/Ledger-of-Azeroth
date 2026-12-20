@@ -86,14 +86,8 @@ end
 function S.AutoReason()
   local st = ns.db and ns.db.settings
   if not st then return nil end
-  if st.pauseOnAFK ~= false and UnitIsAFK then
-    local afk = UnitIsAFK("player")
-    if not ns.IsSecret(afk) and afk then return "afk" end
-  end
-  if st.pauseOnTaxi ~= false and UnitOnTaxi then
-    local taxi = UnitOnTaxi("player")
-    if not ns.IsSecret(taxi) and taxi then return "taxi" end
-  end
+  if st.pauseOnAFK ~= false and ns.UnitYes(UnitIsAFK, "player") then return "afk" end
+  if st.pauseOnTaxi ~= false and ns.UnitYes(UnitOnTaxi, "player") then return "taxi" end
   if st.pauseInCity ~= false and ns.Segments and ns.Segments.InCity and ns.Segments.InCity() then return "city" end
   return nil
 end
@@ -167,7 +161,7 @@ ns:On("PLAYER_LOGOUT", function()
   local log = {}
   for i = 1, math.min(#S.lootLog, 100) do log[i] = S.lootLog[i] end
   ns.char.session = {
-    saved = time(), startTime = S.startTime, elapsed = S.Elapsed(), paused = S.paused ~= nil,
+    saved = time(), startTime = S.startTime, elapsed = S.Elapsed(), paused = S.paused ~= nil, autoPaused = S.autoPaused, autoHold = S.autoHold,
     coinLooted = S.coinLooted, moneyNet = S.moneyNet, items = S.items, lootLog = log,
     xp = S.xp, levelsGained = S.levelsGained, zones = S.zones,
     crafting = ns.Crafting and ns.Crafting.session,
@@ -186,6 +180,11 @@ ns:Listen("READY", function()
   S.startTime = saved.startTime or time()
   S.pausedTotal = 0
   S.paused = saved.paused and GetTime() or nil
+  -- A pause Ledger made by itself (city, flight, AFK) stays one after a
+  -- reload, so it still resumes by itself once you leave. Before, it came
+  -- back as a hand pause and stayed paused for good.
+  S.autoPaused = S.paused and saved.autoPaused or nil
+  S.autoHold = saved.autoHold
   if ns.Segments and ns.Segments.SetPaused then ns.Segments.SetPaused(S.paused ~= nil) end
   S.coinLooted, S.moneyNet = saved.coinLooted or 0, saved.moneyNet or 0
   S.items, S.lootLog = saved.items or {}, saved.lootLog or {}
@@ -193,6 +192,7 @@ ns:Listen("READY", function()
   S.lastXP, S.lastMaxXP, S.lastLevel = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
   if saved.crafting and ns.Crafting then ns.Crafting.session = saved.crafting end
   ns:Fire("SESSION_RESUMED")
+  C_Timer.After(2, S.CheckAuto)
 end)
 
 -- While paused the session ignores everything (the daily/weekly/monthly

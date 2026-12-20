@@ -15,6 +15,16 @@ function ns.IsSecret(v)
   return issecret ~= nil and v ~= nil and issecret(v) == true
 end
 
+-- True only when a unit test (UnitIsAFK, UnitOnTaxi...) says yes and the
+-- answer is not secret. In instances and boss fights the game can answer
+-- with a secret boolean, which may not even be tested.
+function ns.UnitYes(fn, unit)
+  if type(fn) ~= "function" then return false end
+  local ok, v = pcall(fn, unit or "player")
+  if not ok or ns.IsSecret(v) or v == nil then return false end
+  return v and true or false
+end
+
 -- Returns v, or nil if it is secret.
 function ns.Safe(v)
   if ns.IsSecret(v) then return nil end

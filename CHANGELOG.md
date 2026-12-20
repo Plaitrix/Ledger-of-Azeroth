@@ -9,6 +9,13 @@
 - **One layer for the game:** new code asks the game for names, bags, items, quests, maps and the waypoint arrow through one file, so the Retail version later changes only that file. A check stops new code from going around it.
 - **Performance budget:** `/loa selftest` shows Ledger's start-up time, memory and data size against set limits. A test plays a year of made-up data to keep it fast.
 
+## 1.5.1
+
+**Fixes**
+- No more Lua errors in dungeons on boss pulls: the game can hide whether you are AFK there, and Ledger now reads that safely (also for flights, players and a guide target's death).
+- A session that paused by itself (in a city, on a flight or AFK) now resumes by itself after a /reload too. Before, it stayed paused until you resumed it by hand.
+- Theme backgrounds reach the edges again on the HUD and boxes with shaped corners, without a plain band around them.
+
 ## 1.5.0
 
 **Themes** (Options > Appearance, `/loa theme`)
@@ -26,6 +33,7 @@
 - Ledger has its own sounds now: coins for a big drop, a wax seal for a goal reached, a quill for targets, a chime for wish list items and a page turn for other alerts. Pick another per alert, or the game's sound (Options > Tracking > Alerts).
 - Read alerts aloud: the game's text to speech says each alert out loud, with your pick of voice and speed. Off by default.
 - Share card (the button in the window footer, or `/loa card`): today, this week, this month or this session as a designed card for screenshots. Take picture hides everything else for a moment and saves the screenshot.
+- `/loa shot` takes a clean picture of the open Ledger window: only the window, on a plain backdrop, ready for a web page.
 
 **Your own HUD** (Ctrl-click the HUD, or `/loa hud edit`)
 - 16 widgets: gold per hour, session time, today, week, month, lifetime, gold on the character, farm session, XP, guide step, watched items, watched reputation, gold goal, free bag slots, best move now, next cooldown and unread alerts.
@@ -136,6 +144,11 @@
 - Two sales of the same item at the same price, taken from the mail together, count as two sales again (one was taken for a repeat). `/loa doctor fix` adds back sales lost this way.
 - The open tab's name is readable on the ribbon in Ledger Book Night (it was dark ink on a dark ribbon), and the BETA badge on Guides follows the tab's colors.
 - Long paragraphs in the options no longer run into the next one after you pick a theme with larger letters.
+- Item names in their quality colors are readable on every theme: on light pages they are inked darker, on dark themes dim colors are lifted so they read on cards too.
+- Ledger Book captions and small lines use a darker ink, and the HUD bar uses the theme's own colors.
+- Highlighted buttons (such as Sales and 30 days) take the new theme's color right away when you switch themes.
+- The HUD's shaped corners no longer show dark squares, and the selected sidebar icon is no longer a black box on solid tabs.
+- Ledger's own fonts are loaded at login, so the first theme switch shows them right away.
 
 ## 1.4.0
 

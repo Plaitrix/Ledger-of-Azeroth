@@ -278,4 +278,19 @@ S.snapWindows = false
 assert(not ns.UI.Snap(b), "snapping off")
 S.snapWindows = true
 
+-- Clean pictures: Ledger windows leave UIParent, the interface hides, all comes back.
+_G.WorldFrame = _G.WorldFrame or CreateFrame("Frame", nil, nil)
+ns.MainWindow.Show("Session")
+local mw = ns.MainWindow.Frame()
+UIParent:Show()
+local sc0 = mw:GetScale() or 1
+ns.AutoTest.Clean(true)
+assert(mw:GetParent() == nil, "window out of UIParent")
+assert(not UIParent:IsShown(), "interface hidden")
+assert(ns.AutoTest.backdrop and ns.AutoTest.backdrop:IsShown(), "plain backdrop")
+ns.AutoTest.Clean(false)
+assert(mw:GetParent() == UIParent and UIParent:IsShown(), "back in UIParent")
+assert(math.abs((mw:GetScale() or 1) - sc0) < 1e-6, "scale back")
+assert(not ns.AutoTest.backdrop:IsShown(), "backdrop gone")
+
 print("QOL OK")

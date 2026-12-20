@@ -12,7 +12,7 @@ local KEEP_DAYS = 400
 -- Time ledger: char.playDays[day] = { t = seconds, farm, instance, afk, world }
 local lastTick
 local function category()
-  if UnitIsAFK and UnitIsAFK("player") then return "afk" end
+  if ns.UnitYes(UnitIsAFK, "player") then return "afk" end
   if ns.Segments and ns.Segments.Farming() then return "farm" end
   if IsInInstance and IsInInstance() then return "instance" end
   return "world"

@@ -14,6 +14,7 @@ UI.Theme = T
 
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\"
+local themeKeyOf -- defined with the text colors, used by skins too
 local FONTS = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Fonts\\"
 
 ---------------------------------------------------------------------------
@@ -35,6 +36,22 @@ T.FONTS = {
   { "marcellus", "Marcellus", FONTS .. "Marcellus-Regular.ttf" },
   { "garamond", "EB Garamond", FONTS .. "EBGaramond-Medium.ttf" },
 }
+-- The game loads a font file the first time something asks for it, and that
+-- first SetFont can come back empty. Ask for every shipped font once at load,
+-- on hidden strings that stay alive, so a theme switch finds them ready.
+do
+  local holder = CreateFrame("Frame")
+  holder:Hide()
+  T.preload = {}
+  for _, f in ipairs(T.FONTS) do
+    if f[3] then
+      local fs = holder:CreateFontString(nil, "OVERLAY")
+      pcall(fs.SetFont, fs, f[3], 12, "")
+      fs:SetText("0aA")
+      T.preload[f[1]] = fs
+    end
+  end
+end
 -- Fonts with fine strokes that fade at small sizes.
 local THIN = { fell = true, marcellus = true, garamond = true, germania = true, gameMorpheus = true, gameSkurri = true }
 T.THIN = THIN
@@ -183,8 +200,10 @@ T.TEMPLATES = {
       box = rgba(0.95, 0.9, 0.79, 0.98), boxBorder = rgba(0.42, 0.28, 0.13, 0.65),
       inset = rgba(0.45, 0.3, 0.12, 0.08), insetBorder = rgba(0.42, 0.28, 0.13, 0.3),
       hud = rgba(0.93, 0.87, 0.74, 0.97), hudBorder = rgba(0.33, 0.2, 0.1, 1),
-      title = rgba(0.16, 0.09, 0.04), text = rgba(0.21, 0.13, 0.06), sub = rgba(0.37, 0.27, 0.16),
-      label = rgba(0.41, 0.29, 0.16), dim = rgba(0.5, 0.4, 0.28), logo = rgba(0.48, 0.1, 0.07),
+      -- Darker than the flat page needs: the parchment art and its burnt edges
+      -- sit behind the text, and the book fonts have thin strokes.
+      title = rgba(0.14, 0.08, 0.03), text = rgba(0.18, 0.11, 0.05), sub = rgba(0.27, 0.18, 0.09),
+      label = rgba(0.3, 0.2, 0.09), dim = rgba(0.38, 0.29, 0.18), logo = rgba(0.48, 0.1, 0.07),
       gold = rgba(0.58, 0.4, 0.05), cost = rgba(0.62, 0.15, 0.1), kept = rgba(0.17, 0.44, 0.15),
       items = rgba(0.17, 0.32, 0.55), bank = rgba(0.35, 0.24, 0.55), blue = rgba(0.14, 0.34, 0.6),
       icon = rgba(0.45, 0.3, 0.12), good = rgba(0.15, 0.48, 0.15), bad = rgba(0.68, 0.14, 0.1),
@@ -1022,7 +1041,9 @@ end
 
 local function art(s, a)
   local f, r = s.f, s.r or 0
-  local inset = math.floor(r * 0.3 + 0.5)
+  -- Art layers are plain rectangles: on shaped corners (scoop, cut, notch...)
+  -- keep them out of the corner squares, or they fill in what the shape cut away.
+  local inset = 0
   if a and a.tex and a.tex ~= "" and (a.alpha or 0) > 0 then
     local p = texPath(a.tex)
     s.art:SetTexture(p, "REPEAT", "REPEAT")
@@ -1079,10 +1100,68 @@ local function art(s, a)
   end
 end
 
+-- Art layers are rectangles, but shaped corners (round, scoop, cut...) cut the
+-- corner squares away. So each layer is laid as a cross: a full-width band
+-- between the corners and two strips above and below it, leaving the r x r
+-- corner squares to the shaped fill. Texture coordinates run on across the
+-- three pieces, so tiled art and stretched edges stay seamless.
+local CROSS = { "art", "vig", "burn" }
+local function crossPiece(s, key, i)
+  s.extra = s.extra or {}
+  local id = key .. i
+  local t = s.extra[id]
+  if not t then
+    local main = s[key]
+    local layer, sub = "BACKGROUND", -7
+    if main.GetDrawLayer then layer, sub = main:GetDrawLayer() end
+    t = tex(s.f, layer or "BACKGROUND", sub or -7)
+    s.extra[id] = t
+  end
+  return t
+end
+
 local function tileCoords(s)
-  if not (s.tile and s.art:IsShown()) then return end
-  local w, h = s.f:GetWidth() or 0, s.f:GetHeight() or 0
-  if w > 0 and h > 0 then s.art:SetTexCoord(0, w / s.tile, 0, h / s.tile) end
+  local f = s.f
+  local w, h = tonumber((f:GetWidth())) or 0, tonumber((f:GetHeight())) or 0
+  local r = (s.corner and s.corner ~= "square") and (s.r or 0) or 0
+  if r * 2 >= h or r * 2 >= w then r = 0 end
+  for _, key in ipairs(CROSS) do
+    local main = s[key]
+    local tiled = key == "art" and s.tile
+    local shown = main:IsShown()
+    -- What part of the texture a frame rectangle shows.
+    local function coords(t, x0, y0, x1, y1)
+      if w <= 0 or h <= 0 then return end
+      if tiled then t:SetTexCoord(x0 / s.tile, x1 / s.tile, y0 / s.tile, y1 / s.tile)
+      else t:SetTexCoord(x0 / w, x1 / w, y0 / h, y1 / h) end
+    end
+    main:ClearAllPoints()
+    main:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -r)
+    main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, r)
+    coords(main, 0, r, w, h - r)
+    for i = 1, 2 do
+      local t = crossPiece(s, key, i)
+      if shown and r > 0 then
+        t:SetTexture(main:GetTexture(), tiled and "REPEAT" or nil, tiled and "REPEAT" or nil)
+        if tiled and t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
+        local cr, cg, cb, ca = main:GetVertexColor()
+        t:SetVertexColor(cr or 1, cg or 1, cb or 1, ca or 1)
+        if t.SetBlendMode and main.GetBlendMode then t:SetBlendMode(main:GetBlendMode() or "BLEND") end
+        t:ClearAllPoints()
+        if i == 1 then
+          t:SetPoint("TOPLEFT", f, "TOPLEFT", r, 0) t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r, 0)
+          coords(t, r, 0, w - r, r)
+        else
+          t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", r, 0) t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, 0)
+          coords(t, r, h - r, w - r, h)
+        end
+        t:SetHeight(r)
+        t:Show()
+      else
+        t:Hide()
+      end
+    end
+  end
 end
 
 local function glow(s, g)
@@ -1178,6 +1257,8 @@ local function applySkin(s)
   if s.noBorder then shape = { corner = shape.corner, corners = shape.corners, radius = shape.radius, border = 0 } end
   layout(s, shape)
   local rc = ROLE_COLORS[role] or ROLE_COLORS.box
+  if s.reqF and s.reqFKey then local c = T.C(s.reqFKey) s.reqF = { c[1], c[2], c[3], s.reqF[4] } end
+  if s.reqB and s.reqBKey then local c = T.C(s.reqBKey) s.reqB = { c[1], c[2], c[3], s.reqB[4] } end
   local fc = s.reqF and fillFor(s, unpack(s.reqF)) or T.C(rc[1])
   local bc = s.reqB and borderFor(s, unpack(s.reqB)) or T.C(rc[2])
   local op = (role == "window" or role == "sidebar" or role == "hud") and (themeSettings().opacity or 1) or 1
@@ -1199,6 +1280,8 @@ function T.Skin(f, role, opts)
     skins[f] = s
     f.SetBackdropColor = function(_, r, g, b, a)
       s.reqF = { r, g, b, a or 1 }
+      -- One of the theme's own colors (W.ACCENT...): follow it on a theme change.
+      s.reqFKey = (themeKeyOf and not isGrayC(r, g, b)) and themeKeyOf(r, g, b) or nil
       local c = fillFor(s, r, g, b, a)
       local op = (s.role == "window" or s.role == "sidebar" or s.role == "hud") and (themeSettings().opacity or 1) or 1
       s.fillC = { c[1], c[2], c[3], c[4] * op * (s.fillScale or 1) }
@@ -1206,6 +1289,7 @@ function T.Skin(f, role, opts)
     end
     f.SetBackdropBorderColor = function(_, r, g, b, a)
       s.reqB = { r, g, b, a or 1 }
+      s.reqBKey = (themeKeyOf and not isGrayC(r, g, b)) and themeKeyOf(r, g, b) or nil
       local c = borderFor(s, r, g, b, a)
       s.borderC = { c[1], c[2], c[3], c[4] * (s.borderScale or 1) }
       T.Paint(s)
@@ -1380,7 +1464,6 @@ function T.Gray(l)
   return c[1], c[2], c[3]
 end
 
-local themeKeyOf
 local function isGray(r, g, b)
   return type(r) == "number" and type(g) == "number" and type(b) == "number"
     and math.abs(r - g) < 0.051 and math.abs(g - b) < 0.051 and math.abs(r - b) < 0.051
@@ -1419,7 +1502,7 @@ end
 -- Colored text (quality colors, green and red amounts, links) must be
 -- readable on every theme: keep the hue, and move the lightness until it
 -- reaches INK_MIN contrast against the window color.
-local INK_MIN = 4
+local INK_MIN = 4.5
 local inkCache = {}
 function T.Ink(r, g, b)
   if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return r, g, b end
@@ -1434,13 +1517,25 @@ function T.Ink(r, g, b)
     l = 0.2 + (l - 0.4) * 0.23
     nr, ng, nb = rgb(h, sat, l)
   end
+  -- Text sits on the window and on cards laid over it: it has to read on both.
   local bg = cur.color and cur.color.window
-  if bg and T.Contrast and T.Contrast({ nr, ng, nb }, bg) < INK_MIN then
+  local card = cur.color and cur.color.card
+  local bg2
+  if bg and card then
+    local a = card[4] or 1
+    bg2 = { bg[1] + (card[1] - bg[1]) * a, bg[2] + (card[2] - bg[2]) * a, bg[3] + (card[3] - bg[3]) * a }
+  end
+  local function worst(c)
+    local k = T.Contrast(c, bg)
+    if bg2 then k = math.min(k, T.Contrast(c, bg2)) end
+    return k
+  end
+  if bg and T.Contrast and worst({ nr, ng, nb }) < INK_MIN then
     local toward = cur.light and 0 or 1
     for _ = 1, 30 do
       l = l + (toward - l) * 0.08
       nr, ng, nb = rgb(h, sat, l)
-      if T.Contrast({ nr, ng, nb }, bg) >= INK_MIN then break end
+      if worst({ nr, ng, nb }) >= INK_MIN then break end
     end
   end
   if key then inkCache[key] = { nr, ng, nb, th = cur } end
@@ -1459,9 +1554,32 @@ local function inkHex(hex)
 end
 -- Inline |cAARRGGBB codes in a text: grays follow the theme's text ramp on
 -- every theme, other colors are inked on light themes.
+-- Item qualities, for the game's named color codes (|cnIQ2:) when the game
+-- can't tell us itself.
+local QUALITY_HEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff", "00ccff" }
+local function namedHex(name)
+  local q = tonumber(name:match("^IQ(%d+)$"))
+  if q then
+    local iqc = _G["ITEM_QUALITY_COLORS"]
+    local qc = iqc and iqc[q]
+    if qc and qc.r then return string.format("%02x%02x%02x", math.floor(qc.r * 255 + 0.5), math.floor(qc.g * 255 + 0.5), math.floor(qc.b * 255 + 0.5)) end
+    return QUALITY_HEX[q]
+  end
+  local c = _G[name]
+  if type(c) == "table" and type(c.r) == "number" then
+    return string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+  end
+end
+
 function T.InkText(text)
   if type(text) ~= "string" or not text:find("|c", 1, true) then return text end
-  return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end))
+  text = text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, hex) return "|c" .. a .. inkHex(hex) end)
+  -- Newer clients color item links by name (|cnIQ2:...|r): ink those too.
+  text = text:gsub("|cn([%w_]+):", function(name)
+    local hex = namedHex(name)
+    if hex then return "|cff" .. inkHex(hex) end
+  end)
+  return text
 end
 
 -- Colors the kit hands out as shared tables (C.TEXT, C.SUB, W.ACCENT...)
@@ -1786,7 +1904,9 @@ function T.NavPaint(b, on)
   if on and style == "ribbon" then b.backC = T.C("ribbon")
   elseif on and style == "slant" then b.backC = A
   elseif on and style == "plate" then b.backC = T.C("card") end
-  b.bar:SetShown(on and (style == "bar" or style == "plate") or false)
+  -- The folder tab also gets the bar: where the sidebar and the page are close
+  -- in color, the tab alone hardly shows which one is open.
+  b.bar:SetShown(on and (style == "bar" or style == "plate" or style == "tab") or false)
   if b.text then
     local set = rawget(b.text, "SetRawTextColor") or b.text.SetTextColor
     local c = textC or (on and T.C("title")) or (hov and T.C("text")) or T.C("label")
@@ -1798,8 +1918,11 @@ function T.NavPaint(b, on)
       bset(badge, c[1], c[2], c[3], 0.7)
     end
   end
+  -- A dark ink (slant tiles, some ribbons) would turn the icon into a black box:
+  -- keep the icon's own colors there.
+  if iconC and (0.3 * iconC[1] + 0.59 * iconC[2] + 0.11 * iconC[3]) < 0.35 then iconC = { 1, 1, 1, own = true } end
   if b.icon then
-    b.icon:SetDesaturated(not on or iconC ~= nil)
+    b.icon:SetDesaturated(not on or (iconC ~= nil and not iconC.own))
     local c = iconC or (on and { 1, 1, 1 }) or T.C("label")
     b.icon:SetVertexColor(c[1], c[2], c[3])
     b.icon:SetAlpha(on and 1 or 0.85)

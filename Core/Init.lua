@@ -5,7 +5,7 @@ _G.LedgerOfAzeroth = ns
 ns.name = ADDON
 -- Kept here as well as in the TOC: the game can keep showing the old TOC
 -- version until the client restarts, a /reload always loads this line.
-ns.VERSION = "1.5.0"
+ns.VERSION = "1.5.1"
 
 -- Ledger's clock. Every file reads the time through these two (each file
 -- starts with "local time, date = ns.Time, ns.Date"), so the time machine

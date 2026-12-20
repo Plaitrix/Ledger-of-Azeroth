@@ -752,6 +752,7 @@ local function buildPages(parent)
     { "/loa findings", "Everything the tools found, on one page" },
     { "/loa testall", "Run everything: self-test, simulator, data doctor and the layout check in every theme, then one summary" },
     { "/loa autotest [all]", "Layout check: opens every tab and page (in every theme with all) and lists problems" },
+    { "/loa shot", "A clean picture of the open Ledger window: only the window, on a plain backdrop" },
     { "/loa autotest tour", "Theme tour: one screenshot of the open tab in every theme" },
     { "/loa autotest shots [all]", "A screenshot of every tab and options page (in every theme with all)" },
   })
