@@ -231,6 +231,81 @@ function AT.Run(allThemes, onDone)
   nextStep()
 end
 
+-- Clean pictures: only Ledger's own windows on a plain backdrop, the rest of
+-- the interface and the game world hidden, so a picture can go straight onto
+-- a web page. AT.Clean(true) before the pictures, AT.Clean(false) after.
+local clean
+local function cleanFrames()
+  local list = {}
+  local mw = ns.MainWindow.Frame and ns.MainWindow.Frame()
+  local op = ns.Options.Frame and ns.Options.Frame()
+  if mw then list[#list + 1] = mw end
+  if op then list[#list + 1] = op end
+  return list
+end
+
+-- Takes Ledger windows out of UIParent (also ones opened after AT.Clean(true)),
+-- so they stay up while the interface is hidden, at the same size on screen.
+function AT.Adopt()
+  if not clean then return end
+  local ui = UIParent:GetScale() or 1
+  for _, f in ipairs(cleanFrames()) do
+    if not clean.seen[f] and f:GetParent() == UIParent then
+      clean.seen[f] = true
+      local e = { f = f, scale = f:GetScale() or 1, strata = f:GetFrameStrata() }
+      clean.frames[#clean.frames + 1] = e
+      f:SetParent(nil)
+      f:SetScale(e.scale * ui)
+      if e.strata then f:SetFrameStrata(e.strata) end
+    end
+  end
+end
+
+function AT.Clean(on)
+  if on then
+    if clean or (InCombatLockdown and InCombatLockdown()) then return end
+    if not UIParent:IsShown() then return end
+    clean = { frames = {}, seen = {} }
+    AT.Adopt()
+    if not AT.backdrop then
+      local b = CreateFrame("Frame", nil, nil)
+      b:SetFrameStrata("BACKGROUND")
+      b:SetAllPoints(WorldFrame)
+      local t = b:CreateTexture(nil, "BACKGROUND")
+      t:SetAllPoints()
+      t:SetColorTexture(0.05, 0.05, 0.06, 1)
+      AT.backdrop = b
+    end
+    AT.backdrop:Show()
+    UIParent:Hide()
+  elseif clean then
+    for _, e in ipairs(clean.frames) do
+      e.f:SetParent(UIParent)
+      e.f:SetScale(e.scale)
+      if e.strata then e.f:SetFrameStrata(e.strata) end
+    end
+    clean = nil
+    if AT.backdrop then AT.backdrop:Hide() end
+    if not UIParent:IsShown() then UIParent:Show() end
+  end
+end
+
+-- /loa shot: one clean picture of the Ledger window(s) open right now.
+function AT.Shot()
+  if not Screenshot then ns.Print("Screenshots: the game has no Screenshot function.") return end
+  if InCombatLockdown and InCombatLockdown() then ns.Print("Screenshots: leave combat first.") return end
+  local mw = ns.MainWindow.Frame and ns.MainWindow.Frame()
+  if not (mw and mw:IsShown()) then ns.MainWindow.Show() end
+  AT.Clean(true)
+  C_Timer.After(0.3, function()
+    pcall(Screenshot)
+    C_Timer.After(0.5, function()
+      AT.Clean(false)
+      ns.Print("Picture saved in your World of Warcraft Screenshots folder.")
+    end)
+  end)
+end
+
 -- Theme tour (/loa autotest tour): each theme on the tab you have open, one
 -- screenshot each (in your game's Screenshots folder), then your theme back.
 function AT.Tour()
@@ -241,10 +316,12 @@ function AT.Tour()
   local tab = ns.MainWindow.Current()
   ns.MainWindow.Show(tab)
   ns.Print("Theme tour: " .. #list .. " themes, one screenshot each. Please don't click meanwhile.")
+  AT.Clean(true)
   local function step()
     i = i + 1
     local tp = list[i]
     if not tp then
+      AT.Clean(false)
       T.Load()
       AT.running = false
       ns.Print("Theme tour done: " .. #list .. " screenshots in your Screenshots folder.")
@@ -252,6 +329,7 @@ function AT.Tour()
     end
     pcall(T.Apply, T.Build(tp.id))
     ns.MainWindow.Show(tab)
+    AT.Adopt()
     C_Timer.After(0.6, function()
       if Screenshot then pcall(Screenshot) end
       C_Timer.After(0.9, step)
@@ -272,11 +350,14 @@ function AT.Shots(allThemes)
   local startTab = ns.MainWindow.Current()
   local curTheme
   ns.Print("Screenshots: " .. #steps .. " pictures, about " .. math.ceil(#steps * 1.6) .. " seconds. Please don't click meanwhile.")
+  ns.MainWindow.Show(startTab)
+  AT.Clean(true)
   local function step()
     i = i + 1
     local s = steps[i]
     if not s then
       AT.running = false
+      AT.Clean(false)
       ns.Theme.Load()
       if ns.Options.Frame and ns.Options.Frame() then ns.Options.Frame():Hide() end
       if LedgerOfAzerothShareCard then LedgerOfAzerothShareCard:Hide() end
@@ -299,6 +380,7 @@ function AT.Shots(allThemes)
         ns.ShareCard.Show("session")
       end
     end)
+    AT.Adopt()
     C_Timer.After(0.7, function()
       pcall(Screenshot)
       C_Timer.After(0.9, function()
