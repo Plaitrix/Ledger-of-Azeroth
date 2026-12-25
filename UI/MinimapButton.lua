@@ -1,6 +1,7 @@
 -- Round minimap button with the Ledger icon. Drag to move it around the
 -- minimap; left-click opens the ledger, right-click opens the quick menu.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local MB = {}
 ns.MinimapButton = MB
 

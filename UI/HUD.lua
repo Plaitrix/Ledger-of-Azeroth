@@ -4,6 +4,7 @@
 -- layout per situation (farming, dungeon, questing, PvP) that switches by
 -- itself. Layouts can be shared as text (LOAH1).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local H = {}
 ns.HUD = H

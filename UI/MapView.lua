@@ -2,12 +2,15 @@
 -- (Modules/MapLayers.lua), a zone picker, the day of the walked trail, and
 -- tools to draw a path by hand or record one by walking it.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C
 local MW = ns.MainWindow
 local ML = ns.MapLayers
 
+-- V is also the view ("self" in Build and Render): its widgets and its
+-- state share one table, so a state field never takes a widget's name.
 local V = {}
 MW.views["Map"] = V
 local GAP, SIDE = 10, 204
@@ -30,7 +33,7 @@ end
 
 -- A day's walk on a map (from Field notes).
 function V.ShowDay(day, map)
-  V.day = (day ~= ns.DayKey()) and day or nil
+  V.walkDay = (day ~= ns.DayKey()) and day or nil
   if not ML.On("trail") then ML.Set("trail", true) end
   V.Show(map)
 end
@@ -167,9 +170,9 @@ local function dayOptions()
     if i > 14 then break end
     if d.day ~= ns.DayKey() then opts[#opts + 1] = { d.day, C.DayText(d.day) } end
   end
-  local have = not V.day
-  for _, o in ipairs(opts) do if o[1] == V.day then have = true end end
-  if not have then opts[#opts + 1] = { V.day, C.DayText(V.day) } end
+  local have = not V.walkDay
+  for _, o in ipairs(opts) do if o[1] == V.walkDay then have = true end end
+  if not have then opts[#opts + 1] = { V.walkDay, C.DayText(V.walkDay) } end
   return opts
 end
 
@@ -199,8 +202,8 @@ function V:Build(f)
   self.outB = W.Button(side, 98, "Zoom out", function() goOut() end)
   self.outB:SetHeight(24)
   self.dayLabel = C.Label(side)
-  self.day = W.Dropdown(side, SIDE, dayOptions(), function() return V.day or "today" end, function(v)
-    V.day = (v ~= "today") and v or nil
+  self.day = W.Dropdown(side, SIDE, dayOptions(), function() return V.walkDay or "today" end, function(v)
+    V.walkDay = (v ~= "today") and v or nil
     MW.Refresh()
   end)
   self.day.sig = false
@@ -312,7 +315,7 @@ function V:Render(w)
   local ch = math.max(280, math.min(640, math.floor(cw * 0.667)))
   place(c, f, 0, y)
   c:SetSize(cw, ch)
-  c.ctx = { day = V.day, char = S().viewChar }
+  c.ctx = { day = V.walkDay, char = S().viewChar }
   if draw and draw.map == map then
     local col = draw.kind == "patrol" and { 0.86, 0.36, 0.3 } or { 0.45, 0.72, 0.95 }
     c.extraPaths = { { pts = draw.pts, color = col, width = 2, dots = true } }

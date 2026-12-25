@@ -4,6 +4,7 @@
 -- delete or /reload). Undo puts every table back in place, so modules that
 -- hold a reference to one keep working.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local U = {}

@@ -14,6 +14,7 @@
 --   c.onPin = function(pin, button)      a click on a pin; return true when handled
 --   c.onMap = function(mapID)            after the map changed
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local MC = {}

@@ -2,6 +2,7 @@
 -- changed, net worth per day, one card per character (click one for its
 -- most valuable items) and mail waiting.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W, C = UI.W, UI.C

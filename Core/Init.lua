@@ -29,6 +29,29 @@ end
 local time, date = ns.Time, ns.Date
 
 ---------------------------------------------------------------------------
+-- Frames. Every file starts with "local CreateFrame = ns.CreateFrame or
+-- CreateFrame": the frame is the game's own, but each script set on it
+-- (clicks, tooltips, OnUpdate) runs guarded, so an error in it reaches
+-- /loa debug. Ledger cannot rely on the game's error handler for that: an
+-- error addon such as BugGrabber takes it over and lets nobody else in.
+---------------------------------------------------------------------------
+function ns.CreateFrame(...)
+  local f = G.CreateFrame(...)
+  local set, hook = f.SetScript, f.HookScript
+  if set then
+    f.SetScript = function(self, name, fn)
+      return set(self, name, type(fn) == "function" and ns.Guard(fn, name) or fn)
+    end
+  end
+  if hook then
+    f.HookScript = function(self, name, fn)
+      return hook(self, name, type(fn) == "function" and ns.Guard(fn, name) or fn)
+    end
+  end
+  return f
+end
+
+---------------------------------------------------------------------------
 -- Event bus (game events) and internal messages
 ---------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
@@ -57,9 +80,8 @@ local function dispatch(event, ...)
   local perf = ns.perf
   for i = 1, #list do
     local t0 = perf and debugprofilestop and debugprofilestop()
-    local ok, err = pcall(list[i], event, ...)
+    ns.Try(event, list[i], event, ...)
     if t0 then perf(event, i, debugprofilestop() - t0) end
-    if not ok then ns.LogError(err, event) end
   end
 end
 ns.Dispatch = dispatch
@@ -76,13 +98,27 @@ end)
 -- passed to the game's error handler.
 ns.errors = {}
 local passing = false
-local function keep(err, where)
-  local last = ns.errors[1]
-  if last and last.err == tostring(err) and time() - last.t < 60 then
-    last.n = (last.n or 1) + 1
-    return true
+-- The lines of a stack that are Ledger's own, without the error plumbing.
+local function ownStack()
+  if not debugstack then return nil end
+  local ok, st = pcall(debugstack, 3)
+  if not ok or type(st) ~= "string" then return nil end
+  local out = {}
+  for line in st:gmatch("[^\n]+") do
+    if line:find("LedgerOfAzeroth", 1, true) and not line:find("Core/Init.lua", 1, true) and #out < 8 then out[#out + 1] = line end
   end
-  table.insert(ns.errors, 1, { t = time(), where = where, err = tostring(err) })
+  return #out > 0 and table.concat(out, "\n") or nil
+end
+local function keep(err, where, stack)
+  local text = tostring(err)
+  -- The same error again within a minute is counted, not listed again.
+  for _, e in ipairs(ns.errors) do
+    if e.err == text and time() - (e.last or e.t) < 60 then
+      e.n, e.last = (e.n or 1) + 1, time()
+      return true
+    end
+  end
+  table.insert(ns.errors, 1, { t = time(), where = where, err = text, stack = stack or ownStack() })
   if #ns.errors > 30 then table.remove(ns.errors) end
   if ns.OnError then pcall(ns.OnError, err, where) end
 end
@@ -90,21 +126,37 @@ function ns.LogError(err, where)
   -- A ticker that fails every second is logged once a minute, not 60 times.
   if keep(err, where) then return end
   passing = true
-  geterrorhandler()(err)
+  pcall(geterrorhandler(), err)
   passing = false
 end
 
--- Wraps a function so an error in it is logged and cannot stop anything
--- else: used for hooks on game functions and for tooltip lines.
-function ns.Guard(fn, where)
-  return function(...)
-    local ok, err = pcall(fn, ...)
-    if not ok then ns.LogError(err, where or "hook") end
+-- ns.Try(where, fn, ...): runs fn; an error in it is logged and cannot stop
+-- anything else. Returns true when it went well. The error is handled while
+-- the stack still stands, so the report (and BugSack) says where it was.
+local running = "?"
+local function onError(err) ns.LogError(err, running) return err end
+-- The game's xpcall hands arguments on, plain Lua 5.1's does not.
+local passesArgs = select(2, xpcall(function(a) return a end, function() end, 1)) == 1
+function ns.Try(where, fn, ...)
+  local before = running
+  running = where or "?"
+  local ok
+  if passesArgs then
+    ok = xpcall(fn, onError, ...)
+  else
+    local n, args = select("#", ...), { ... }
+    ok = xpcall(function() return fn(unpack(args, 1, n)) end, onError)
   end
+  running = before
+  return ok
 end
--- Timers through these: an error in a timer or ticker callback is logged
--- for /loa debug and the error popup too. (The game's error handler alone
--- misses them when an error addon such as BugSack owns it.)
+
+-- Wraps a function that way: used for frame scripts, timers, hooks on game
+-- functions and tooltip lines.
+function ns.Guard(fn, where)
+  return function(...) ns.Try(where or "hook", fn, ...) end
+end
+-- Timers through these, for the same reason.
 function ns.After(sec, fn, where)
   return C_Timer.After(sec, ns.Guard(fn, where or "timer"))
 end
@@ -139,12 +191,12 @@ function ns.OnItemTooltip(fn)
       runTips(tt, id, link)
     end)
   elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetItem", function(tt)
+    GameTooltip:HookScript("OnTooltipSetItem", ns.Guard(function(tt)
       local ok, _, link = pcall(tt.GetItem, tt)
       if not ok or type(link) ~= "string" then return end
       local id = tonumber(link:match("item:(%d+)"))
       if id then runTips(tt, id, link) end
-    end)
+    end, "item tooltip"))
   end
 end
 
@@ -157,6 +209,21 @@ if geterrorhandler and seterrorhandler then
     if not passing and ours(msg) then keep(msg, "lua error") end
     if previous then return previous(msg, ...) end
   end)
+end
+-- With BugGrabber (BugSack) loaded the lines above do nothing: it owns the
+-- error handler. It tells others about each error instead, so what no guard
+-- of ours can catch (a file that fails to load) still reaches the report.
+do
+  local BG = _G["BugGrabber"]
+  if type(BG) == "table" then
+    if not BG.RegisterCallback and BG.setupCallbacks then pcall(BG.setupCallbacks) end
+    if BG.RegisterCallback then
+      ns.bugGrabber = pcall(BG.RegisterCallback, ns, "BugGrabber_BugGrabbed", function(_, e)
+        if passing or type(e) ~= "table" or not ours(e.message) then return end
+        keep(e.message, "caught by BugGrabber", type(e.stack) == "string" and e.stack or nil)
+      end)
+    end
+  end
 end
 for _, e in ipairs({ "LUA_WARNING", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do pcall(frame.RegisterEvent, frame, e) end
 handlers.LUA_WARNING = { function(_, _, msg) if ours(msg) then keep(msg, "lua warning") end end }
@@ -175,9 +242,8 @@ function ns:Fire(msg, ...)
   local perf = ns.perf
   for i = 1, #list do
     local t0 = perf and debugprofilestop and debugprofilestop()
-    local ok, err = pcall(list[i], ...)
+    ns.Try(msg, list[i], ...)
     if t0 then perf("msg " .. msg, i, debugprofilestop() - t0) end
-    if not ok then ns.LogError(err, msg) end
   end
 end
 

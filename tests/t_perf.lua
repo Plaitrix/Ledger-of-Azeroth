@@ -114,7 +114,7 @@ for line in toc:gmatch("[^\r\n]+") do
   end
 end
 local function fire(e, ...) for _, f in ipairs(events[e] or {}) do local s = rawget(f, "_scripts") if s.OnEvent then s.OnEvent(f, e, ...) end end end
-ns.LogError = function(err, where) print("LOGERR", where, err) end
+ns.LogError = function(err, where) print("LOGERR", where, err, debug.traceback()) os.exit(1) end
 fire("ADDON_LOADED", "LedgerOfAzeroth")
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")

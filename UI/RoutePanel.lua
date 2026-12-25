@@ -5,6 +5,7 @@
 -- panel. Routes are lines on the map canvas, and a dotted trail on the
 -- minimap.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local R = ns.Routes
@@ -757,11 +758,11 @@ local function hook()
   if hooked or not WorldMapFrame then return end
   hooked = true
   makeButton()
-  WorldMapFrame:HookScript("OnShow", function()
+  WorldMapFrame:HookScript("OnShow", ns.Guard(function()
     if button then button:SetShown(S().mapButton ~= false) end
     if S().routePanel then RP.Toggle(true) end
     RP.DrawWorld()
-  end)
+  end, "route panel"))
   local function changed()
     if editing and editing.map ~= mapID() then setEditing(nil) end
     RP.DrawWorld()

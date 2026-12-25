@@ -2,6 +2,7 @@
 -- (colors, fonts, corners, borders, art, glow, sidebar style), make text
 -- larger or easier to read, and save or share the result.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local T = ns.Theme

@@ -1,4 +1,5 @@
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 
 -- Ledger's own arrow: a small themed frame that points to a spot on the map,
 -- with the distance and the time to get there. It does not use the game's
@@ -166,7 +167,7 @@ local function build()
     if acc < STEP then return end
     acc = 0
     local ok, err = pcall(update)
-    if not ok and ns.OnError then frame:SetScript("OnUpdate", nil) ns.OnError(err, "Arrow") end
+    if not ok then frame:SetScript("OnUpdate", nil) ns.LogError(err, "Arrow") end
   end)
   paint()
   if ns.Theme and ns.Theme.OnChange then ns.Theme.OnChange(paint) end

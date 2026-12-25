@@ -7,6 +7,8 @@ local head = assert(src:match("^(.-)\n%-%- 1%.5%.0 comfort features"), "t_qol.lu
 -- Map art for zone 1429 (a 1002 x 668 picture in 256 px tiles), one explored
 -- piece, a continent above it and two flight points.
 local preload = [[
+BG = {}
+BugGrabber = { RegisterCallback = function(_, event, fn) assert(event == "BugGrabber_BugGrabbed") BG.fn = fn end }
 C_Map.GetMapArtLayers = function(id) if id == 1429 or id == 1415 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end return {} end
 C_Map.GetMapArtLayerTextures = function(id) local t = {} for i = 1, 12 do t[i] = 9000 + i end return t end
 C_Map.GetMapInfo = function(id)
@@ -199,7 +201,36 @@ assert(#V.PathMenu(1429, saved) >= 6)
 V.Show(1429, 0.25, 0.75, 4)
 assert(V.canvas.zoom == 4 and near(V.canvas.cx, 0.25), "show a spot")
 SlashCmdList.LEDGEROFAZEROTH("map")
+-- A walked day from Field notes, then the day list with that day chosen.
+V.ShowDay("2020-01-02", 1429)
+MW.Refresh()
+assert(not MW.Broken() and V.walkDay == "2020-01-02" and type(V.day) == "table", "the day shown and the day list are two things")
+assert(V.canvas.ctx.day == "2020-01-02", "the walk layer gets the chosen day")
+V.walkDay = nil
 print("tab ok")
+
+-- Errors in Ledger's own scripts reach its error list, also when an error
+-- addon owns the game's error handler, and a broken tab says so.
+assert(ns.SelfTest.CatchesErrors(), "a frame script's error is caught")
+local quiet, seen = ns.LogError, {}
+ns.LogError = function(err, where) seen[#seen + 1] = where .. ": " .. tostring(err) end
+local renderMap = V.Render
+V.Render = function() error("tab broke") end
+MW.Refresh()
+assert(MW.Broken() and #seen >= 1 and seen[1]:find("tab Map") and seen[1]:find("tab broke"), "a broken tab is logged and shown")
+V.Render = renderMap
+MW.Refresh()
+assert(not MW.Broken(), "and it comes back")
+ns.LogError = quiet
+assert(BG.fn, "Ledger listens to BugGrabber")
+local before = #ns.errors
+BG.fn("BugGrabber_BugGrabbed", { message = "Interface/AddOns/Questie/x.lua:1: not ours" })
+assert(#ns.errors == before, "other addons' errors are theirs")
+BG.fn("BugGrabber_BugGrabbed", { message = "LedgerOfAzeroth/UI/X.lua:1: boom", stack = "LedgerOfAzeroth/UI/X.lua:1: in main chunk" })
+BG.fn("BugGrabber_BugGrabbed", { message = "LedgerOfAzeroth/UI/X.lua:1: boom" })
+assert(#ns.errors == before + 1 and ns.errors[1].n == 2 and ns.errors[1].stack, "ours is kept once and counted")
+assert(ns.Debug.Report and ns.Debug.Report():find("X.lua:1: boom", 1, true), "and is in the bug report")
+print("errors ok")
 
 -- The logbook, through the real events: a gathered node and its skill point.
 local LB = ns.Logbook

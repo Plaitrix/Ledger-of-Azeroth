@@ -8,6 +8,7 @@
 --   char.deaths        = { { t, map, x, y, zone, level, inInstance }, ... }  (newest last, 200 kept)
 --   db.priceAlerts[id] = { below = copper, above = copper, state = "below"|"above"|nil }
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time = ns.Time
 local Up = {}
 ns.Upkeep = Up

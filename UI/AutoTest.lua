@@ -6,6 +6,7 @@
 -- Your theme choice is not changed: other themes are only shown, and your
 -- own theme and tab come back at the end.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local AT = {}
 ns.AutoTest = AT
 
@@ -221,6 +222,7 @@ function AT.Run(allThemes, onDone)
         ns.ShareCard.Show("session")
       end
     end)
+    if ok and s.tab and ns.MainWindow.Broken() then out[#out + 1] = label .. "tab " .. s.tab .. " ran into an error (see /loa debug)" end
     if not ok then out[#out + 1] = label .. "could not open " .. tostring(s.tab or s.page or "share card") .. ": " .. tostring(err) end
     ns.After(STEP, function()
       local ok2, err2 = pcall(function()

@@ -10,6 +10,7 @@
 --   ns.Sandbox.Enter(kind, label)   -- false when another kind is running
 --   ns.Sandbox.Leave()
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local SB = {}
 ns.Sandbox = SB

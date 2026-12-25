@@ -7,6 +7,7 @@
 --   /loa note list     notes on this map
 --   /loa note clear    delete the note nearest to you
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time = ns.Time
 local MN = {}
 ns.MapNotes = MN

@@ -2,6 +2,7 @@
 -- dropdowns, text boxes and flat buttons, in the Ledger style (dark panels,
 -- warm gold accent).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = {}
 UI.W = W

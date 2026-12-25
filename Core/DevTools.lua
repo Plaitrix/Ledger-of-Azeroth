@@ -4,6 +4,7 @@
 --   /loa point          point at anything on screen and say what is wrong
 -- Everything lands in a report (kept for the developer at /reload).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local Dev = {}
 ns.Dev = Dev

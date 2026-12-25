@@ -3,6 +3,7 @@
 -- characters, guides, items on all your characters; options: settings).
 -- /loa search or the key binding opens one box that searches both.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local Se = {}
 ns.Search = Se

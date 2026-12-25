@@ -1,6 +1,7 @@
 -- Session summary: shown when you start a new session and the last one was
 -- saved (5 minutes or longer with something in it).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local frame

@@ -1,6 +1,7 @@
 -- Node pins on the world map and the minimap, drawn with HereBeDragons-Pins
 -- (handles minimap rotation, shape, zoom and indoor maps).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local Pins = {}
 ns.Pins = Pins
@@ -279,7 +280,7 @@ end
 local function hookWorldMap()
   if not WorldMapFrame or Pins.hooked then return end
   Pins.hooked = true
-  WorldMapFrame:HookScript("OnShow", Pins.RefreshWorld)
+  WorldMapFrame:HookScript("OnShow", ns.Guard(Pins.RefreshWorld, "map pins"))
   if WorldMapFrame.OnMapChanged then ns.Hook(WorldMapFrame, "OnMapChanged", Pins.RefreshWorld) end
 end
 ns:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookWorldMap() end end)

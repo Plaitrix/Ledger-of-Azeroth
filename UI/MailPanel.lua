@@ -1,6 +1,7 @@
 -- "Send to alts" panel beside the mailbox: what goes to which character,
 -- item by item. Click an item to change where that item goes.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local M = ns.Mailer

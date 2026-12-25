@@ -2,6 +2,7 @@
 -- description. Opened from a farm session (Farms tab), from New guide on
 -- the Guides tab, or to change one of your own guides.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local GE = {}

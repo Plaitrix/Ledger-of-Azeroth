@@ -1,5 +1,6 @@
 -- First-install welcome page: what is where, shown once (again with /loa welcome).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 
 BINDING_HEADER_LEDGEROFAZEROTH = "Ledger of Azeroth"

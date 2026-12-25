@@ -2,6 +2,7 @@
 -- update, and in full on the What's New page of the options window.
 -- With each release, add the new version at the top of News.LIST.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 
 local News = {}
@@ -37,7 +38,7 @@ News.LIST = {
     { "box", "Trim old records", "Options > Data > Trim old records (or /loa trim) removes single sales, runs, sessions and finished auctions older than a year. Your totals stay, and it can be undone." },
   }, {
     "Ledger steps aside for ElvUI and Leatrix Plus when their own auto repair or sell junk is on, and leaves the mailbox button to Postal.",
-    "Errors inside Ledger's timers now show in /loa debug and the error popup, also when an error addon such as BugSack is installed.",
+    "Ledger now catches every error in its own windows, buttons and timers for /loa bug, also when an error addon such as BugSack is installed. A tab that runs into an error says so and has a button for the bug report.",
     "The sidebar fits more tabs: rows get a little lower when the window is short.",
   } },
   { "1.5.1", "Fixes", {}, {

@@ -3,6 +3,7 @@
 -- Pass and a Fail mark; "Copy report" puts all marks and the self-test into
 -- one text to paste into a bug report. Marks are kept per Ledger version.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local Lab = {}
 ns.TestLab = Lab
@@ -65,6 +66,9 @@ Lab.TESTS = {
       if ns.ShareCard then ns.ShareCard.Show("session") ns.After(0.3, ns.ShareCard.Picture) end end },
   { "news", "What's New popup", "The popup with the newest version's card.", "Show", function() if ns.News then ns.News.Show("1.4.0") end end },
   { "error", "Error popup", "A popup that says Ledger hit an error (once per session). Click it: the bug report opens, ready to copy.", "Fire", function() if ns.OnError then ns.OnError("Test error from the test lab", "TestLab") end end },
+  { "errorcatch", "Catches its own errors", "Chat says yes. This breaks a hidden script on purpose and checks that Ledger noticed.", "Check", function()
+      ns.Print("Ledger catches errors in its own windows: " .. (ns.SelfTest.CatchesErrors() and "yes." or "NO."))
+    end },
   { "back", "Back button", "Open a few tabs, then press the arrow next to Alerts (or mouse button 4 on the window): you go back one tab at a time.", "Open", function() if ns.MainWindow then ns.MainWindow.Show("Session") ns.MainWindow.Show("Goals") ns.MainWindow.Show("Sales") end end },
   { "pages", "Pages in long lists", "/loa demo 60 first, then the Sales tab: long lists show 50 rows with Previous and Next under them. /loa real brings your data back.", "Info", function()
       ns.Print("Test lab: type /loa demo 60, open Sales or Farms, page with Previous and Next, then /loa real.") end },

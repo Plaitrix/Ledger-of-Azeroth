@@ -1,6 +1,7 @@
 -- /loa debug: a copyable report (version, client, price addons, data sizes
 -- and the last errors) for bug reports.
 local ADDON, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local D = {}
 ns.Debug = D
 
@@ -34,10 +35,12 @@ function D.Report()
     add("Memory:", string.format("%.1f MB", (GetAddOnMemoryUsage(ADDON) or 0) / 1024))
   end
   add("")
+  if _G["BugGrabber"] then add("BugGrabber is loaded" .. (ns.bugGrabber and ", Ledger listens to it." or ", Ledger could not connect to it.")) end
   if #ns.errors == 0 then add("No errors caught this session.") end
   for i, e in ipairs(ns.errors) do
     add(string.format("[%d] %s %s%s", i, date("%H:%M:%S", e.t), e.where or "", e.n and ("  (" .. e.n .. " times)") or ""))
     add("    " .. e.err)
+    if e.stack then for line in e.stack:gmatch("[^\n]+") do add("      " .. line) end end
   end
   return table.concat(lines, "\n")
 end

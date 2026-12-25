@@ -3,6 +3,7 @@
 -- opens it. Open with /loa options, the window's gear, or right-click on the
 -- minimap button.
 local ADDON, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local Opt = {}

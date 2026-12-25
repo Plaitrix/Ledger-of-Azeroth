@@ -7,6 +7,7 @@
 --   { text = "...", disabled = true }
 -- A click anywhere else, or Escape, closes it.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local W = UI.W
 local M = {}
@@ -62,8 +63,7 @@ local function row(i)
     local fn = self.fn
     close()
     if fn then
-      local ok, err = pcall(fn)
-      if not ok and ns.OnError then ns.OnError(err) end
+      ns.Try("menu", fn)
     end
   end)
   menu.rows[i] = r

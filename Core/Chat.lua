@@ -89,9 +89,8 @@ end
 -- show in the main chat.
 function Chat.Reply(fn, ...)
   Chat.replying = Chat.replying + 1
-  local ok, err = pcall(fn, ...)
+  local ok = ns.Try("command or button", fn, ...)
   Chat.replying = math.max(0, Chat.replying - 1)
-  if not ok then ns.LogError(err, "command") end
   return ok
 end
 

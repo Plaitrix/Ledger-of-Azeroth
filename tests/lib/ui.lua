@@ -188,6 +188,8 @@ return function(root)
   end
   function Frame:GetFontObject() return rawget(self, "_fontObj") end
   function Frame:SetText(t)
+    -- As strict as the game: a table or function here is a Lua error there.
+    if t ~= nil and type(t) ~= "string" and type(t) ~= "number" then error("bad argument #2 to 'SetText' (Usage: self:SetText([text])), got a " .. type(t), 2) end
     if rawget(self, "_t") == "Button" then
       local fs = rawget(self, "_fs")
       if not fs then fs = self:CreateFontString(nil, "OVERLAY", "GameFontNormal") fs:SetPoint("CENTER") rawset(self, "_fs", fs) end

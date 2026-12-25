@@ -3,6 +3,7 @@
 -- icons in Media\Icons.tga. Views lay these out themselves with explicit
 -- sizes, so nothing has to wait for the game's layout pass.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local W = UI.W

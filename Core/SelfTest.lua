@@ -3,6 +3,7 @@
 -- in a copyable window for bug reports. Also the error catcher: the first
 -- Ledger error of a session shows a small popup that says how to report it.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local ST = {}
 ns.SelfTest = ST
@@ -103,6 +104,8 @@ function ST.Run()
 
   lines[#lines + 1] = ""
   local errs = ns.errors or {}
+  lines[#lines + 1] = "Catches its own errors: " .. (ST.CatchesErrors() and "yes" or "NO") ..
+    (_G["BugGrabber"] and (", BugGrabber " .. (ns.bugGrabber and "connected" or "loaded but not connected")) or ", no BugGrabber")
   lines[#lines + 1] = "Errors this session: " .. #errs
   for i = 1, math.min(#errs, 5) do
     local e = errs[i]
@@ -242,6 +245,39 @@ function ST.Show()
   local text = ST.Run()
   ns.Debug.ShowText("Ledger self-test", "Press Ctrl+C to copy it into a bug report.", text)
 end
+
+-- Does an error in a script of ours really reach Ledger's error list? Breaks
+-- a hidden frame's script on purpose; nothing is kept or passed on.
+function ST.CatchesErrors()
+  local got
+  local real = ns.LogError
+  ns.LogError = function(err) got = tostring(err) end
+  local f = ns.CreateFrame("Frame")
+  f:Hide()
+  f:SetScript("OnShow", function() error("on purpose") end)
+  pcall(f.Show, f)
+  f:Hide()
+  ns.LogError = real
+  return got ~= nil and got:find("on purpose", 1, true) ~= nil
+end
+ns:Listen("READY", function()
+  -- Popups are the game's frames: their buttons are guarded here.
+  for key, d in pairs(StaticPopupDialogs or {}) do
+    if type(key) == "string" and key:find("^LEDGEROFAZEROTH") and type(d) == "table" and not d.ledgerGuarded then
+      d.ledgerGuarded = true
+      for _, name in ipairs({ "OnAccept", "OnShow", "OnHide", "OnCancel", "EditBoxOnEnterPressed", "EditBoxOnEscapePressed" }) do
+        if type(d[name]) == "function" then d[name] = ns.Guard(d[name], "popup " .. key) end
+      end
+    end
+  end
+  if ns.Sim and not ST.simAdded then
+    ST.simAdded = true
+    ns.Sim.Add("errorcatch", "An error in one of Ledger's own scripts is caught", {}, function()
+      if not ST.CatchesErrors() then return false, "the error was not caught" end
+      return true
+    end)
+  end
+end)
 
 -- The error catcher's popup: once per session, out of the way.
 local told = false

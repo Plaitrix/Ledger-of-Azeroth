@@ -2,6 +2,7 @@
 -- an icon, a gold title and one line, gone after a few seconds. Click to
 -- dismiss. Up to three show at once, newest on top.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 
 local SHOW_SECS, FADE_SECS, MAX = 6, 1, 3

@@ -7,6 +7,7 @@
 -- a new theme applies at once (a /reload finishes the few strings that were
 -- built before the switch).
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local UI = ns.UI
 local T = {}
 ns.Theme = T

@@ -1,5 +1,6 @@
 -- Main window: stat cards on top, tabs, and a scrolling list per tab.
 local _, ns = ...
+local CreateFrame = ns.CreateFrame or CreateFrame
 local time, date = ns.Time, ns.Date
 local UI = ns.UI
 local MW = {}
@@ -154,7 +155,7 @@ end
 
 -- A tab: its frame laid out at the list's width. The
 -- scrollbar takes room only when the cards are taller than the window.
-local function renderView(view)
+local function drawView(view)
   if not view.frame then
     view.frame = CreateFrame("Frame", nil, list.child)
     view:Build(view.frame)
@@ -177,6 +178,33 @@ local function renderView(view)
   list.child:SetHeight(math.max(h, 1))
   fitList(h)
 end
+
+-- A tab that runs into an error says so, with the bug report one click
+-- away, instead of staying half drawn. The rest of the window keeps working.
+local broken
+local function renderView(view)
+  if ns.Try("tab " .. activeTab, drawView, view) then
+    if broken then broken:Hide() end
+    return
+  end
+  for _, v in pairs(MW.views) do if v.frame then v.frame:Hide() end end
+  if not broken then
+    broken = CreateFrame("Frame", nil, list.child)
+    broken:SetPoint("TOPLEFT", list.child, "TOPLEFT", 0, 0)
+    broken.text = UI.W.Text(broken, 13, 0.9, 0.9, 0.92)
+    broken.text:SetPoint("TOPLEFT", 4, -24)
+    broken.report = UI.W.Button(broken, 150, "Copy the bug report", function() ns.Debug.Show() end, true)
+    broken.report:SetPoint("TOPLEFT", 4, -70)
+  end
+  local w = math.max((win:GetWidth() or WIDTH) - LEFT - RIGHT - 30, 100)
+  broken:SetSize(w, 120)
+  broken.text:SetWidth(w - 8)
+  broken.text:SetText("The " .. activeTab .. " tab ran into an error in Ledger. Your data is safe and the other tabs work.")
+  broken:Show()
+  list.child:SetHeight(120)
+  fitList(120)
+end
+MW.Broken = function() return broken and broken:IsShown() and true or false end
 
 local function renderCards()
   -- Stat cards
