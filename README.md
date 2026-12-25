@@ -2,7 +2,7 @@
 
 An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, follows your alts, reputation and leveling, maps your farming routes, and helps you decide what is worth your time.
 
-Current version: **1.5.2** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+Current version: **1.5.2**. In testing: **1.5.5 beta** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
 
 [![Checks](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml/badge.svg)](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml)
 
@@ -23,6 +23,11 @@ Prices come from TradeSkillMaster or Auctionator when one is installed. Without 
 | `/loa` or `/ledger` | Open or close the window |
 | `/loa options` | Open the options |
 | `/loa routes` | Open the map with the Nodes & routes panel |
+| `/loa map` | Ledger's own map (1.5.5) |
+| `/loa arrow <x> <y> [name]` | Ledger's arrow to a spot on this map (1.5.5) |
+| `/loa field` | Field notes: what you learned about the world (1.5.5) |
+| `/loa note <text>` | A note on the map where you stand (1.5.5) |
+| `/loa collect` | Take all money and items from the open mailbox (1.5.5) |
 | `/loa guides` | Open the Guides tab (beta) |
 | `/loa sell` | The sell list: what to sell where, on all characters |
 | `/loa auctions \| insights` | Your auctions and posting history, or what sells and how fast |
@@ -44,6 +49,9 @@ The guided tour runs the first time you log in and walks through every tab.
 
 ## What is in it
 
+- **Map and arrow (1.5.5 beta):** the zone as a picture with layers you switch on and off (routes, nodes, vendors, trainers, town services, rares, flight points, notes, where you walked), paths and patrols you draw or walk, and a small arrow that follows guides and routes. Ledger learns people and places as you play.
+- **Field notes (1.5.5 beta):** vendor prices, trainer costs, drops, rares, fishing, skill points and boss fights, as you met them.
+- **Comfort (1.5.5 beta):** price alerts, repair costs, low durability warning, collect all mail, and optional auto-repair and junk selling (off by default).
 - **New look (1.5.0):** cards and bars, 23 themes with the Ledger Book as the default, your own HUD from 16 widgets with layouts per activity, search, alerts and a share card.
 - **Ledger:** gold income and spending by source, with profit per day, week, month and lifetime.
 - **Sessions and farms:** gold per hour, loot value, XP per hour, session history, your best farming zones, farm targets, watched items and big drop alerts.
@@ -65,6 +73,7 @@ Leave a comment on the CurseForge page, or open an issue here, with what you did
 ## Roadmap
 
 - **1.5:** the new look, themes, your own HUD, reputation, characters, leveling, wish list and guides of every kind. Out now (1.5.2).
+- **1.5.5 (beta):** Ledger's own map and arrow, field notes about the world, and a long list of comforts.
 - **Next:** honest gold per hour, a Today page with to-do lists, an advisor for your next hour, leveling and talent guides, then the Ledger network, quests, dungeons, crafting and selling.
 - **Later:** Retail support, then a desktop companion app.
 

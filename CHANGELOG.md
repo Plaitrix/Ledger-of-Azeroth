@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.5 (in progress)
+## 1.5.5
 
 **Ledger's own arrow** (`/loa arrow`)
 - A small arrow on screen in your theme's color, with yards and time to arrive under it in a bold font and no box behind it. Pick another font in Options > Map Pins > Arrow. It points to a guide's next "go to" step and moves on by itself, follows a route stop by stop (map panel: click a route, Follow with the arrow), or points where you say: `/loa arrow 45 60 [name]`, `/loa arrow route <name>`, `/loa arrow clear`.
