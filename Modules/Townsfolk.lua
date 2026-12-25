@@ -61,7 +61,9 @@ function TF.Learn(key, name, role, q, map, x, y, sub)
   local b = book()
   local e = b[key]
   if not e then e = { q = 0, r = {} } b[key] = e end
-  e.r[role] = true
+  -- "place" only means that nobody said what is there.
+  if role ~= "place" then e.r.place = nil e.r[role] = true
+  elseif not next(e.r) then e.r.place = true end
   if type(name) == "string" and name ~= "" then e.n = name end
   if type(sub) == "string" and sub ~= "" then e.s = sub end
   if q >= e.q then e.m, e.x, e.y, e.q = map, x, y, q end
@@ -108,6 +110,45 @@ function TF.See(unit)
   return TF.Learn(npc, call("UnitName", unit), role, NEAR, map, x, y, sub)
 end
 
+-- What you asked a guard for, page by page: { "A profession trainer",
+-- "Fishing" }. The marker itself only has a name ("Traveling Fisherman").
+local trail, trailNpc = {}, nil
+local function clean(text)
+  text = ns.Safe(text)
+  if type(text) ~= "string" then return nil end
+  return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+function TF.Chose(field, id)
+  local options = ns.Game.Call(_G["C_GossipInfo"], "GetOptions")
+  if type(options) ~= "table" then return end
+  local npc = npcOf("npc")
+  if npc ~= trailNpc then trail, trailNpc = {}, npc end
+  local here, picked = {}, nil
+  for _, o in ipairs(options) do
+    local name = clean(o.name)
+    if name then
+      here[name] = true
+      if ns.Safe(o[field]) == id then picked = name end
+    end
+  end
+  -- Back on a page you chose from before: forget what came after it.
+  for i, name in ipairs(trail) do
+    if here[name] then for k = #trail, i, -1 do trail[k] = nil end break end
+  end
+  trail[#trail + 1] = picked
+end
+
+-- The job and the line under the name, from the marker and what you asked.
+function TF.Asked(name)
+  local last = trail[#trail]
+  for i = #trail, 1, -1 do
+    local job = TF.Job(trail[i], true)
+    if job == "trainer" and i < #trail then return job, last .. " trainer" end
+    if job then return job, last end
+  end
+  return TF.Job(name, true) or "place", last
+end
+
 -- A guard marked a place on your map.
 function TF.Guard()
   local GI = _G["C_GossipInfo"]
@@ -124,7 +165,8 @@ function TF.Guard()
   end
   x, y = ns.Safe(x), ns.Safe(y)
   if type(x) ~= "number" or type(y) ~= "number" then return nil end
-  return TF.Learn("poi:" .. map .. ":" .. name, name, TF.Job(name, true) or "place", GUARD, map, math.floor(x * 1000 + 0.5) / 1000, math.floor(y * 1000 + 0.5) / 1000)
+  local role, sub = TF.Asked(name)
+  return TF.Learn("poi:" .. map .. ":" .. name, name, role, GUARD, map, math.floor(x * 1000 + 0.5) / 1000, math.floor(y * 1000 + 0.5) / 1000, sub)
 end
 
 -- A mailbox has no id: one spot per few steps.
@@ -149,6 +191,11 @@ ns:On("PET_STABLE_SHOW", function() TF.Talk("stable") end)
 ns:On("CONFIRM_BINDER", function() TF.Talk("inn") end)
 ns:On("GOSSIP_SHOW", function() TF.Talk() end)
 ns:On("MAIL_SHOW", function() TF.Mailbox() end)
+do
+  local GI = _G["C_GossipInfo"]
+  if GI and GI.SelectOption then ns.Hook(GI, "SelectOption", function(id) TF.Chose("gossipOptionID", id) end) end
+  if GI and GI.SelectOptionByIndex then ns.Hook(GI, "SelectOptionByIndex", function(i) TF.Chose("orderIndex", i) end) end
+end
 ns:On("DYNAMIC_GOSSIP_POI_UPDATED", function() TF.Guard() end)
 ns:On("UPDATE_MOUSEOVER_UNIT", function() TF.See("mouseover") end)
 ns:On("PLAYER_TARGET_CHANGED", function() TF.See("target") end)

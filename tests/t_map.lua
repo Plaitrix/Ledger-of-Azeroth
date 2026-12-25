@@ -21,6 +21,15 @@ C_Map.GetMapInfo = function(id)
 end
 C_Map.GetMapInfoAtPosition = function(id, x, y) if id == 1415 then return { mapID = 1429, name = "Elwynn Forest" } end end
 C_MapExplorationInfo = { GetExploredMapTextures = function() return { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = { 1, 2 } } } end }
+-- The gossip window: picking an option runs whatever hooked it.
+C_GossipInfo = { SelectOption = function() end, SelectOptionByIndex = function() end, GetOptions = function() return BG.options end }
+do
+  local old = hooksecurefunc
+  hooksecurefunc = function(a, b, c)
+    if a == C_GossipInfo then local f = a[b] a[b] = function(...) f(...) c(...) end return end
+    if old then return old(a, b, c) end
+  end
+end
 C_TaxiMap = { GetTaxiNodesForMap = function() return { { name = "Goldshire", position = { x = 0.42, y = 0.65 } }, { name = "Far away", position = { x = 0.9, y = 0.1 }, isUndiscovered = true } } end }
 ]]
 local chunk = assert(loadstring(head:gsub("\nlocal ns = {}\n", "\n" .. preload .. "local ns = {}\n", 1) .. "\nreturn ns, fire, UIK", "=qol-head"))
@@ -288,11 +297,32 @@ do
   assert(db.townBook[2].q == 3 and db.townBook[2].x == 0.61, "the spot where you talked stays")
   -- Guards mark places; next to someone you know the marker steps back.
   local poi = { name = "Ironforge Mining Trainer", position = { x = 0.612, y = 0.58 } }
-  C_GossipInfo = { GetPoiForUiMapID = function() return 9 end, GetPoiInfo = function() return poi end }
+  C_GossipInfo.GetPoiForUiMapID = function() return 9 end
+  C_GossipInfo.GetPoiInfo = function() return poi end
   local mapID = ns.Game.MapID ns.Game.MapID = function() return 1455 end
   fire("DYNAMIC_GOSSIP_POI_UPDATED")
   poi = { name = "Ironforge Fishing Trainer", position = { GetXY = function() return 0.2, 0.2 end } } fire("DYNAMIC_GOSSIP_POI_UPDATED")
   poi = { name = "Ironforge Bank", position = { x = 0.35, y = 0.6 } } fire("DYNAMIC_GOSSIP_POI_UPDATED")
+  -- What you asked says what the marker is for; places that say it already count once.
+  local function page(...) BG.options = {} for i, n in ipairs({ ... }) do BG.options[i] = { gossipOptionID = 100 + i, orderIndex = i, name = n } end end
+  local function mark(name, x) poi = { name = name, position = { x = x, y = 0.05 } } fire("DYNAMIC_GOSSIP_POI_UPDATED") return db.townBook["poi:1455:" .. name] end
+  who.npc = { id = 77, name = "Ironforge Guard" }
+  local root, jobs = { "The bank", "|cff0000ffGryphon Master|r", "A class trainer", "A profession trainer" }, { "Alchemy", "Fishing" }
+  assert(mark("Traveling Fisherman", 0.9).r.place, "no question heard: only a place")
+  page(unpack(root)) C_GossipInfo.SelectOption(104) page(unpack(jobs)) C_GossipInfo.SelectOptionByIndex(2)
+  local f = mark("Traveling Fisherman", 0.9)
+  assert(f.r.trainer and not f.r.place and f.s == "Fishing trainer", "fishing trainer: " .. tostring(f.s))
+  C_GossipInfo.SelectOption(101)
+  assert(mark("Berryfizz's Potions", 0.8).s == "Alchemy trainer", "the other choice on the same page")
+  page(unpack(root)) C_GossipInfo.SelectOption(102)
+  f = mark("Ironforge Gryphon Master", 0.7)
+  assert(f.r.place and not f.r.trainer and f.s == "Gryphon Master", "back at the first page: " .. tostring(f.s))
+  C_GossipInfo.SelectOption(103) page("Mage", "Hunter") C_GossipInfo.SelectOption(101)
+  assert(mark("Hall of Mysteries", 0.6).s == "Mage trainer")
+  who.npc = { id = 78, name = "Another Guard" } page(unpack(root)) C_GossipInfo.SelectOption(101)
+  f = mark("Vault of Ironforge", 0.5)
+  assert(f.r.bank and f.s == "The bank", "a bank under another name")
+  for k in pairs(db.townBook) do if type(k) == "string" and db.townBook[k].y == 0.05 then db.townBook[k] = nil end end
   ns.Game.MapID = mapID
   px = 0.31 fire("MAIL_SHOW") px = 0.315 fire("MAIL_SHOW")
   _, _, counts = ML.Collect(1455, {})
