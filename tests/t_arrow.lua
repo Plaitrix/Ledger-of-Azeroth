@@ -13,8 +13,16 @@ function F:Hide() self.shown = false end
 function F:SetText(t) self.text = t end
 function F:SetScript(n, f) self[n] = f end
 function F:CreateTexture() return setmetatable({}, F) end
+function F:CreateFontString() return setmetatable({}, F) end
+function F:SetShown(on) self.shown = on end
+function F:GetStringWidth() return #(rawget(self, "text") or "") * 6 end
+function F:SetHitRectInsets(l) self.inset = l end
 function F:SetRotation(r) self.rot = r end
-function CreateFrame() return setmetatable({}, F) end
+function CreateFrame(_, name)
+  local f = setmetatable({}, F)
+  if name then _G[name] = f end
+  return f
+end
 UIParent = CreateFrame() GameTooltip = CreateFrame()
 local now = 100
 function GetTime() return now end
@@ -45,8 +53,8 @@ function ns:Listen(m, f) listen[m] = f end
 ns.Sound = { Play = function() end }
 function ns.After(s, f) return C_Timer.After(s, f) end
 ns.Game = { Facing = function() return facing end, MapName = function() return "Zone" end, SetWaypoint = function() return true end, ClearWaypoint = function() end }
-ns.UI = { Panel = function() end, MakeMovable = function() end, RestorePos = function() end,
-  W = { ACCENT = { 1, 0.8, 0.3 }, Text = function() return CreateFrame() end } }
+ns.UI = { Panel = function() error("the arrow has no box") end, MakeMovable = function() end, RestorePos = function() end,
+  W = { ACCENT = { 0.56, 0.15, 0.1 }, Font = function(fs) return fs end, Text = function() return CreateFrame() end } }
 ns.Routes = { MapName = function() return "Zone" end, List = function() return ns.routes or {} end }
 
 assert(loadfile(root .. "/UI/Arrow.lua"))("LedgerOfAzeroth", ns)
@@ -75,10 +83,26 @@ A.Set(1, 0.6, 0.5, "East")
 angle = A.Vector()
 check(near(angle, 3 * PI / 2), "vector east")
 check(ns.char.arrow and ns.char.arrow.title == "East", "manual arrow saved for reload")
+-- What you see: the arrow turned to the target, its dark edge turned along,
+-- text under it, and no mouse area beside short text.
+local fr = LedgerOfAzerothArrow
+fr.OnUpdate(fr, 1)
+check(fr.arrow.shown and near(fr.arrow.rot, (3 * PI / 2 + PI / 2) % (2 * PI)), "arrow drawn and turned")
+for _, e in ipairs(fr.edges) do check(e.shown and e.rot == fr.arrow.rot, "edge turns along") end
+check(fr.title.text == "East" and fr.dist.text == "100 yd", "text " .. tostring(fr.dist.text))
+check(fr.inset > 40, "mouse area hugs the text")
+-- A dark ink accent gets bright enough for the game world, a bright one stays.
+for _, c in ipairs({ { 0.56, 0.15, 0.1 }, { 0.16, 0.42, 0.85 }, { 0.27, 1, 0.16 }, { 0, 0, 0 } }) do
+  local cr, cg, cb = A.WorldColor(c[1], c[2], c[3])
+  check(0.3 * cr + 0.59 * cg + 0.11 * cb >= 0.499 and math.max(cr, cg, cb) <= 1.001, "world color")
+end
+check(select(2, A.WorldColor(0.27, 1, 0.16)) == 1, "a bright accent stays")
 -- Other zone.
 A.Set(2, 0.5, 0.5, "Far")
 local _, d, why = A.Vector()
 check(d == nil and why == "elsewhere", "other continent")
+fr.OnUpdate(fr, 1)
+check(not fr.arrow.shown and not fr.edges[1].shown and fr.dist.text == "In Zone", "no arrow for another continent")
 A.Clear()
 check(A.Target() == nil and ns.char.arrow == nil, "clear")
 

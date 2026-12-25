@@ -1,8 +1,9 @@
 local _, ns = ...
 local CreateFrame = ns.CreateFrame or CreateFrame
 
--- Ledger's own arrow: a small themed frame that points to a spot on the map,
--- with the distance and the time to get there. It does not use the game's
+-- Ledger's own arrow: a small arrow in the theme's color that points to a
+-- spot on the map, with the distance and the time to get there under it. No
+-- box behind it: a dark edge keeps it readable over the game world. It does not use the game's
 -- waypoint (that is only an option, settings.arrowGame). Guide "go" steps
 -- and followed routes drive it; /loa arrow x y sets one by hand.
 --
@@ -21,6 +22,8 @@ local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\route_arrow"
 local PI2 = math.pi * 2
 local ARRIVE = 8          -- yards: close enough by default
 local STEP = 0.05         -- seconds between frame updates
+local WIDTH = 150         -- widest the text may get
+local SIZE = 28           -- the arrow itself
 
 local function S() return ns.db and ns.db.settings or {} end
 local function HBD() return LibStub and LibStub("HereBeDragons-2.0", true) end
@@ -63,6 +66,20 @@ function A.Eta(dist, spd)
   return s .. "s"
 end
 
+-- The theme's accent, bright enough to see over the game world (the paper
+-- themes use dark ink colors).
+function A.WorldColor(r, g, b)
+  local top = math.max(r, g, b)
+  if top <= 0 then return 1, 1, 1 end
+  if top < 1 then r, g, b = r / top, g / top, b / top end
+  local lum = 0.3 * r + 0.59 * g + 0.11 * b
+  if lum < 0.5 then
+    local k = (0.5 - lum) / (1 - lum)
+    r, g, b = r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k
+  end
+  return r, g, b
+end
+
 ---------------------------------------------------------------------------
 -- Where you are and where the target is
 ---------------------------------------------------------------------------
@@ -96,7 +113,26 @@ local function paint()
   if not frame then return end
   local T = ns.Theme
   local c = T and T.C and T.C("accent") or W.ACCENT
-  frame.arrowR, frame.arrowG, frame.arrowB = c[1], c[2], c[3]
+  frame.arrowR, frame.arrowG, frame.arrowB = A.WorldColor(c[1], c[2], c[3])
+end
+
+local function showArrow(on)
+  frame.arrow:SetShown(on)
+  for _, e in ipairs(frame.edges) do e:SetShown(on) end
+end
+
+-- Only the arrow and its text take the mouse, not the empty space beside them.
+local function fit()
+  local w = SIZE
+  for _, fs in ipairs({ frame.title, frame.dist }) do
+    local n = fs:GetStringWidth()
+    if type(n) == "number" and not ns.IsSecret(n) and n > w then w = n end
+  end
+  local side = math.max(0, math.floor((WIDTH - w) / 2) - 2)
+  if side ~= frame.side then
+    frame.side = side
+    frame:SetHitRectInsets(side, side, 0, 0)
+  end
 end
 
 local function update()
@@ -104,11 +140,12 @@ local function update()
   local angle, dist, why = A.Vector()
   local now = GetTime()
   if not dist then
-    frame.arrow:Hide()
+    showArrow(false)
     local msg = why == "elsewhere" and ("In " .. mapName(target.map))
       or why == "noposition" and "No map position here"
       or why == "nolib" and "Map library missing" or "Unknown map"
     frame.dist:SetText(msg)
+    fit()
     lastD, speed = nil, 0
     return
   end
@@ -116,39 +153,60 @@ local function update()
   lastD, lastT = dist, now
   local eta = A.Eta(dist, speed)
   frame.dist:SetText(string.format("%d yd", math.floor(dist + 0.5)) .. (eta and ("  ·  " .. eta) or ""))
+  fit()
   local f = facing()
   if f then
     local rot, rel = A.Rotation(angle, f)
     pcall(frame.arrow.SetRotation, frame.arrow, rot)
+    for _, e in ipairs(frame.edges) do pcall(e.SetRotation, e, rot) end
     -- Accent when you face it, warmer and dimmer the more it is off to the side.
     local off = A.OffBy(rel)
     local r, g, b = frame.arrowR or 1, frame.arrowG or 0.8, frame.arrowB or 0.3
-    frame.arrow:SetVertexColor(r, g, b, 1 - off * 0.45)
-    frame.arrow:Show()
+    frame.arrow:SetVertexColor(r, g, b, 1 - off * 0.35)
+    showArrow(true)
   else
-    frame.arrow:Hide()
+    showArrow(false)
   end
   if dist <= (target.radius or ARRIVE) then A.Arrived() end
 end
 
+-- Text over the game world: always light with a dark outline, whatever the
+-- theme's page color is. Only the font follows the theme.
+local function worldText(r, g, b)
+  local fs = frame:CreateFontString(nil, "OVERLAY")
+  W.Font(fs, 11, "OUTLINE")
+  fs:SetTextColor(r, g, b)
+  fs:SetJustifyH("CENTER")
+  fs:SetWordWrap(false)
+  fs:SetWidth(WIDTH)
+  return fs
+end
+
 local function build()
-  frame = CreateFrame("Button", "LedgerOfAzerothArrow", UIParent, "BackdropTemplate")
-  frame:SetSize(150, 86)
+  frame = CreateFrame("Button", "LedgerOfAzerothArrow", UIParent)
+  frame:SetSize(WIDTH, 58)
   frame:SetFrameStrata("MEDIUM")
-  UI.Panel(frame)
   UI.MakeMovable(frame, "arrowPos")
   UI.RestorePos(frame, "arrowPos", { "TOP", "TOP", 0, -170 })
   frame:RegisterForClicks("RightButtonUp")
+  -- The dark edge: the same arrow in black, a pixel out to each side.
+  frame.edges = {}
+  for i, o in ipairs({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }) do
+    local e = frame:CreateTexture(nil, "BORDER")
+    e:SetTexture(ART)
+    e:SetSize(SIZE, SIZE)
+    e:SetPoint("TOP", o[1], o[2])
+    e:SetVertexColor(0, 0, 0, 0.7)
+    frame.edges[i] = e
+  end
   frame.arrow = frame:CreateTexture(nil, "ARTWORK")
   frame.arrow:SetTexture(ART)
-  frame.arrow:SetSize(40, 40)
-  frame.arrow:SetPoint("TOP", 0, -6)
-  frame.title = W.Text(frame, 11, nil, nil, nil, "CENTER")
-  frame.title:SetPoint("TOPLEFT", 6, -48)
-  frame.title:SetPoint("TOPRIGHT", -6, -48)
-  frame.dist = W.Text(frame, 11, 0.8, 0.8, 0.8, "CENTER")
-  frame.dist:SetPoint("TOPLEFT", frame.title, "BOTTOMLEFT", 0, -3)
-  frame.dist:SetPoint("TOPRIGHT", frame.title, "BOTTOMRIGHT", 0, -3)
+  frame.arrow:SetSize(SIZE, SIZE)
+  frame.arrow:SetPoint("TOP", 0, 0)
+  frame.title = worldText(1, 1, 1)
+  frame.title:SetPoint("TOP", 0, -SIZE - 1)
+  frame.dist = worldText(0.85, 0.85, 0.85)
+  frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -1)
   frame:SetScript("OnClick", function() A.Clear() end)
   frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

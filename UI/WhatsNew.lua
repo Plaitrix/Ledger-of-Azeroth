@@ -13,7 +13,7 @@ ns.News = News
 -- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
   { "1.5.5", "Your own arrow, your own map, and a book about the world", {
-    { "map", "Ledger's arrow", "A themed arrow on screen that points to a guide's next \"go to\" step, with yards and time to get there. Follow a route stop by stop (map panel: click a route, Follow with the arrow), or type /loa arrow 45 60. Drag it anywhere, right-click clears it. It does not use the game's waypoint; that is an option." },
+    { "map", "Ledger's arrow", "A small arrow on screen, no box around it, that points to a guide's next \"go to\" step, with yards and time to get there. Follow a route stop by stop (map panel: click a route, Follow with the arrow), or type /loa arrow 45 60. Drag it anywhere, right-click clears it. It does not use the game's waypoint; that is an option." },
     { "book", "Field notes", "A new tab in Adventure. Ledger now notes the world as you play: vendor prices (on item tooltips), what your trainer costs in the next levels, what mobs dropped for you (on their tooltips), how long flights take, fishing by zone and your deaths." },
     { "skull", "Rares", "A popup when a rare shows on your minimap, target or nameplates. Where and when you saw each one is kept; click a rare in Field notes and the arrow points to where it was." },
     { "note", "Map notes", "/loa note <text> puts your own note on the map where you stand. Click a note for the arrow, Shift-right-click deletes it." },

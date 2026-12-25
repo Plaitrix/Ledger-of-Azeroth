@@ -155,7 +155,7 @@ Lab.TESTS = {
   { "welcome", "Welcome screen", "The first-time welcome window.", "Show", function() if ns.ShowWelcome then ns.ShowWelcome() end end },
   { "hud", "HUD layouts by situation", "Each press shows the HUD as if farming, in a dungeon, questing or in PvP, then back.", "Next", nextHud },
   { "hudedit", "HUD editor", "Add, move and remove widgets, lock, click-through, combat setting.", "Open", function() if ns.HUD then ns.HUD.OpenEditor() end end },
-  { "arrow", "Ledger's arrow", "A themed arrow points just east of you with yards and time to get there; it turns as you turn and clears when you arrive.", "Set", arrow },
+  { "arrow", "Ledger's arrow", "A small arrow without a box behind it points just east of you, with yards and time to get there under it. You can read it over bright and dark ground; it turns as you turn and clears when you arrive.", "Set", arrow },
   { "arrowroute", "Arrow follows a route", "Open the map's Routes panel, click a route, pick Follow with the arrow: it points to the nearest stop, then the next.", "Open", function() if ns.RoutePanel then ns.RoutePanel.Open() end end },
   { "arrowgame", "The game's map marker (optional)", "The game's own marker just east of you.", "Set", gameArrow },
   { "arrowoff", "Clear the arrows", "Ledger's arrow and the game's marker go away.", "Clear", function() ns.Arrow.Clear() if ns.Game then ns.Game.ClearWaypoint() end end },
