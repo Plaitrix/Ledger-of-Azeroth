@@ -59,12 +59,22 @@ function ST.Run()
   lines[#lines + 1] = "Fonts and art:"
   local probe = CreateFrame("Frame")
   local fs = probe:CreateFontString(nil, "OVERLAY")
+  if ns.Theme.WarmFonts then ns.Theme.WarmFonts() end
   for _, f in ipairs(ns.Theme.FONTS) do
     if f[3] then
       fs:SetFont(STANDARD_TEXT_FONT, 12, "")
       local ok = pcall(fs.SetFont, fs, f[3], 12, "")
       local got = fs.GetFont and fs:GetFont()
-      add(ok and type(got) == "string" and got:lower():find(f[3]:match("[^\\]+$"):lower(), 1, true) ~= nil, "font " .. f[2])
+      local want = f[3]:match("[^\\]+$"):lower()
+      local good = ok and type(got) == "string" and got:lower():find(want, 1, true) ~= nil
+      if not good then
+        -- A new string can come back empty while the font is there: ask the
+        -- one Ledger keeps loaded.
+        local kept = ns.Theme.preload[f[1]]
+        got = kept and kept.GetFont and kept:GetFont()
+        good = type(got) == "string" and got:lower():find(want, 1, true) ~= nil
+      end
+      add(good, "font " .. f[2])
     end
   end
   local tex = probe:CreateTexture()
@@ -103,6 +113,7 @@ function ST.Run()
   end
 
   lines[#lines + 1] = ""
+  pcall(ns.ReadBugGrabber)
   local errs = ns.errors or {}
   lines[#lines + 1] = "Catches its own errors: " .. (ST.CatchesErrors() and "yes" or "NO") ..
     (_G["BugGrabber"] and (", BugGrabber " .. (ns.bugGrabber and "connected" or "loaded but not connected")) or ", no BugGrabber")

@@ -84,6 +84,7 @@ local TEST_ITEM = "|cffffffff|Hitem:2589::::::::1:::::::::|h[Linen Cloth]|h|r"
 function Sim.Run(only)
   if not (ns.db and ns.char) then return "Ledger is not loaded yet." end
   if InCombatLockdown and InCombatLockdown() then return "Leave combat first." end
+  if ns.Segments and ns.Segments.Farming() then return "Stop your farm session first: the simulator starts and stops its own." end
   local backup = copy(ns.db)
   local errBefore = ns.errors[1]
   local lines, pass, fail = {}, 0, 0

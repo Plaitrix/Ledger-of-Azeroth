@@ -496,7 +496,9 @@ ns:Listen("READY", function()
   if ns.Sim and not WB.simAdded then
     WB.simAdded = true
     ns.Sim.Add("mobbook", "Mob drops count once per looted kill", { "db.mobBook", "db.itemOrigin" }, function()
-      local g1, g2 = "Creature-0-1-0-77-99901-0000000001", "Creature-0-1-0-77-99901-0000000002"
+      -- New corpses each run: a corpse counts only once per login.
+      WB.simRun = (WB.simRun or 0) + 1
+      local g1, g2 = "Creature-0-1-0-77-99901-000001" .. WB.simRun, "Creature-0-1-0-77-99901-000002" .. WB.simRun
       local link = "|cffffffff|Hitem:2589::::::::1:::::::|h[Linen Cloth]|h|r"
       ns.Loot.Record(link, 2, "mob", g1)
       ns.Loot.Record(link, 1, "mob", g2)

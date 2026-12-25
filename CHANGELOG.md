@@ -37,6 +37,7 @@
 - Click a pin and Ledger's arrow points there. Right-click a pin or the map for more: a note here, the arrow here, start a path here.
 - **Paths and patrols:** draw a path click by click (right-click takes the last point away), or walk it and let Ledger write it down (Walk a path on the tab, or `/loa path start [patrol] <name>`, then `/loa path stop`). A patrol of a rare or an NPC is drawn in red with arrows. A path can become a farming route, be followed with the arrow, and deleting one can be undone.
 - Field notes: right-click a rare, a note or a walked day to open it on this map.
+- **Vendors, trainers and town services** (innkeepers, banks, auction houses, stables, mailboxes) as layers of their own. Ledger ships no list: it learns each one when you open them, point at one close by, or ask a guard for the way, and remembers what vendors sell and which skills wait at your trainer.
 - Built as one map widget fed by layers, so guides, node farms and the archive (2.6) put their own things on it without a new map each.
 
 **Comfort**

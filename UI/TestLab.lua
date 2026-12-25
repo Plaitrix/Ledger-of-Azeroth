@@ -106,6 +106,13 @@ Lab.TESTS = {
       local V = ns.MainWindow and ns.MainWindow.views["Map"]
       if V then V.picked = nil ns.MainWindow.Show("Map") end
     end },
+  { "maptown", "Vendors and trainers on the map", "Open a vendor, a trainer and a mailbox, point at a trainer close by, and ask a guard for the way. All of them show on the map, with what they do on the tooltip.", "Open", function()
+      local ML, V = ns.MapLayers, ns.MainWindow and ns.MainWindow.views["Map"]
+      if not (ML and V) then return end
+      for _, id in ipairs({ "vendors", "trainers", "town" }) do ML.Set(id, true) end
+      V.picked = nil
+      ns.MainWindow.Show("Map")
+    end },
   { "maplayers", "Map layers", "Nodes go off and on again after two seconds. The other switches on the right of the map work the same way, with a count per layer.", "Flip", function()
       local ML = ns.MapLayers
       if not ML then return end

@@ -35,6 +35,7 @@ DD.DB_PARTS = {
   { "goals", "Goals" },
   { "itemLog", "Looted counts per item" },
   { "vendorBook", "Vendor prices and where to buy" },
+  { "townBook", "Vendors, trainers and town services, where they are" },
   { "trainerBook", "Trainer costs by level" },
   { "mobBook", "Mob drops per looted kill" },
   { "flightBook", "Flight costs and times" },

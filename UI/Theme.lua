@@ -45,13 +45,25 @@ do
   holder:Hide()
   T.preload = {}
   for _, f in ipairs(T.FONTS) do
-    if f[3] then
-      local fs = holder:CreateFontString(nil, "OVERLAY")
-      pcall(fs.SetFont, fs, f[3], 12, "")
-      fs:SetText("0aA")
-      T.preload[f[1]] = fs
-    end
+    if f[3] then T.preload[f[1]] = holder:CreateFontString(nil, "OVERLAY") end
   end
+  -- Returns the names of the fonts the game has not given yet.
+  function T.WarmFonts()
+    local out = {}
+    for _, f in ipairs(T.FONTS) do
+      local fs = T.preload[f[1]]
+      if fs then
+        pcall(fs.SetFont, fs, f[3], 12, "")
+        if fs:GetFont() then fs:SetText("0aA") else out[#out + 1] = f[2] end
+      end
+    end
+    return out
+  end
+  T.WarmFonts()
+  -- Some only come at the second or third time of asking.
+  ns:Listen("READY", function()
+    ns.Ticker(2, function() T.WarmFonts() T.LateFonts() end, 5, "fonts")
+  end)
 end
 -- Fonts with fine strokes that fade at small sizes.
 local THIN = { fell = true, marcellus = true, garamond = true, germania = true, gameMorpheus = true, gameSkurri = true }
@@ -1415,9 +1427,14 @@ local function applyFont(fs, e)
   local thin = THIN[key]
   local px = math.max(6, math.floor(e.size * scale + 0.5))
   if thin and px < 16 then px = px + 1 end
-  local ok = pcall(fs.SetFont, fs, fontPath(key), px, flags)
-  -- A font that does not load leaves the string without one: fall back.
-  if not ok or (fs.GetFont and not fs:GetFont()) then fs:SetFont(STANDARD_TEXT_FONT, px, flags) end
+  local ok, done = pcall(fs.SetFont, fs, fontPath(key), px, flags)
+  -- A font that does not load leaves the string without one: fall back, and
+  -- try again once the game has it (T.LateFonts).
+  e.late = nil
+  if not ok or done == false or (fs.GetFont and not fs:GetFont()) then
+    fs:SetFont(STANDARD_TEXT_FONT, px, flags)
+    e.late = true
+  end
   -- A dark drop shadow lifts text off dark pages. Paper pages get none.
   if fs.SetShadowOffset and flags == "" then
     if th.light then
@@ -1427,6 +1444,13 @@ local function applyFont(fs, e)
       fs:SetShadowColor(0, 0, 0, thin and 1 or 0.75)
     end
   end
+end
+
+-- Text that had to fall back gets its own font as soon as it is there.
+function T.LateFonts()
+  local n = 0
+  for fs, e in pairs(fonts) do if e.late then applyFont(fs, e) n = n + 1 end end
+  return n
 end
 
 function T.Font(fs, size, flags, role)

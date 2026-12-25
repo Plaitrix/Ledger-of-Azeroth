@@ -8,7 +8,10 @@ local head = assert(src:match("^(.-)\n%-%- 1%.5%.0 comfort features"), "t_qol.lu
 -- piece, a continent above it and two flight points.
 local preload = [[
 BG = {}
-BugGrabber = { RegisterCallback = function(_, event, fn) assert(event == "BugGrabber_BugGrabbed") BG.fn = fn end }
+-- As BugSack talks to it: a list, a session number and the game's EventRegistry.
+BG.db = {}
+BugGrabber = { GetDB = function() return BG.db end, GetSessionId = function() return 7 end }
+EventRegistry = { RegisterCallback = function(_, event, fn) assert(event == "BugGrabber.BugGrabbed") BG.fn = fn end }
 C_Map.GetMapArtLayers = function(id) if id == 1429 or id == 1415 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end return {} end
 C_Map.GetMapArtLayerTextures = function(id) local t = {} for i = 1, 12 do t[i] = 9000 + i end return t end
 C_Map.GetMapInfo = function(id)
@@ -65,8 +68,8 @@ assert(px == 0.5 and py == 0.4, "position on a map")
 local db = ns.db
 db.mapPaths, db.mapNotes, db.routes = nil, nil, {}
 for _, l in ipairs(ML.List()) do assert(type(l.id) == "string" and l.name and l.icon, "layer " .. tostring(l.id)) end
-assert(ML.On("routes") and not ML.On("vendors") and not ML.On("nope"), "defaults")
-ML.Set("vendors", true) assert(ML.On("vendors")) ML.Set("vendors", false) assert(not ML.On("vendors"))
+assert(ML.On("routes") and ML.On("vendors") and not ML.On("deaths") and not ML.On("nope"), "defaults")
+ML.Set("vendors", false) assert(not ML.On("vendors"))
 local p = assert(ML.AddPath(1429, "Hogger|c patrol", { 0.2, 0.2, 0.3, 0.25, 0.4, 0.2, 7, 7 }, "patrol", { npc = 448 }))
 assert(p.name == "Hoggerc patrol" and #p.pts == 6 and p.kind == "patrol" and p.npc == 448, "path cleaned: " .. p.name)
 assert(not ML.AddPath(1429, "x", { 0.5 }) and not ML.AddPath("no", "x", { 0, 0, 1, 1 }), "bad paths refused")
@@ -224,13 +227,87 @@ assert(not MW.Broken(), "and it comes back")
 ns.LogError = quiet
 assert(BG.fn, "Ledger listens to BugGrabber")
 local before = #ns.errors
-BG.fn("BugGrabber_BugGrabbed", { message = "Interface/AddOns/Questie/x.lua:1: not ours" })
-assert(#ns.errors == before, "other addons' errors are theirs")
-BG.fn("BugGrabber_BugGrabbed", { message = "LedgerOfAzeroth/UI/X.lua:1: boom", stack = "LedgerOfAzeroth/UI/X.lua:1: in main chunk" })
-BG.fn("BugGrabber_BugGrabbed", { message = "LedgerOfAzeroth/UI/X.lua:1: boom" })
-assert(#ns.errors == before + 1 and ns.errors[1].n == 2 and ns.errors[1].stack, "ours is kept once and counted")
+local After = C_Timer.After
+C_Timer.After = function(_, fn) fn() end
+local function grabbed(e) BG.db[#BG.db + 1] = e BG.fn({}, "id") end
+grabbed({ session = 7, counter = 1, message = "Interface/AddOns/Questie/x.lua:1: not ours" })
+grabbed({ session = 6, counter = 1, message = "Interface/AddOns/LedgerOfAzeroth/UI/Old.lua:1: last week" })
+assert(#ns.errors == before, "other addons' errors are theirs, older sessions are over")
+grabbed({ session = 7, counter = 1, message = "Interface/AddOns/LedgerOfAzeroth/UI/X.lua:1: boom", stack = "LedgerOfAzeroth/UI/X.lua:1: in main chunk" })
+BG.fn({}, "id")
+C_Timer.After = After
+assert(#ns.errors == before + 1 and ns.errors[1].stack, "ours is kept once")
+assert(ns.bugGrabber, "connected")
 assert(ns.Debug.Report and ns.Debug.Report():find("X.lua:1: boom", 1, true), "and is in the bug report")
 print("errors ok")
+
+-- Townsfolk, through the game's own events and the real recorders.
+do
+  local TF, WB = ns.Townsfolk, ns.WorldBook
+  db.townBook, db.vendorBook = nil, nil
+  ML.Set("vendors", true)
+  local who = { npc = {}, mouseover = {}, target = {} }
+  local px, py = 0.322, 0.582
+  local oldPos, oldGUID, oldName, oldAfter = ns.GetPlayerMapPosition, UnitGUID, UnitName, C_Timer.After
+  ns.GetPlayerMapPosition = function() return 1455, px, py end
+  UnitGUID = function(u) local w = who[u] return w and w.id and ("Creature-0-1-0-5-" .. w.id .. "-0001") or (w and w.guid) or oldGUID(u) end
+  UnitName = function(u) local w = who[u] if w then return w.name end return oldName(u) end
+  C_TooltipInfo = { GetUnit = function(u) return { lines = { { leftText = who[u].name }, { leftText = who[u].sub } } } end }
+  C_Timer.After = function(_, fn) fn() end
+  local near, foe = true, false
+  CheckInteractDistance = function() return near end
+  UnitCanAttack = function() return foe end
+  CanMerchantRepair = function() return true end
+  GetMerchantNumItems = function() return 2 end
+  GetMerchantItemLink = function(i) return "|cffffffff|Hitem:" .. (3400 + i) .. "::|h[Pick " .. i .. "]|h|r" end
+  C_MerchantFrame = { GetItemInfo = function(i) return { name = "Pick " .. i, price = 10 * i, stackCount = 1, hasExtendedCost = false } end }
+  who.npc = { id = 5107, name = "Mangorn Flinthammer", sub = "Heavy Armor Merchant" }
+  fire("MERCHANT_SHOW")
+  local e = db.townBook[5107]
+  assert(e and e.n == "Mangorn Flinthammer" and e.m == 1455 and e.x == 0.322 and e.y == 0.582 and e.r.vendor and e.r.repair, "vendor remembered with the spot")
+  local pins, _, counts = ML.Collect(1455, {})
+  assert(counts.vendors == 1, "the vendor you opened is on the map: " .. tostring(counts.vendors))
+  local got, lines = nil, {}
+  for _, p in ipairs(pins) do if p.layer == "vendors" then got = p end end
+  assert(got.title == "Mangorn Flinthammer" and got.x == 0.322 and got.icon == "vendor")
+  got.tip({ AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a) lines[#lines + 1] = a end })
+  assert(table.concat(lines, "|"):find("Heavy Armor Merchant, repairs", 1, true) and table.concat(lines, "|"):find("Sells 2 items", 1, true), table.concat(lines, "|"))
+  -- Trainer opened, trainer passed by, a hostile one, one far away, a player.
+  px = 0.5 who.npc = { id = 1, name = "Class Teacher", sub = "Mage Trainer" } fire("TRAINER_SHOW")
+  px = 0.6 who.mouseover = { id = 2, name = "Yarr", sub = "<Mining Trainer>" } fire("UPDATE_MOUSEOVER_UNIT")
+  assert(db.townBook[2].q == 1 and db.townBook[2].s == "Mining Trainer" and db.townBook[2].r.trainer, "passed by")
+  near = false who.mouseover = { id = 3, name = "Far", sub = "Cooking Trainer" } fire("UPDATE_MOUSEOVER_UNIT") near = true
+  foe = true who.target = { id = 4, name = "Foe", sub = "Cooking Trainer" } fire("PLAYER_TARGET_CHANGED") foe = false
+  who.target = { guid = "Player-1-ABC", name = "Some Player", sub = "Trainer Guild" } fire("PLAYER_TARGET_CHANGED")
+  who.target = { id = 5, name = "Wolf", sub = "Level 5 Beast" } fire("PLAYER_TARGET_CHANGED")
+  assert(not db.townBook[3] and not db.townBook[4] and not db.townBook[5], "only close, friendly people with a job")
+  for _, t in pairs(db.townBook) do assert(t.n ~= "Some Player", "never players") end
+  -- Talking sets the real spot, a later glance does not move it.
+  px = 0.61 who.npc = { id = 2, name = "Yarr", sub = "Mining Trainer" } fire("TRAINER_SHOW")
+  px = 0.65 who.mouseover = who.npc fire("UPDATE_MOUSEOVER_UNIT")
+  assert(db.townBook[2].q == 3 and db.townBook[2].x == 0.61, "the spot where you talked stays")
+  -- Guards mark places; next to someone you know the marker steps back.
+  local poi = { name = "Ironforge Mining Trainer", position = { x = 0.612, y = 0.58 } }
+  C_GossipInfo = { GetPoiForUiMapID = function() return 9 end, GetPoiInfo = function() return poi end }
+  local mapID = ns.Game.MapID ns.Game.MapID = function() return 1455 end
+  fire("DYNAMIC_GOSSIP_POI_UPDATED")
+  poi = { name = "Ironforge Fishing Trainer", position = { GetXY = function() return 0.2, 0.2 end } } fire("DYNAMIC_GOSSIP_POI_UPDATED")
+  poi = { name = "Ironforge Bank", position = { x = 0.35, y = 0.6 } } fire("DYNAMIC_GOSSIP_POI_UPDATED")
+  ns.Game.MapID = mapID
+  px = 0.31 fire("MAIL_SHOW") px = 0.315 fire("MAIL_SHOW")
+  _, _, counts = ML.Collect(1455, {})
+  assert(counts.trainers == 3, "class trainer, mining trainer, fishing marker: " .. tostring(counts.trainers))
+  assert(counts.town == 2, "bank and one mailbox: " .. tostring(counts.town))
+  assert(ML.BY_ID.trainers.maps()[1455] >= 3, "in the zone list")
+  -- Data from before this recorder comes along at login.
+  db.townBook = nil
+  ns:Fire("READY")
+  assert(db.townBook[5107] and db.townBook[5107].x == 0.322, "vendors from the price book")
+  assert(TF.Job("Sturdy Goods Vendor") == "vendor" and TF.Job("Goldshire Inn", true) == "inn" and not TF.Job("Dinner Guest", true) and not TF.Job("Level 5 Beast"))
+  ns.GetPlayerMapPosition, UnitGUID, UnitName, C_Timer.After = oldPos, oldGUID, oldName, oldAfter
+  for _, ev in ipairs({ "MERCHANT_CLOSED", "TRAINER_CLOSED", "MAIL_CLOSED" }) do fire(ev) end
+  print("town ok")
+end
 
 -- The logbook, through the real events: a gathered node and its skill point.
 local LB = ns.Logbook

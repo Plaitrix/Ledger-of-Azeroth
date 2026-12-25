@@ -35,6 +35,7 @@ function D.Report()
     add("Memory:", string.format("%.1f MB", (GetAddOnMemoryUsage(ADDON) or 0) / 1024))
   end
   add("")
+  pcall(ns.ReadBugGrabber)
   if _G["BugGrabber"] then add("BugGrabber is loaded" .. (ns.bugGrabber and ", Ledger listens to it." or ", Ledger could not connect to it.")) end
   if #ns.errors == 0 then add("No errors caught this session.") end
   for i, e in ipairs(ns.errors) do

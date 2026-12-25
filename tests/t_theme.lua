@@ -385,7 +385,18 @@ do
   local before = #ns.db.sales
   local text, bad = ns.Sim.Run()
   print(text)
+  assert(bad == 0, "every scenario passes")
   assert(#ns.db.sales == before, "simulator left sales behind")
+  -- The same in a city (session paused) and started by a /loa command.
+  local wasPaused = ns.Session.paused
+  ns.Session.paused = GetTime()
+  ns.Chat.Reply(function() text, bad = ns.Sim.Run() end)
+  ns.Session.paused = wasPaused
+  assert(bad == 0, "in a city, from a command:\n" .. text)
+  -- Your own farm session is left alone.
+  ns.Segments.StartFarm()
+  assert(ns.Sim.Run():find("Stop your farm session first", 1, true) and ns.Segments.Farming(), "does not end your farm")
+  ns.Segments.StopFarm()
 end
 assert(ns.AutoTest.running == false, "autotest did not finish")
 -- Colored text readable on every theme

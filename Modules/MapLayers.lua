@@ -370,47 +370,7 @@ ML.Add({ id = "rares", name = "Rares", icon = "skull", on = true, tip = "Where y
     return out
   end })
 
--- Vendors you opened, with a few of the things they sell.
-local vendorCache, vendorN = nil, -1
-local function vendors()
-  local book = ns.db.vendorBook or {}
-  local n = 0
-  for _ in pairs(book) do n = n + 1 end
-  if vendorCache and n == vendorN then return vendorCache end
-  local by = {}
-  for item, e in pairs(book) do
-    for npc, v in pairs(e.v or {}) do
-      if v.map and v.x and v.y then
-        local key = v.map .. ":" .. npc
-        local rec = by[key]
-        if not rec then rec = { npc = npc, name = v.name, map = v.map, x = v.x, y = v.y, items = {} } by[key] = rec end
-        rec.items[#rec.items + 1] = item
-      end
-    end
-  end
-  vendorCache, vendorN = by, n
-  return by
-end
-ML.Add({ id = "vendors", name = "Vendors", icon = "vendor", on = false, tip = "Vendors you have opened, and what they sell.",
-  pins = function(map)
-    local out = {}
-    for _, v in pairs(vendors()) do
-      if v.map == map then
-        out[#out + 1] = { x = v.x, y = v.y, icon = "vendor", size = 14, color = { 0.84, 0.66, 0.24 }, title = v.name or "Vendor", arrow = true,
-          tip = function(tt)
-            tt:AddLine("Sells " .. #v.items .. " items you have seen", 0.8, 0.8, 0.8)
-            for i = 1, math.min(#v.items, 8) do
-              local name = ns.GetItemInfo and ns.GetItemInfo(v.items[i]) or (ns.db.itemNamesById and ns.db.itemNamesById[v.items[i]])
-              local price = ns.WorldBook and ns.WorldBook.VendorPrice and ns.WorldBook.VendorPrice(v.items[i])
-              if name then tt:AddDoubleLine(name, price and ns.FormatMoney(price, true) or "", 1, 1, 1, 1, 1, 1) end
-            end
-            if #v.items > 8 then tt:AddLine("+" .. (#v.items - 8) .. " more", 0.6, 0.6, 0.64) end
-          end }
-      end
-    end
-    return out
-  end,
-  maps = function() return countBy(vendors(), function(v) return v.map end) end })
+-- Vendors, trainers and town services: Modules/Townsfolk.lua.
 
 -- Flight points.
 ML.Add({ id = "flights", name = "Flight points", icon = "flight", on = true, tip = "Flight masters on this map. Dim ones are not discovered yet.",

@@ -183,6 +183,7 @@ ns:Listen("READY", function()
     local Seg = ns.Segments
     if Seg.Farming() then Seg.StopFarm() end
     Seg.StartFarm()
+    Seg.SetPaused(false) -- in a city the session pauses, and a paused farm takes no loot
     local start = Seg.Farm().startTime
     -- An item no other scenario loots, so older lots of it can't come first.
     local link = "|cffffffff|Hitem:99770::::::::1:::::::|h[Sim Ore]|h|r"

@@ -131,9 +131,7 @@ end
 ns:Listen("READY", function()
   if not ns.Sim or Chat.simAdded then return end
   Chat.simAdded = true
-  ns.Sim.Add("chatquiet", "Hidden chat lines are kept in the log, replies still show", { "db.settings" }, function()
-    local s = S()
-    s.chatOut = "quiet"
+  local function scenario()
     if Chat.Target() ~= "quiet" then return false, "a line would not be hidden" end
     local n = #Chat.log
     ns.Print("Simulator: a hidden line")
@@ -142,5 +140,15 @@ ns:Listen("READY", function()
     Chat.Reply(function() to = Chat.Target() end)
     if to ~= "chat" then return false, "a reply would be hidden" end
     return true
+  end
+  ns.Sim.Add("chatquiet", "Hidden chat lines are kept in the log, replies still show", { "db.settings" }, function()
+    S().chatOut = "quiet"
+    -- A /loa command started the simulator, and replies to those show.
+    local replying, force = Chat.replying, Chat.force
+    Chat.replying, Chat.force = 0, nil
+    local ok, res, why = pcall(scenario)
+    Chat.replying, Chat.force = replying, force
+    if not ok then error(res, 0) end
+    return res, why
   end)
 end)

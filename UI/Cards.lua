@@ -442,7 +442,7 @@ function C.Breakdown(parent, color)
   f.line = C.Line(f)
   f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -34)
   f.line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -34)
-  f.empty = W.Text(f, 12, C.DIM[1], C.DIM[2], C.DIM[3])
+  f.empty = C.Para(f, 12, C.DIM)
   f.rows = {}
   local function row(i)
     local r = f.rows[i]
@@ -502,7 +502,7 @@ function C.Breakdown(parent, color)
       f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y - 4)
       f.empty:SetText(emptyText or "Nothing yet.")
       f.empty:Show()
-      y = y + 26
+      y = y + math.max(f.empty.Fit(width - 28) + 12, 26)
     else
       f.empty:Hide()
     end

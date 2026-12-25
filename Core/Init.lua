@@ -211,18 +211,38 @@ if geterrorhandler and seterrorhandler then
   end)
 end
 -- With BugGrabber (BugSack) loaded the lines above do nothing: it owns the
--- error handler. It tells others about each error instead, so what no guard
--- of ours can catch (a file that fails to load) still reaches the report.
-do
-  local BG = _G["BugGrabber"]
-  if type(BG) == "table" then
-    if not BG.RegisterCallback and BG.setupCallbacks then pcall(BG.setupCallbacks) end
-    if BG.RegisterCallback then
-      ns.bugGrabber = pcall(BG.RegisterCallback, ns, "BugGrabber_BugGrabbed", function(_, e)
-        if passing or type(e) ~= "table" or not ours(e.message) then return end
-        keep(e.message, "caught by BugGrabber", type(e.stack) == "string" and e.stack or nil)
-      end)
+-- error handler. It keeps a list and tells others about each new error, so
+-- what no guard of ours can catch (a file that fails to load) still reaches
+-- the report. Only Ledger's own errors of this session are read.
+local BG = _G["BugGrabber"]
+local readCount = {}
+local function plain(msg) return (tostring(msg):gsub("^.-LedgerOfAzeroth", "LedgerOfAzeroth")) end
+function ns.ReadBugGrabber()
+  if type(BG) ~= "table" or type(BG.GetDB) ~= "function" then return false end
+  local ok, list = pcall(BG.GetDB, BG)
+  if not ok or type(list) ~= "table" then return false end
+  local _, session = pcall(BG.GetSessionId, BG)
+  for _, e in ipairs(list) do
+    if type(e) == "table" and e.session == session and ours(e.message) and readCount[e] ~= (e.counter or 1) then
+      readCount[e] = e.counter or 1
+      local known = false
+      for _, k in ipairs(ns.errors) do if plain(k.err) == plain(e.message) then known = true break end end
+      if not known then keep(e.message, "caught by BugGrabber", type(e.stack) == "string" and e.stack or nil) end
     end
+  end
+  return true
+end
+do
+  local function heard()
+    if not passing then ns.After(0, ns.ReadBugGrabber, "BugGrabber") end
+  end
+  if type(BG) == "table" and type(BG.GetDB) == "function" then
+    ns.bugGrabber = true
+    if EventRegistry and EventRegistry.RegisterCallback then
+      pcall(EventRegistry.RegisterCallback, EventRegistry, "BugGrabber.BugGrabbed", heard, {})
+    end
+    -- Older versions tell through their own callbacks.
+    if BG.RegisterCallback then pcall(BG.RegisterCallback, ns, "BugGrabber_BugGrabbed", heard) end
   end
 end
 for _, e in ipairs({ "LUA_WARNING", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do pcall(frame.RegisterEvent, frame, e) end
