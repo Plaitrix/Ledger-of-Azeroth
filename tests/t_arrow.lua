@@ -54,7 +54,7 @@ ns.Sound = { Play = function() end }
 function ns.After(s, f) return C_Timer.After(s, f) end
 ns.Game = { Facing = function() return facing end, MapName = function() return "Zone" end, SetWaypoint = function() return true end, ClearWaypoint = function() end }
 ns.UI = { Panel = function() error("the arrow has no box") end, MakeMovable = function() end, RestorePos = function() end,
-  W = { ACCENT = { 0.56, 0.15, 0.1 }, Font = function(fs) return fs end, Text = function() return CreateFrame() end } }
+  W = { ACCENT = { 0.56, 0.15, 0.1 }, Font = function(fs, _, _, _, face) fs.face = face return fs end, Text = function() return CreateFrame() end } }
 ns.Routes = { MapName = function() return "Zone" end, List = function() return ns.routes or {} end }
 
 assert(loadfile(root .. "/UI/Arrow.lua"))("LedgerOfAzeroth", ns)
@@ -97,6 +97,13 @@ for _, c in ipairs({ { 0.56, 0.15, 0.1 }, { 0.16, 0.42, 0.85 }, { 0.27, 1, 0.16 
   check(0.3 * cr + 0.59 * cg + 0.11 * cb >= 0.499 and math.max(cr, cg, cb) <= 1.001, "world color")
 end
 check(select(2, A.WorldColor(0.27, 1, 0.16)) == 1, "a bright accent stays")
+-- The font: bold by default, your pick, or the theme's.
+check(fr.title.face == "exo" and fr.dist.face == "exo", "bold by default")
+ns.db.settings.arrowFont = "inter" A.SetFont()
+check(fr.dist.face == "inter", "picked font")
+ns.db.settings.arrowFont = "theme" A.SetFont()
+check(rawget(fr.dist, "face") == nil, "the theme's font")
+ns.db.settings.arrowFont = nil A.SetFont()
 -- Other zone.
 A.Set(2, 0.5, 0.5, "Far")
 local _, d, why = A.Vector()

@@ -14,8 +14,8 @@ local A = W.ACCENT
 
 -- Fonts and colors come from the theme (UI/Theme.lua); role is display,
 -- heading or body (by size when not given).
-function W.Font(fs, size, flags, role)
-  ns.Theme.Font(fs, size, flags, role)
+function W.Font(fs, size, flags, role, face)
+  ns.Theme.Font(fs, size, flags, role, face)
   return fs
 end
 

@@ -1419,7 +1419,7 @@ end
 local function applyFont(fs, e)
   local th = cur
   local role = e.role or roleFor(e.size)
-  local key = th.font[role] or th.font.body
+  local key = e.face or th.font[role] or th.font.body
   local scale = (th.font.scale or 1) * (themeSettings().fontScale or 1)
   local flags = e.flags or th.font.outline or ""
   -- Thin fonts (fine serifs) get a pixel more below 16, so their strokes
@@ -1453,9 +1453,11 @@ function T.LateFonts()
   return n
 end
 
-function T.Font(fs, size, flags, role)
+-- face: a font of its own (a key from T.FontList) that stays when the theme
+-- changes; nil follows the theme.
+function T.Font(fs, size, flags, role, face)
   local e = fonts[fs] or {}
-  e.size, e.flags, e.role = size or 12, (flags ~= "" and flags or nil), role
+  e.size, e.flags, e.role, e.face = size or 12, (flags ~= "" and flags or nil), role, face
   fonts[fs] = e
   applyFont(fs, e)
 end

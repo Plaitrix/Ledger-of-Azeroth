@@ -421,6 +421,20 @@ do
   ns.DataDump.Show("runs")
   table.remove(ns.db.runs) table.remove(ns.db.sales, 1)
 end
+-- A font string with its own face keeps it when the theme changes.
+do
+  local fs = UIParent:CreateFontString(nil, "OVERLAY")
+  local got
+  fs.SetFont = function(_, path) got = path return true end
+  fs.GetFont = function() return got, 12 end
+  T.Font(fs, 12, "OUTLINE", nil, "exo")
+  assert(got:find("Exo2"), "own face")
+  got = nil
+  T.Apply(T.Build("book"))
+  assert(got and got:find("Exo2"), "own face after a theme change: " .. tostring(got))
+  T.Font(fs, 12, "OUTLINE")
+  assert(got == T.FontPath(T.Get().font.body), "back to the theme's font")
+end
 -- Readable text on every theme
 for _, tp in ipairs(T.TEMPLATES) do
   local th = T.Build(tp.id)

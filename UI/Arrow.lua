@@ -22,7 +22,8 @@ local ART = "Interface\\AddOns\\LedgerOfAzeroth\\Media\\Themes\\route_arrow"
 local PI2 = math.pi * 2
 local ARRIVE = 8          -- yards: close enough by default
 local STEP = 0.05         -- seconds between frame updates
-local WIDTH = 150         -- widest the text may get
+local WIDTH = 170         -- widest the text may get
+A.FONT = "exo"            -- Exo 2 Bold
 local SIZE = 28           -- the arrow itself
 
 local function S() return ns.db and ns.db.settings or {} end
@@ -171,15 +172,30 @@ local function update()
 end
 
 -- Text over the game world: always light with a dark outline, whatever the
--- theme's page color is. Only the font follows the theme.
+-- theme's page color is, and in a bold font unless you pick another one
+-- (Options > Map Pins > Arrow).
 local function worldText(r, g, b)
   local fs = frame:CreateFontString(nil, "OVERLAY")
-  W.Font(fs, 11, "OUTLINE")
   fs:SetTextColor(r, g, b)
   fs:SetJustifyH("CENTER")
   fs:SetWordWrap(false)
   fs:SetWidth(WIDTH)
   return fs
+end
+
+-- settings.arrowFont: a font key, "theme" for the theme's own, nil for bold.
+function A.SetFont()
+  if not frame then return end
+  local face = S().arrowFont or A.FONT
+  if face == "theme" then face = nil end
+  for _, fs in ipairs({ frame.title, frame.dist }) do W.Font(fs, 12, "OUTLINE", nil, face) end
+  fit()
+end
+
+function A.FontList()
+  local out = { { "theme", "Same as the theme" } }
+  for _, f in ipairs(ns.Theme.FontList()) do out[#out + 1] = f end
+  return out
 end
 
 local function build()
@@ -207,6 +223,7 @@ local function build()
   frame.title:SetPoint("TOP", 0, -SIZE - 1)
   frame.dist = worldText(0.85, 0.85, 0.85)
   frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -1)
+  A.SetFont()
   frame:SetScript("OnClick", function() A.Clear() end)
   frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

@@ -399,6 +399,9 @@ local function buildPages(parent)
         { "Also set the game's marker", W.Toggle(p.c, function() return S().arrowGame end,
           function(v) S().arrowGame = v and true or nil end),
           "Also puts the game's own map marker on the same spot. Off: only Ledger's arrow." })
+  p:Row({ "Arrow font", W.Dropdown(p.c, 200, ns.Arrow.FontList(), function() return S().arrowFont or ns.Arrow.FONT end,
+          function(v) S().arrowFont = v ~= ns.Arrow.FONT and v or nil ns.Arrow.SetFont() end),
+          "The text under Ledger's arrow. Exo 2 Bold is easiest to read over the game world; \"Same as the theme\" follows your theme's body font." })
   p:Row({ "Show my map notes", W.Toggle(p.c, function() return S().mapNotes ~= false end,
           function(v) S().mapNotes = v ns.MapNotes.Refresh() end),
           "Your own notes on the world map and minimap. /loa note <text> adds one where you stand; click a note for the arrow, Shift-right-click deletes it." })
