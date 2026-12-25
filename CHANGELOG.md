@@ -63,8 +63,6 @@
 - **Lost time in a farm session:** seconds at vendors, mail, bank or auction house, on flights, in a city, dead, AFK or paused, and seconds with full bags. Told when a farm session ends and on a past session's tooltip, with gold per hour over the whole trip. The base for honest gold per hour in 1.6.0.
 
 **Fixes**
-- **Vendors:** opening a vendor that sells gear gave an error, because Forever lacks the old vendor price function. The wish list and suggested gear use the new one, so they learn vendor prices again.
-- Wish list items you are wearing are ticked off again (same cause).
 - **Errors are caught by Ledger itself:** clicks, tooltips, popups, menus and drawing run guarded, so they show in `/loa bug` with where they happened, also when BugGrabber or BugSack owns the game's error handler. A tab that runs into an error says so instead of staying half drawn.
 - Errors inside Ledger's timers now show in `/loa debug` and the error popup, also with an error addon such as BugSack installed.
 - The sidebar fits more tabs: rows get a little lower when the window is short.
@@ -75,6 +73,12 @@
 - **Data sizes:** `/loa datasize` (or Options > Data) shows how big each kind of record is.
 - **One layer for the game:** new code asks the game for names, bags, items, quests, maps and the waypoint arrow through one file, so the Retail version later changes only that file. A check stops new code from going around it.
 - **Performance budget:** `/loa selftest` shows Ledger's start-up time, memory and data size against set limits. A test plays a year of made-up data to keep it fast.
+
+## 1.5.2
+
+**Fixes**
+- No more Lua error when you open a vendor that sells gear. The wish list and suggested gear learn vendor prices again.
+- Wish list items you are wearing are ticked off again.
 
 ## 1.5.1
 

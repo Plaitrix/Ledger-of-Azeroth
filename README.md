@@ -2,7 +2,7 @@
 
 An all-in-one tracker and gold-making companion for World of Warcraft, built for **WoW Forever**. It records what you earn, loot, craft, sell and gather on every character, follows your alts, reputation and leveling, maps your farming routes, and helps you decide what is worth your time.
 
-Current version: **1.5.1** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
+Current version: **1.5.2** (see [CHANGELOG.md](CHANGELOG.md)). Retail support is planned.
 
 [![Checks](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml/badge.svg)](https://github.com/Plaitrix/Ledger-of-Azeroth/actions/workflows/checks.yml)
 
@@ -64,7 +64,7 @@ Leave a comment on the CurseForge page, or open an issue here, with what you did
 
 ## Roadmap
 
-- **1.5:** the new look, themes, your own HUD, reputation, characters, leveling, wish list and guides of every kind. Out now (1.5.1).
+- **1.5:** the new look, themes, your own HUD, reputation, characters, leveling, wish list and guides of every kind. Out now (1.5.2).
 - **Next:** honest gold per hour, a Today page with to-do lists, an advisor for your next hour, leveling and talent guides, then the Ledger network, quests, dungeons, crafting and selling.
 - **Later:** Retail support, then a desktop companion app.
 

@@ -77,21 +77,26 @@ local function snippet(fs)
   return "\"" .. t .. "\""
 end
 
--- Is the font string inside a scroll frame's hidden part? Then it is fine
--- for it to be outside the window.
-local function clipped(fs, win)
+-- Where a font string shows. A scroll frame cuts off what reaches past its
+-- top or bottom, so that part never covers anything; nil when all of it is
+-- scrolled away. Sideways nothing scrolls, so text that is too wide counts.
+local function visibleRect(fs, win)
+  local x1, x2, y1, y2 = textRect(fs)
+  if not x1 then return nil end
   local p = fs:GetParent()
   for _ = 1, 30 do
-    if not p or p == win then return false end
+    if not p or p == win then break end
     if p.GetObjectType and p:GetObjectType() == "ScrollFrame" then
       local l, r, b, t = frameRect(p)
-      local x1, x2, y1, y2 = textRect(fs)
-      if l and x1 and (y2 < b or y1 > t or x2 < l or x1 > r) then return true end
-      return false
+      if l then
+        if y2 < b or y1 > t or x2 < l or x1 > r then return nil end
+        y1, y2 = math.max(y1, b), math.min(y2, t)
+      end
+      break
     end
     p = p:GetParent()
   end
-  return false
+  return x1, x2, y1, y2
 end
 
 local function check(win, where, out)
@@ -111,8 +116,8 @@ local function check(win, where, out)
   local bg = ns.Theme and ns.Theme.C("window")
   local rects = {}
   for _, fs in ipairs(texts) do
-    local x1, x2, y1, y2 = textRect(fs)
-    if x1 and not clipped(fs, win) then
+    local x1, x2, y1, y2 = visibleRect(fs, win)
+    if x1 then
       rects[#rects + 1] = { fs, x1, x2, y1, y2 }
       if wl and (x1 < wl - 1 or x2 > wr + 1 or y1 < wb - 1 or y2 > wt + 1) then add("text runs out of the window " .. snippet(fs)) end
       -- Faint text: its color against the theme's window color.
