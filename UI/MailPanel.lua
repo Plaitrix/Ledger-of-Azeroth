@@ -227,6 +227,7 @@ function MP.Refresh()
     sb:SetPoint("TOPRIGHT", panel.content, "TOPRIGHT", -PAD, y + 3)
     y = grid(p.items, y - 20, false, function(id, it) return whyText(id, it, r) end) - 8
   end
+  local amount, goldLine = M.GoldPlan()
   if #order == 0 and not amount then
     local t = text(11, 0.6, 0.6, 0.6)
     t:SetPoint("TOPLEFT", PAD, y)
@@ -237,7 +238,6 @@ function MP.Refresh()
       "Pick who gets ore, herbs, cloth and more in Options > Mail (the gear above), or click an item below.")
     y = y - (t:GetStringHeight() or 14) - 10
   end
-  local amount, goldLine = M.GoldPlan()
   if goldLine then
     local g = text(11, amount and 1 or 0.6, amount and 0.82 or 0.6, amount and 0 or 0.6)
     g:SetPoint("TOPLEFT", PAD, y)

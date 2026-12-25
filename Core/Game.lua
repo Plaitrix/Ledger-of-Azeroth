@@ -92,6 +92,12 @@ function G.MerchantItem(i)
   return link, price, qty or 1, extended and true or false
 end
 
+-- The vendor you are talking to, or "a vendor" when the game hides the name.
+function G.MerchantName()
+  local npc = call(_G, "UnitName", "npc")
+  return type(npc) == "string" and npc or "a vendor"
+end
+
 ---------------------------------------------------------------------------
 -- Items
 ---------------------------------------------------------------------------
@@ -103,6 +109,10 @@ end
 function G.ItemIcon(id)
   if CI and CI.GetItemIconByID then return call(CI, "GetItemIconByID", id) end
   return select(10, G.ItemInfo(id))
+end
+function G.IsEquipped(id)
+  if CI and CI.IsEquippedItem then return call(CI, "IsEquippedItem", id) and true or false end
+  return call(_G, "IsEquippedItem", id) and true or false
 end
 function G.ItemCount(id, bank)
   if CI and CI.GetItemCount then return call(CI, "GetItemCount", id, bank) or 0 end

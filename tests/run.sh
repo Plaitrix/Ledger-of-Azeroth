@@ -19,6 +19,9 @@ if command -v luacheck >/dev/null; then (cd "$root" && luacheck . --no-color -q)
 echo "== Game calls outside the game layer (Core/Game.lua)"
 lua5.1 "$root/tests/compat_check.lua" "$root" || fail=1
 
+echo "== Functions Forever does not have (tests/forever_missing.lua)"
+lua5.1 "$root/tests/missing_check.lua" "$root" || fail=1
+
 echo "== Combat log (never allowed)"
 if grep -rnE "(On|RegisterEvent|RegisterUnitEvent)\(\s*[\"']COMBAT_LOG" --include=*.lua "$root/Core" "$root/Modules" "$root/UI"; then fail=1; else echo "not used"; fi
 
@@ -33,7 +36,8 @@ fi
 echo "== Tests"
 cd "$root/tests"
 for t in smoke*.lua t_*.lua; do
-  out=$(lua5.1 "$t" "$root" 2>&1)
+  # Each test runs as the Forever client does: without the functions it lacks.
+  out=$(LUA_INIT="@$root/tests/forever_missing.lua" lua5.1 "$t" "$root" 2>&1)
   code=$?
   last=$(printf "%s" "$out" | tail -1)
   if [ $code -ne 0 ] || ! printf "%s" "$last" | grep -q "OK"; then

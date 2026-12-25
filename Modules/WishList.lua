@@ -173,7 +173,7 @@ function Wi.Check()
   for id, e in pairs(mine()) do
     if not e.got then
       local a, b = ns.Inventory.Count(ns.charKey, id)
-      local worn = IsEquippedItem and IsEquippedItem(id)
+      local worn = ns.Game.IsEquipped(id)
       if (a or 0) + (b or 0) > 0 or worn then
         e.got = time()
         if ns.Toast then ns.Toast(select(10, ns.GetItemInfo(id)), "Wish list", "You got " .. ns.Inventory.Name(id) .. "!") end
@@ -206,19 +206,18 @@ ns:Listen("LOOT_ITEM", function(entry)
 end)
 
 -- A vendor sells a wished item: remember the vendor and the price.
-ns:On("MERCHANT_SHOW", function()
-  if not (GetMerchantNumItems and GetMerchantItemLink) then return end
-  local npc = UnitName and UnitName("npc") or "a vendor"
-  for i = 1, GetMerchantNumItems() or 0 do
-    local link = GetMerchantItemLink(i)
+function Wi.ScanVendor()
+  local npc = ns.Game.MerchantName()
+  for i = 1, ns.Game.MerchantCount() do
+    local link, price = ns.Game.MerchantItem(i)
     local id = ns.ItemIDFromLink(link)
     if id and #Wi.WantedBy(id) > 0 then
-      local price = select(3, GetMerchantItemInfo(i))
-      learn(id, "Sold by " .. tostring(npc) .. " in " .. (ns.GetZoneName() or "?") .. ((price and price > 0) and (" for " .. ns.FormatMoney(price, true)) or ""))
+      learn(id, "Sold by " .. npc .. " in " .. (ns.GetZoneName() or "?") .. ((price and price > 0) and (" for " .. ns.FormatMoney(price, true)) or ""))
       ns.Print("This vendor sells " .. link .. " from your wish list.")
     end
   end
-end)
+end
+ns:On("MERCHANT_SHOW", function() Wi.ScanVendor() end)
 
 -- Ctrl+Alt-click any item (bags, chat links, loot, the character pane) to
 -- put it on the wish list or take it off.

@@ -39,6 +39,8 @@ News.LIST = {
   }, {
     "Ledger steps aside for ElvUI and Leatrix Plus when their own auto repair or sell junk is on, and leaves the mailbox button to Postal.",
     "Ledger now catches every error in its own windows, buttons and timers for /loa bug, also when an error addon such as BugSack is installed. A tab that runs into an error says so and has a button for the bug report.",
+    "Opening a vendor no longer gives an error, and the wish list and suggested gear learn vendor prices again.",
+    "Wish list items you are wearing are ticked off again.",
     "The sidebar fits more tabs: rows get a little lower when the window is short.",
   } },
   { "1.5.1", "Fixes", {}, {

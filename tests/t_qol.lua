@@ -296,7 +296,10 @@ assert(not ns.AutoTest.backdrop:IsShown(), "backdrop gone")
 -- World book: vendor prices, trainer costs, mob drops, flights, rares, fishing, respawns.
 local WB = ns.WorldBook
 GetMerchantNumItems = function() return 2 end
-GetMerchantItemInfo = function(i) if i == 1 then return "Thread", 0, 10, 1 end return "Flux", 0, 100, 5, 0, true, true, false end
+C_MerchantFrame = { GetItemInfo = function(i)
+  if i == 1 then return { name = "Thread", price = 10, stackCount = 1, numAvailable = -1, hasExtendedCost = false } end
+  return { name = "Flux", price = 100, stackCount = 5, numAvailable = -1, hasExtendedCost = false }
+end }
 GetMerchantItemLink = function(i) return "|cffffffff|Hitem:" .. (i == 1 and 2320 or 3466) .. "::|h[x]|h|r" end
 UnitGUID = function(u) if u == "npc" then return "Creature-0-1-0-55-4321-0001" end return "Creature-0-1-0-1-1234-abc" end
 assert(WB.ScanVendor() == 2, "vendor scanned")

@@ -127,7 +127,8 @@ end
 
 -- Older trade skill API, in case this client still uses it.
 local function scanClassic()
-  if not (GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillRecipeLink) then return end
+  if not (GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillRecipeLink and GetTradeSkillReagentItemLink
+    and GetTradeSkillReagentInfo) then return end
   local profession = GetTradeSkillLine and (GetTradeSkillLine())
   local n = 0
   for i = 1, GetNumTradeSkills() or 0 do

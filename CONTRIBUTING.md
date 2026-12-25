@@ -53,3 +53,5 @@ GitHub makes the zip by itself (`.github/workflows/release.yml`), after every ch
 ## Calling the game
 
 Ask the game for names, realms, bags, items, quests, maps, waypoints and speech through `ns.Game` (Core/Game.lua), not with `C_Container`, `C_Item`, `C_QuestLog`, `C_Map` and the like. The Retail port then only changes that file. `tests/compat_check.lua` (part of `tests/run.sh`) fails when a file calls those functions directly more often than in `tests/compat_baseline.txt`. When you move old code over, lower the baseline with `lua5.1 tests/compat_check.lua . write`.
+
+Forever lacks some old game functions. `tests/forever_missing.lua` lists them (from `/loa selftest` in the game): every test runs without them, and `tests/missing_check.lua` fails on a call that does not check first. After each selftest on a new client, compare its "not in this game" line with the list.

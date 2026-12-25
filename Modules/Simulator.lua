@@ -151,6 +151,26 @@ Sim.Add("vendorsale", "Item sold to a vendor", { "db.sales" }, function(c)
   ns.Sales.Add({ t = time(), kind = "vendor", char = ns.charKey, name = "Linen Cloth", link = c.item, qty = 5, gross = 65, net = 65 })
 end)
 
+Sim.Add("vendorvisit", "Vendor visited (prices, gear, wish list)", { "db.vendorBook", "db.settings" }, function(c)
+  local G = ns.Game
+  local count, item, name = G.MerchantCount, G.MerchantItem, G.MerchantName
+  G.MerchantCount = function() return 1 end
+  G.MerchantItem = function() return c.item, 25, 1, false end
+  G.MerchantName = function() return "Test Vendor" end
+  local ok, err = pcall(function()
+    ns.WishList.Add(c.itemID)
+    ns.WorldBook.ScanVendor()
+    ns.Bis.ScanVendor()
+    ns.WishList.ScanVendor()
+  end)
+  G.MerchantCount, G.MerchantItem, G.MerchantName = count, item, name
+  if not ok then return false, tostring(err) end
+  -- And the real calls, which find no vendor unless you stand at one.
+  G.MerchantItem(1)
+  local src = ns.WishList.Sources(c.itemID)[1]
+  if not (src and src.text:find("Test Vendor", 1, true)) then return false, "the vendor was not remembered for the wish" end
+end)
+
 Sim.Add("auctionsale", "Auction sold", { "db.sales" }, function(c)
   ns.Sales.Add({ t = time(), kind = "auction", char = ns.charKey, name = "Linen Cloth", link = c.item, qty = 20, gross = 2000, net = 1900, cut = 100 })
 end)

@@ -53,6 +53,6 @@ read_globals = {
   "TakeInboxMoney", "ToggleWorldMap", "TooltipDataProcessor", "UIParent", "UISpecialFrames", "UiMapPoint",
   "UnitClass", "UnitCreatureType", "UnitExists", "UnitFactionGroup", "UnitFullName", "UnitGUID", "UnitIsAFK",
   "UnitIsDead", "UnitIsPlayer", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitRace", "UnitXP", "UnitXPMax",
-  "UpdateAddOnMemoryUsage", "WorldFrame", "WorldMapFrame", "YES", "amount", "date", "debugprofilestop",
+  "UpdateAddOnMemoryUsage", "WorldFrame", "WorldMapFrame", "YES", "date", "debugprofilestop",
   "geterrorhandler", "hooksecurefunc", "issecretvalue", "seterrorhandler", "strsplit", "tinsert", "wipe",
 }

@@ -199,17 +199,15 @@ local function vendors()
   ns.db.vendorGear = ns.db.vendorGear or {}
   return ns.db.vendorGear
 end
-ns:On("MERCHANT_SHOW", function()
-  if not (GetMerchantNumItems and GetMerchantItemLink) then return end
-  local npc = UnitName and UnitName("npc")
-  if type(npc) ~= "string" or ns.IsSecret(npc) then npc = "a vendor" end
+function B.ScanVendor()
+  local npc = ns.Game.MerchantName()
   local zone = ns.GetZoneName()
-  for i = 1, GetMerchantNumItems() or 0 do
-    local link = GetMerchantItemLink(i)
+  for i = 1, ns.Game.MerchantCount() do
+    local link, price = ns.Game.MerchantItem(i)
     local id = ns.ItemIDFromLink(link)
     local loc = id and select(9, ns.GetItemInfo(id))
     if loc and LOC[loc] then
-      local e = { npc = npc, zone = zone, price = select(3, GetMerchantItemInfo(i)) }
+      local e = { npc = npc, zone = zone, price = price }
       if GetMerchantItemCostInfo and GetMerchantItemCostItem then
         local ok, n = pcall(GetMerchantItemCostInfo, i)
         for j = 1, (ok and type(n) == "number" and n or 0) do
@@ -224,7 +222,8 @@ ns:On("MERCHANT_SHOW", function()
     end
   end
   B.dirty = true
-end)
+end
+ns:On("MERCHANT_SHOW", function() B.ScanVendor() end)
 
 ---------------------------------------------------------------------------
 -- Candidates: every equippable item Ledger knows of
