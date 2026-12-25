@@ -173,7 +173,8 @@ function Wi.Check()
   for id, e in pairs(mine()) do
     if not e.got then
       local a, b = ns.Inventory.Count(ns.charKey, id)
-      local worn = IsEquippedItem and IsEquippedItem(id)
+      local equipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem
+      local worn = equipped and equipped(id)
       if (a or 0) + (b or 0) > 0 or worn then
         e.got = time()
         if ns.Toast then ns.Toast(select(10, ns.GetItemInfo(id)), "Wish list", "You got " .. ns.Inventory.Name(id) .. "!") end
@@ -210,10 +211,9 @@ ns:On("MERCHANT_SHOW", function()
   if not (GetMerchantNumItems and GetMerchantItemLink) then return end
   local npc = UnitName and UnitName("npc") or "a vendor"
   for i = 1, GetMerchantNumItems() or 0 do
-    local link = GetMerchantItemLink(i)
+    local link, price = ns.MerchantItem(i)
     local id = ns.ItemIDFromLink(link)
     if id and #Wi.WantedBy(id) > 0 then
-      local price = select(3, GetMerchantItemInfo(i))
       learn(id, "Sold by " .. tostring(npc) .. " in " .. (ns.GetZoneName() or "?") .. ((price and price > 0) and (" for " .. ns.FormatMoney(price, true)) or ""))
       ns.Print("This vendor sells " .. link .. " from your wish list.")
     end

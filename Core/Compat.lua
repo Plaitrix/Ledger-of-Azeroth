@@ -93,3 +93,20 @@ function ns.FitScale(w, h, user)
   local fit = math.min(sw * 0.96 / w, sh * 0.94 / h)
   return math.max(0.5, math.min(auto * user, fit))
 end
+
+-- What a vendor sells at index i: link, price. Forever only has
+-- C_MerchantFrame; GetMerchantItemInfo is the older clients' way.
+function ns.MerchantItem(i)
+  local link = GetMerchantItemLink and GetMerchantItemLink(i)
+  if type(link) ~= "string" or ns.IsSecret(link) then return nil end
+  local price
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, r = pcall(C_MerchantFrame.GetItemInfo, i)
+    if ok and type(r) == "table" then price = r.price end
+  elseif GetMerchantItemInfo then
+    local ok, _, _, p = pcall(GetMerchantItemInfo, i)
+    if ok then price = p end
+  end
+  if ns.IsSecret(price) or type(price) ~= "number" then price = nil end
+  return link, price
+end

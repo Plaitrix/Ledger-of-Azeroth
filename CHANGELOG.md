@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2
+
+**Fixes**
+- No more Lua error when you open a vendor that sells gear. The wish list and suggested gear learn vendor prices again.
+- Wish list items you are wearing are ticked off again.
+
 ## 1.5.1
 
 **Fixes**

@@ -11,6 +11,10 @@ ns.News = News
 -- text } (icon from the card kit's line icons) or plain text; fixes are
 -- plain text. Versions above the running one are drafts and stay hidden.
 News.LIST = {
+  { "1.5.2", "Fixes", {}, {
+    "No more Lua error when you open a vendor that sells gear. The wish list and suggested gear learn vendor prices again.",
+    "Wish list items you are wearing are ticked off again.",
+  } },
   { "1.5.1", "Fixes", {}, {
     "No more Lua errors in dungeons on boss pulls: the game can hide whether you are AFK there, and Ledger now reads that safely (also for flights, players and a guide target's death).",
     "A session that paused by itself (in a city, on a flight or AFK) now resumes by itself after a /reload too. Before, it stayed paused until you resumed it by hand.",

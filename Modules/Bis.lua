@@ -205,11 +205,11 @@ ns:On("MERCHANT_SHOW", function()
   if type(npc) ~= "string" or ns.IsSecret(npc) then npc = "a vendor" end
   local zone = ns.GetZoneName()
   for i = 1, GetMerchantNumItems() or 0 do
-    local link = GetMerchantItemLink(i)
+    local link, price = ns.MerchantItem(i)
     local id = ns.ItemIDFromLink(link)
     local loc = id and select(9, ns.GetItemInfo(id))
     if loc and LOC[loc] then
-      local e = { npc = npc, zone = zone, price = select(3, GetMerchantItemInfo(i)) }
+      local e = { npc = npc, zone = zone, price = price }
       if GetMerchantItemCostInfo and GetMerchantItemCostItem then
         local ok, n = pcall(GetMerchantItemCostInfo, i)
         for j = 1, (ok and type(n) == "number" and n or 0) do

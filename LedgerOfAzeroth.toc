@@ -4,7 +4,7 @@
 ## Category: Auction House & Vendors
 ## X-License: All Rights Reserved
 ## Author: Juns
-## Version: 1.5.1
+## Version: 1.5.2
 ## X-Curse-Project-ID: 1866042
 ## SavedVariables: LedgerOfAzerothDB, LedgerOfAzerothReports
 ## OptionalDeps: TradeSkillMaster, Auctionator

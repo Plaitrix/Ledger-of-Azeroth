@@ -141,7 +141,7 @@ GetQuestLogItemLink = function() return "|cffffffff|Hitem:5001::|h[Reward 1]|h|r
 IsEquippedItem = function() return false end IsControlKeyDown = function() return true end IsAltKeyDown = function() return true end IsShiftKeyDown = function() return false end
 HandleModifiedItemClick = function() end
 GetMerchantNumItems = function() return 1 end GetMerchantItemLink = function() return "|cffffffff|Hitem:6001::|h[Vendor Sword]|h|r" end
-GetMerchantItemInfo = function() return "Vendor Sword", 134400, 25000 end
+C_MerchantFrame = { GetItemInfo = function() return { name = "Vendor Sword", price = 25000, stackCount = 1, numAvailable = -1, hasExtendedCost = false } end }
 INVTYPE_WEAPON = "One-Hand"
 local ns = {}
 local toc = io.open(root .. "/LedgerOfAzeroth.toc"):read("*a")
@@ -236,7 +236,11 @@ SlashCmdList.LEDGEROFAZEROTH("runs") ticks() local RnV = MW.views.Runs RnV:Rende
 local Wi = ns.WishList
 SlashCmdList.LEDGEROFAZEROTH("wish 6001") assert(Wi.Get(6001), "wish add")
 HandleModifiedItemClick("|cffffffff|Hitem:6002::|h[X]|h|r") assert(Wi.Get(6002), "ctrl alt click")
-fire("MERCHANT_SHOW") assert(Wi.Sources(6001)[1] and Wi.Sources(6001)[1].text:find("Sold by"), "vendor source")
+local plainInfo = C_Item.GetItemInfo -- the vendor sells gear: a weapon
+C_Item.GetItemInfo = function(link) return "Vendor Sword", link, 2, 10, 5, "", "", 1, "INVTYPE_WEAPON", 134400, 150, 2, 7, 1 end
+fire("MERCHANT_SHOW") C_Item.GetItemInfo = plainInfo assert(Wi.Sources(6001)[1] and Wi.Sources(6001)[1].text:find("Sold by"), "vendor source")
+assert(Wi.Sources(6001)[1].text:find(" for "), "the vendor's price is in the source")
+assert(ns.db.vendorGear[6001] and ns.db.vendorGear[6001].price == 25000, "gear list knows the vendor price")
 fire("MERCHANT_CLOSED")
 SlashCmdList.LEDGEROFAZEROTH("wish") ticks()
 local WV = MW.views["Wish list"]
